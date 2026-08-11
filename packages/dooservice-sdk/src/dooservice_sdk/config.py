@@ -313,6 +313,11 @@ class Config:
     def projects_dir(self) -> Path:
         return self.data_dir / "projects"
 
+    @property
+    def nats_creds_path(self) -> Path:
+        """This agent's own NATS identity, issued and refreshed by the orchestrator."""
+        return self.data_dir / "nats.creds"
+
     @classmethod
     def from_env(cls) -> Config:
         load_dotenv()

@@ -7,6 +7,7 @@ from .handlers.backup import (
     QueryBackupDownloadUrl,
     QueryBackupMultipartUrl,
 )
+from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
 from .handlers.domain import DomainRemove, DomainSet, DomainVerify
 from .handlers.env import (
@@ -52,4 +53,5 @@ JOBS: dict[str, type] = {
     "query.backup.download_url":  QueryBackupDownloadUrl,
     "query.backup.multipart_url": QueryBackupMultipartUrl,
     "query.deployments":          QueryDeployments,
+    "nats_credentials.set":       NatsCredentialsSet,
 }

@@ -32,6 +32,15 @@ class JobKind(StrEnum):
     ENV_REBUILD          = "env.rebuild"
     ENV_ROLLBACK         = "env.rollback"
     QUERY_DEPLOYMENTS    = "query.deployments"
+    # These four were dispatched as bare strings from the orchestrator's own
+    # ExtraJobKind because they never had entries here, even though their argument
+    # structs did. One catalog is enough.
+    ENV_LOGS             = "env.logs"
+    DOMAIN_SET           = "domain.set"
+    DOMAIN_REMOVE        = "domain.remove"
+    DOMAIN_VERIFY        = "domain.verify"
+    GIT_PULL             = "git.pull"
+    NATS_CREDENTIALS_SET = "nats_credentials.set"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -149,6 +158,17 @@ class DomainVerifyArgs(msgspec.Struct):
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
+
+
+class NatsCredentialsSetArgs(msgspec.Struct):
+    """A NATS identity handed to an agent over the bus it is already trusted on.
+
+    Sent as a request-reply so the orchestrator learns whether the agent actually
+    stored it — the whole cutover depends on knowing every agent holds one.
+    """
+
+    creds: str
+    expires_at: int
 
 
 

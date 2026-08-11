@@ -3,6 +3,35 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.12.0] — 2026-08-11
+
+Phase 3 of the migration to NATS operator mode: the agent side of receiving an
+identity. Still inert — an agent only uses issued credentials once a file exists
+at `{data_dir}/nats.creds`, and only the orchestrator puts one there.
+
+### `dooservice-protocol`
+- `JobKind.NATS_CREDENTIALS_SET` and `NatsCredentialsSetArgs` — a credentials file
+  and its expiry, delivered as request-reply so the orchestrator learns whether the
+  agent actually stored it. The cutover depends on knowing every agent holds one
+- `JobKind` gains `ENV_LOGS`, `DOMAIN_SET`, `DOMAIN_REMOVE`, `DOMAIN_VERIFY` and
+  `GIT_PULL`. Their argument structs were always here, but the kinds were not, so the
+  orchestrator dispatched them as bare strings from a local `ExtraJobKind`. One catalog
+
+### `dooservice-transport`
+- `subjects.agent_inbox_prefix()` — where an agent receives replies and push-consumer
+  deliveries. Both sides derive it here: the agent connects with it, the orchestrator
+  writes it into the agent's JWT, and a disagreement is an agent that connects and then
+  hangs on its first job
+
+### `dooservice-sdk`
+- `Config.nats_creds_path` — `{data_dir}/nats.creds`
+- New `NatsCredentialsSet` job handler. Writes the file at `0600`, created private
+  rather than chmod'ed after, and swaps it into place atomically: an agent interrupted
+  mid-write would otherwise hold half a credentials file, which is an agent that cannot
+  reconnect and cannot be reached to be fixed
+
+---
+
 ## [1.11.0] — 2026-08-11
 
 Phase 1 of the migration to NATS operator mode. Both transports learn to

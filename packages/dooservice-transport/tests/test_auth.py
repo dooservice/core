@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dooservice_transport.auth import auth_options
+from dooservice_transport.subjects import agent_inbox_prefix
 
 
 def test_password_is_used_when_there_are_no_credentials() -> None:
@@ -21,3 +22,9 @@ def test_credentials_win_over_a_password() -> None:
     options = auth_options(user="agent", password="secret", creds_path="/var/lib/x.creds")
     assert options == {"user_credentials": "/var/lib/x.creds"}
     assert "password" not in options
+
+
+def test_the_inbox_prefix_is_derived_in_one_place() -> None:
+    """Both sides read it from here: the agent connects with it, the orchestrator
+    writes it into the agent's JWT. A disagreement is an agent that hangs."""
+    assert agent_inbox_prefix("agent-7") == "_INBOX_agent_agent-7"
