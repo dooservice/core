@@ -9,6 +9,7 @@ import nats.js
 from nats.js.api import RetentionPolicy, StorageType, StreamConfig
 
 from . import subjects
+from .auth import auth_options
 from .errors import AgentError
 from .protocol.messages import JobSubmit, QueryRequest, QueryResponse
 from .subjects import JOBS_STREAM, RESULTS_STREAM
@@ -23,19 +24,20 @@ class OrchestratorTransport:
         nats_ws_url: str = "",
         user:        str = "",
         password:    str = "",
+        creds_path:  str = "",
     ) -> None:
         self.nats_url    = nats_url
         self.nats_ws_url = nats_ws_url
         self.user        = user
         self.password    = password
+        self.creds_path  = creds_path
         self.nc: nats.NATS | None               = None
         self.js: nats.js.JetStreamContext | None = None
 
     async def connect(self) -> None:
         self.nc = await nats.connect(
             self.nats_url,
-            user=self.user or None,
-            password=self.password or None,
+            **auth_options(self.user, self.password, self.creds_path),
         )
         self.js = self.nc.jetstream()
         await self._provision_streams()

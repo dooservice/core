@@ -3,6 +3,26 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.11.0] — 2026-08-11
+
+Phase 1 of the migration to NATS operator mode. Both transports learn to
+authenticate with per-identity credentials without losing the user/password path,
+so this release changes no behaviour on its own: the switch happens later, when
+the server config and the orchestrator's `nats.mode` flip together.
+
+### `dooservice-transport`
+- New `auth.py` with `auth_options()` — picks the authentication kwargs for `nats.connect`. A credentials file always wins over a password, so a half-migrated config fails at connect time instead of silently authenticating as the shared user
+- `AgentTransport`: new `creds_path` — connect with a `.creds` file (user JWT + nkey seed) instead of the shared password
+- `AgentTransport`: new `inbox_prefix` — gives an agent its own reply-inbox subtree, so its JWT can allow that prefix alone instead of every client's `_INBOX.>`. Unset by default, which keeps the current shared prefix
+- `AgentTransport`: new `dedicated` — when set, `start()` skips the region inbox and the region query subject. An agent on a customer's own server must never join `workers-<region>`, the shared durable queue carrying every tenant's jobs in that region. Defaults to `False`, so fleet agents are unaffected
+- `OrchestratorTransport`: new `creds_path`, same semantics
+- First tests in this repo: 7 covering credential precedence and which inboxes each kind of agent subscribes to
+
+### Repo
+- `uv.lock` synced to the workspace version — it still declared `1.8.1`
+
+---
+
 ## [1.10.0] — 2026-06-21
 
 ### `dooservice-protocol`
