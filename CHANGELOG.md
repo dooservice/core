@@ -19,6 +19,22 @@ All packages are versioned together under a single `core/vX.Y.Z` tag.
 
 ---
 
+## [1.16.0] — 2026-08-12
+
+### Changed
+- **Saving a server's settings brings its infrastructure up.** A server an
+  organization owns installs without one, because Traefik cannot ask for a
+  certificate for a domain nobody has named yet — naming it is what the dashboard
+  does, so that is where the stack starts.
+
+  Waiting for the next restart instead would leave someone looking at a dashboard
+  saying everything is configured and a server hosting nothing.
+
+  Skipped while no base domain is set: configuring a proxy for no domain fails in a
+  way that reads as the save having failed.
+
+---
+
 ## [1.15.0] — 2026-08-12
 
 ### `dooservice-db-agent`
