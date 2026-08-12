@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.12.1] — 2026-08-12
+
+### `dooservice-transport`
+- Declares `nkeys`. `nats-py` imports it lazily — only when connecting with a
+  credentials file — so it ships as an optional extra and nothing pulled it in. This
+  package is what makes that path reachable, so it owns the dependency. Without it the
+  failure lands at connect time, and in the agent's PyInstaller build it lands as
+  `No module named 'nkeys'` on a server with no way to install anything
+
+---
+
 ## [1.12.0] — 2026-08-11
 
 Phase 3 of the migration to NATS operator mode: the agent side of receiving an
