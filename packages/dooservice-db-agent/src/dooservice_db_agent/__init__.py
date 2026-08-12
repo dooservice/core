@@ -9,7 +9,6 @@ from .models import (
     ProxyConfigModel,
 )
 from .repositories import (
-    AgentSettingsRepository,
     BackupRepository,
     DeploymentRepository,
     EnvironmentRepository,
@@ -18,7 +17,6 @@ from .repositories import (
 )
 
 __all__ = [
-    "AgentSettingsRepository",
     "BackupModel",
     "BackupRepository",
     "DeploymentRepository",

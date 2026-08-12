@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.17.0] — 2026-08-12
+
+### Removed
+- **The dashboard no longer configures an agent.** `query.agent.settings` and
+  `agent.settings.set` are gone, with the `agent_settings` table, its repository, and
+  `Config.stored_settings()` / `Config.apply()`.
+
+  Everything a server runs on — its domain, its proxy, the DNS account answering for
+  it, where its backups go — is settled when the server is installed, and the machine
+  needs all of it standing before a screen can reach it: Traefik asks for
+  certificates the moment it starts. A configuration screen was always arriving after
+  the thing it configured, and having two places that could answer the same question
+  meant a restart could disagree with what someone had just set.
+
+  `agent.toml` is the answer again, and the only one.
+
 ## [1.16.0] — 2026-08-12
 
 ### Changed

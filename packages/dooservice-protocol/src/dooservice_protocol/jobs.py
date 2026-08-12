@@ -33,8 +33,6 @@ class JobKind(StrEnum):
     ENV_ROLLBACK         = "env.rollback"
     QUERY_DEPLOYMENTS    = "query.deployments"
 
-    QUERY_AGENT_SETTINGS = "query.agent.settings"
-    AGENT_SETTINGS_SET   = "agent.settings.set"
 
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
@@ -215,12 +213,3 @@ class EnvRollbackArgs(msgspec.Struct):
 class QueryDeploymentsArgs(msgspec.Struct):
     environment_id: str
 
-
-class AgentSettingsSetArgs(msgspec.Struct):
-    """Replaces the section whole rather than merging keys.
-
-    A partial merge means a value cleared in the dashboard quietly keeps whatever the
-    file happened to have, and two writers with different ideas of what is set.
-    """
-
-    s3: dict | None = None

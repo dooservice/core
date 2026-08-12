@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -296,24 +296,6 @@ class Config:
     proxy:    ProxyDefaults          = field(default_factory=ProxyDefaults)
     s3:       S3Config               = field(default_factory=S3Config)
 
-    def stored_settings(self) -> dict:
-        """The file's values, in the shape the database keeps them.
-
-        Backups only. Everything else about this machine — its domain, its proxy, the
-        DNS account that answers for it — is decided when the server is installed and
-        stays in the file: the proxy cannot come up without it, so a dashboard is too
-        late to be asking.
-        """
-        return {"s3": asdict(self.s3)}
-
-    def apply(self, settings: dict) -> None:
-        """Replaces the file's values with whatever was stored.
-
-        The whole section rather than field by field: a partial merge means a key
-        cleared in the dashboard silently keeps the value the file happened to have.
-        """
-        if s3 := settings.get("s3"):
-            self.s3 = S3Config(**s3)
 
     # ── Derived paths (read-only, always rooted at data_dir) ────────────────
     @property
