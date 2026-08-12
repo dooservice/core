@@ -3,6 +3,27 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.14.0] — 2026-08-12
+
+### `dooservice-transport`
+- New `credentials` module: the `.creds` document and the only place that knows its
+  shape. `render()` builds one, `read_jwt()` and `expires_at()` read it, `write()`
+  stores it privately and atomically.
+
+  The format is an agreement between releases that ship separately — the
+  orchestrator builds these, the agent reads them — and it was being kept in three
+  places. It had already drifted: two functions called `read_jwt`, one accepting a
+  bare JWT and raising on failure, the other refusing it and returning `None`. Two
+  write helpers too, one of which did not create the parent directory.
+
+### `dooservice-sdk`
+- `NatsCredentialsSet` writes through `dooservice_transport.credentials` instead of
+  its own copy
+- Depends on `dooservice-transport`. That job exists to receive something pushed
+  over the bus, so the package that owns the bus is where its format belongs
+
+---
+
 ## [1.13.0] — 2026-08-12
 
 Phase 5 of the migration to NATS operator mode: the shared passwords are gone, so
