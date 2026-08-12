@@ -1,12 +1,17 @@
-"""Reading and changing what this agent runs on.
+"""Reading and changing where this agent keeps its backups.
 
-`agent.toml` seeds these the first time the agent boots; after that they live in its
-own database and the dashboard is what changes them. That is the difference between
-a dedicated server, which its owner configures from a screen, and a pool machine,
-which the platform configures in the file and never exposes.
+Only backups. Everything else about a server — its domain, its proxy, the DNS account
+that answers for it — is settled when it is installed, because the proxy cannot come
+up without it; a screen would be offering to change what is already load-bearing by
+the time anyone sees it. Backups are the exception: nothing depends on them at boot,
+and where they go is a decision an organization makes later, about storage it owns.
 
-Secrets go out masked. A screen needs to show whether a key is set, not what it is,
-and a value that travelled once has no reason to travel again.
+`agent.toml` seeds this the first time the agent boots; after that it lives in the
+agent's own database, so a restart does not undo what the dashboard set.
+
+The bucket key travels as it is. Whoever can open this screen can already change
+where every backup on the machine goes, so hiding the current value from them buys
+nothing and costs the ordinary thing: seeing what is set before changing it.
 """
 
 from __future__ import annotations
@@ -18,24 +23,10 @@ from dooservice_protocol import AgentSettingsSetArgs
 
 from ..context import JobContext
 
-SECRET_FIELDS = frozenset(
-    {
-        "secret_key",
-        "cloudflare_api_token",
-        "cloudflare_global_key",
-        "route53_secret_access_key",
-        "digitalocean_api_token",
-        "hetzner_api_key",
-        "linode_token",
-        "godaddy_api_secret",
-        "namecheap_api_key",
-    }
-)
-
 
 class QueryAgentSettings:
     async def run(self, ctx: JobContext) -> dict:
-        return {"settings": masked(await AgentSettingsRepository.get())}
+        return {"settings": await AgentSettingsRepository.get()}
 
 
 class AgentSettingsSet:
@@ -43,34 +34,9 @@ class AgentSettingsSet:
         args = msgspec.convert(ctx.args, AgentSettingsSetArgs)
         stored = await AgentSettingsRepository.get()
 
-        for section in ("proxy", "dns", "s3"):
-            given = getattr(args, section)
-            if given is not None:
-                # A secret left blank keeps what is stored: the screen never showed
-                # it, so it cannot be expected to send it back to save anything else.
-                stored[section] = keeping_secrets(stored.get(section, {}), given)
+        if args.s3 is not None:
+            stored["s3"] = args.s3
 
         await AgentSettingsRepository.save(stored)
-        # Applied to the running daemon too, so the next backup uses the bucket that
-        # was just saved rather than the one this process started with.
         ctx.sdk.config.apply(stored)
-        return {"settings": masked(stored)}
-
-
-def keeping_secrets(stored: dict, given: dict) -> dict:
-    merged = dict(given)
-    for field in SECRET_FIELDS & given.keys():
-        if not given[field]:
-            merged[field] = stored.get(field, "")
-    return merged
-
-
-def masked(settings: dict) -> dict:
-    """Says whether a secret is set, not what it is."""
-    return {
-        section: {
-            key: ("••••••••" if key in SECRET_FIELDS and value else value)
-            for key, value in values.items()
-        }
-        for section, values in settings.items()
-    }
+        return {"settings": stored}

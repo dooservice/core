@@ -1,39 +1,45 @@
-"""What the dashboard may change about an agent, and what comes back.
+"""Where an agent keeps its backups, and who decides it.
 
-The file seeds these once; after that they live in the agent's own database. Secrets
-go out masked, because a screen needs to know whether a key is set — not what it is.
+The file seeds this once; after that it lives in the agent's own database, so the
+dashboard's answer survives a restart. Only backups: everything else about a server
+is load-bearing before a screen can reach it.
 """
 
 from __future__ import annotations
 
-from dooservice_sdk.jobs.handlers.settings import keeping_secrets, masked
+from dooservice_protocol import AgentSettingsSetArgs
+from dooservice_sdk.config import Config
 
 
-def test_a_secret_is_reported_as_set_without_being_reported() -> None:
-    shown = masked({"s3": {"endpoint": "https://s3", "secret_key": "the-real-key"}})
-
-    assert shown["s3"]["endpoint"] == "https://s3"
-    assert shown["s3"]["secret_key"] == "••••••••"  # noqa: S105 — a mask, not a password
-    assert "the-real-key" not in str(shown)
-
-
-def test_an_unset_secret_is_not_dressed_up_as_one() -> None:
-    """Masking an empty value would show a key where there is none."""
-    assert masked({"s3": {"secret_key": ""}})["s3"]["secret_key"] == ""
+def test_only_backups_can_be_set_from_away() -> None:
+    """A server's domain, proxy and DNS account are already holding the machine up by
+    the time anyone opens a dashboard. Offering them there invites changing what
+    cannot be changed safely — so the message has nowhere to put them."""
+    assert set(AgentSettingsSetArgs.__struct_fields__) == {"s3"}
 
 
-def test_saving_without_the_secret_keeps_the_stored_one() -> None:
-    """The screen never received it, so it cannot send it back to change the bucket
-    name — and losing the key on every unrelated edit would be its own outage."""
-    merged = keeping_secrets(
-        {"bucket": "old", "secret_key": "stored"},
-        {"bucket": "new", "secret_key": ""},
-    )
+def test_the_file_seeds_backups_and_nothing_else() -> None:
+    stored = Config().stored_settings()
 
-    assert merged == {"bucket": "new", "secret_key": "stored"}
+    assert set(stored) == {"s3"}
 
 
-def test_a_new_secret_replaces_the_stored_one() -> None:
-    merged = keeping_secrets({"secret_key": "stored"}, {"secret_key": "rotated"})
+def test_applying_replaces_the_section_whole() -> None:
+    """Merging key by key means a value cleared in the dashboard quietly keeps
+    whatever the file happened to have."""
+    config = Config()
+    config.apply({"s3": {"endpoint": "https://s3", "bucket": "nightly"}})
 
-    assert merged["secret_key"] == "rotated"
+    assert config.s3.endpoint == "https://s3"
+    assert config.s3.bucket == "nightly"
+    assert config.s3.access_key == ""
+
+
+def test_nothing_stored_leaves_the_file_alone() -> None:
+    """A server that has never been configured from the dashboard runs on its file,
+    not on an empty section overwriting it."""
+    config = Config()
+    config.s3.bucket = "from-the-file"
+    config.apply({})
+
+    assert config.s3.bucket == "from-the-file"

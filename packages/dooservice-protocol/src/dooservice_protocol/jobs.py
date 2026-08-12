@@ -217,12 +217,10 @@ class QueryDeploymentsArgs(msgspec.Struct):
 
 
 class AgentSettingsSetArgs(msgspec.Struct):
-    """Replaces a section whole rather than merging keys.
+    """Replaces the section whole rather than merging keys.
 
     A partial merge means a value cleared in the dashboard quietly keeps whatever the
     file happened to have, and two writers with different ideas of what is set.
     """
 
-    proxy: dict | None = None
-    dns: dict | None = None
     s3: dict | None = None
