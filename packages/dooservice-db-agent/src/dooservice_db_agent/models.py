@@ -215,7 +215,7 @@ class ProxyConfigModel(Model):
 
     def to_struct(self) -> ProxyConfig:
         return msgspec.convert(self.payload, type=ProxyConfig)
-        
+
 
 class AgentSettingsModel(Model):
     """Singleton (id=1) holding what the dashboard is allowed to change.

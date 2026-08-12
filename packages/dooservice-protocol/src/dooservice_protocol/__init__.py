@@ -72,9 +72,9 @@ from .web_messages import (
 __all__ = [
     "AgentInitOuter",
     "AgentNotRegisteredError",
+    "AgentSettingsSetArgs",
     "AuthError",
     "AuthenticatedMessage",
-    "AgentSettingsSetArgs",
     "BackupCreateArgs",
     "BackupDownloadUrlArgs",
     "BackupMultipartCompleteArgs",
