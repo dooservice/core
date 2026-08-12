@@ -51,7 +51,28 @@ class AgentSettingsSet:
                 stored[section] = keeping_secrets(stored.get(section, {}), given)
 
         await AgentSettingsRepository.save(stored)
-        return {"settings": masked(stored)}
+        ctx.sdk.config.apply(stored)
+
+        # A server an organization owns installs without infrastructure, because
+        # Traefik cannot ask for a certificate for a domain nobody has named yet.
+        # Naming it is this. Bringing the stack up on the next restart instead would
+        # leave someone staring at a dashboard that says everything is configured and
+        # a server that hosts nothing.
+        brought_up = await self.bring_up(ctx, stored)
+        return {"settings": masked(stored), "infrastructure": brought_up}
+
+    @staticmethod
+    async def bring_up(ctx: JobContext, settings: dict) -> str:
+        """Applies the new settings to the running stack.
+
+        Skipped without a base domain: there is nothing to serve yet, and configuring
+        a proxy for no domain fails in a way that reads as the save having failed.
+        """
+        if not settings.get("proxy", {}).get("base_domain"):
+            return "waiting for a domain"
+        await ctx.sdk.bootstrap.configure()
+        await ctx.sdk.bootstrap.ensure_running()
+        return "running"
 
 
 def keeping_secrets(stored: dict, given: dict) -> dict:
