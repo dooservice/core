@@ -8,6 +8,7 @@ from .errors import (
     ReplayAttackError,
 )
 from .jobs import (
+    AgentSettingsSetArgs,
     BackupCreateArgs,
     BackupDownloadUrlArgs,
     BackupMultipartCompleteArgs,
@@ -73,6 +74,7 @@ __all__ = [
     "AgentNotRegisteredError",
     "AuthError",
     "AuthenticatedMessage",
+    "AgentSettingsSetArgs",
     "BackupCreateArgs",
     "BackupDownloadUrlArgs",
     "BackupMultipartCompleteArgs",

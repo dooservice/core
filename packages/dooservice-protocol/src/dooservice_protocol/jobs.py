@@ -32,9 +32,10 @@ class JobKind(StrEnum):
     ENV_REBUILD          = "env.rebuild"
     ENV_ROLLBACK         = "env.rollback"
     QUERY_DEPLOYMENTS    = "query.deployments"
-    # These four were dispatched as bare strings from the orchestrator's own
-    # ExtraJobKind because they never had entries here, even though their argument
-    # structs did. One catalog is enough.
+
+    QUERY_AGENT_SETTINGS = "query.agent.settings"
+    AGENT_SETTINGS_SET   = "agent.settings.set"
+
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
     DOMAIN_REMOVE        = "domain.remove"
@@ -213,3 +214,15 @@ class EnvRollbackArgs(msgspec.Struct):
 
 class QueryDeploymentsArgs(msgspec.Struct):
     environment_id: str
+
+
+class AgentSettingsSetArgs(msgspec.Struct):
+    """Replaces a section whole rather than merging keys.
+
+    A partial merge means a value cleared in the dashboard quietly keeps whatever the
+    file happened to have, and two writers with different ideas of what is set.
+    """
+
+    proxy: dict | None = None
+    dns: dict | None = None
+    s3: dict | None = None

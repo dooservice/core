@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import docker as docker_sdk
 
-from dooservice_db_agent import ProxyConfigRepository, close_db, init_db
+from dooservice_db_agent import AgentSettingsRepository, ProxyConfigRepository, close_db, init_db
 from dooservice_dns import DnsManager, create_dns_manager
 from dooservice_docker import DockerClient
 from dooservice_s3 import StorageClient
@@ -27,6 +27,7 @@ class DooServiceSDK:
         self._pg: PostgresProvisioning | None = None
         self._bootstrap: Bootstrap | None = None
         self._dns_manager: DnsManager | None = None
+        self._settings: dict = {}
 
     @classmethod
     def from_env(cls) -> DooServiceSDK:
@@ -100,6 +101,11 @@ class DooServiceSDK:
             maintenance_pool_size=self._config.pgdog.maintenance_pool_size,
         )
         self._pg = PostgresProvisioning(self._docker)
+
+        await AgentSettingsRepository.seed(self._config.stored_settings())
+        self._settings = await AgentSettingsRepository.get()
+        self._config.apply(self._settings)
+
         proxy_config = await ProxyConfigRepository.get_or_default()
         self._dns_manager = create_dns_manager(proxy_config.tls.dns_provider)
         self._bootstrap = Bootstrap(self._docker, self._config, proxy_config, self._dns_manager)

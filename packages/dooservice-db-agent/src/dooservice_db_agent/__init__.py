@@ -13,6 +13,7 @@ from .repositories import (
     DeploymentRepository,
     EnvironmentRepository,
     ProjectRepository,
+    AgentSettingsRepository,
     ProxyConfigRepository,
 )
 
@@ -26,6 +27,7 @@ __all__ = [
     "ProjectModel",
     "ProjectRepository",
     "ProxyConfigModel",
+    "AgentSettingsRepository",
     "ProxyConfigRepository",
     "close_db",
     "init_db",

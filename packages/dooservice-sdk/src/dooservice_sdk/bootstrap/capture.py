@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+
 from docker.errors import NotFound
 
 from dooservice_docker import DockerClient
@@ -66,7 +67,7 @@ class CaptureService:
         labels: dict[str, str] = {
             "traefik.enable": "true",
             "traefik.docker.network": self.proxy_network_name,
-            f"traefik.http.services.capture-svc.loadbalancer.server.port": str(CAPTURE_PORT),
+            "traefik.http.services.capture-svc.loadbalancer.server.port": str(CAPTURE_PORT),
         }
 
         if self.tls_enabled:

@@ -215,3 +215,24 @@ class ProxyConfigModel(Model):
 
     def to_struct(self) -> ProxyConfig:
         return msgspec.convert(self.payload, type=ProxyConfig)
+        
+
+class AgentSettingsModel(Model):
+    """Singleton (id=1) holding what the dashboard is allowed to change.
+
+    Proxy, DNS credentials and S3 start in `agent.toml`, which seeds this row the
+    first time the agent boots. After that this is the source of truth: a dedicated
+    server is configured from the dashboard, and a customer editing a file over SSH
+    is not a configuration screen.
+
+    Kept here rather than written back to the file because the file is a starting
+    point, not a database — rewriting it under a running daemon is how a config ends
+    up half applied.
+    """
+
+    id = fields.IntField(pk=True)
+    payload = fields.JSONField(default=dict)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "agent_settings"

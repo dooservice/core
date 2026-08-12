@@ -23,6 +23,7 @@ from .handlers.env import (
 from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
+from .handlers.settings import AgentSettingsSet, QueryAgentSettings
 
 JOBS: dict[str, type] = {
     "project.create":      ProjectCreate,
@@ -52,6 +53,8 @@ JOBS: dict[str, type] = {
     "backup.multipart.complete":  BackupMultipartComplete,
     "query.backup.download_url":  QueryBackupDownloadUrl,
     "query.backup.multipart_url": QueryBackupMultipartUrl,
+    "query.agent.settings":     QueryAgentSettings,
+    "agent.settings.set":       AgentSettingsSet,
     "query.deployments":          QueryDeployments,
     "nats_credentials.set":       NatsCredentialsSet,
 }

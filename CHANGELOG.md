@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.15.0] — 2026-08-12
+
+### `dooservice-db-agent`
+- `agent_settings`: a single row holding the proxy, DNS and S3 settings this agent
+  runs on. `agent.toml` seeds it the first time and is not read again — re-reading
+  the file on every boot would undo whatever the dashboard set.
+
+### `dooservice-sdk`
+- `Config.stored_settings()` and `Config.apply()`. Sections are replaced whole rather
+  than merged field by field, so a value cleared in the dashboard does not quietly
+  keep whatever the file happened to have.
+
+### `dooservice-protocol`
+- `query.agent.settings` and `agent.settings.set`, with `AgentSettingsSetArgs`.
+  Secrets come back masked: a screen needs to know whether a key is set, not what it
+  is, and a secret sent blank keeps the stored one rather than clearing it.
+
+---
+
 ## [1.14.0] — 2026-08-12
 
 ### `dooservice-transport`
