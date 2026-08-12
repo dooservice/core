@@ -34,6 +34,6 @@ def test_saving_without_the_secret_keeps_the_stored_one() -> None:
 
 
 def test_a_new_secret_replaces_the_stored_one() -> None:
-    merged = keeping_secrets({"secret_key": "stored"}, {"secret_key": "rotated"})  # noqa: S105
+    merged = keeping_secrets({"secret_key": "stored"}, {"secret_key": "rotated"})
 
     assert merged["secret_key"] == "rotated"
