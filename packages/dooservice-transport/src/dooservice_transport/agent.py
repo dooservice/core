@@ -33,8 +33,6 @@ class AgentTransport:
         nats_url:          str,
         agent_id:          str,
         region:            str,
-        user:              str       = "",
-        password:          str       = "",
         base_domain:       str       = "",
         secondary_domains: list[str] = [],
         creds_path:        str       = "",
@@ -46,8 +44,6 @@ class AgentTransport:
         self.region            = region
         self.base_domain       = base_domain
         self.secondary_domains = secondary_domains
-        self.user     = user
-        self.password = password
         self.creds_path   = creds_path
         self.inbox_prefix = inbox_prefix
         self.dedicated    = dedicated
@@ -63,7 +59,7 @@ class AgentTransport:
             options["inbox_prefix"] = self.inbox_prefix
         nc = await nats.connect(
             self.nats_url,
-            **auth_options(self.user, self.password, self.creds_path),
+            **auth_options(self.creds_path),
             **options,
             reconnect_time_wait=2,
             max_reconnect_attempts=-1,

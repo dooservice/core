@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.13.0] — 2026-08-12
+
+Phase 5 of the migration to NATS operator mode: the shared passwords are gone, so
+the code that could still use one goes with them.
+
+### `dooservice-transport` — breaking
+- `auth_options()` takes only `creds_path`, and raises `MissingCredentialsError`
+  when it is empty. There is nothing to fall back to: the server does not accept a
+  password, so connecting without credentials is a configuration error worth saying
+  out loud rather than a connection that fails later looking like a network fault
+- `AgentTransport` and `OrchestratorTransport` drop their `user` and `password`
+  parameters
+
+---
+
 ## [1.12.1] — 2026-08-12
 
 ### `dooservice-transport`
