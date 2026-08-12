@@ -11,10 +11,10 @@ own layout breaks the other in production and nowhere else.
 
 from __future__ import annotations
 
+from dooservice_transport import credentials
 import msgspec
 
 from dooservice_protocol import NatsCredentialsSetArgs
-from dooservice_transport import credentials
 
 from ..context import JobContext
 

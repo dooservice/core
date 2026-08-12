@@ -11,9 +11,6 @@ dependencies = [
     "dooservice-models",
     "dooservice-protocol",
     "dooservice-s3",
-    # For the `.creds` format. The agent stores a credential the orchestrator
-    # built, so both read the layout from one module rather than each keeping a
-    # copy that can drift.
     "dooservice-transport",
     "docker>=7.1",
     "pygit2>=1.19.2",
