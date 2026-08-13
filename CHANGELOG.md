@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.18.1] — 2026-08-13
+
+### Fixed
+- **Agents could not connect.** 1.18.0 shipped `AgentTransport` reverted to a state
+  from before credentials-only authentication: it called `auth_options` with three
+  arguments against a function that takes one, and every agent crash-looped on start
+  with `auth_options() takes 1 positional argument but 3 were given`.
+
+  Nothing here caught it. No test imports its way into `connect()`, so the wrong call
+  site type-checked, linted and released; the only place it was visible was
+  `journalctl` on a server. There is now a test that reads both transports and checks
+  every `auth_options` call against the signature.
+
 ## [1.18.0] — 2026-08-13
 
 ### Added

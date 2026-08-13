@@ -13,6 +13,7 @@ from . import subjects
 from .auth import auth_options
 from .protocol.messages import (
     AgentHeartbeat,
+    EnvironmentUsage,
     JobCompleted,
     JobFailed,
     JobProgress,
@@ -33,8 +34,6 @@ class AgentTransport:
         nats_url:          str,
         agent_id:          str,
         region:            str,
-        user:              str       = "",
-        password:          str       = "",
         base_domain:       str       = "",
         secondary_domains: list[str] = [],
         creds_path:        str       = "",
@@ -46,8 +45,6 @@ class AgentTransport:
         self.region            = region
         self.base_domain       = base_domain
         self.secondary_domains = secondary_domains
-        self.user     = user
-        self.password = password
         self.creds_path   = creds_path
         self.inbox_prefix = inbox_prefix
         self.dedicated    = dedicated
@@ -56,12 +53,14 @@ class AgentTransport:
 
     async def connect(self) -> None:
         options: dict[str, Any] = {}
-
+        # Left unset, nats-py uses the shared `_INBOX` prefix. Under operator mode each
+        # agent gets its own, so its JWT can allow that subtree alone instead of every
+        # other client's reply inbox.
         if self.inbox_prefix:
             options["inbox_prefix"] = self.inbox_prefix
         nc = await nats.connect(
             self.nats_url,
-            **auth_options(self.user, self.password, self.creds_path),
+            **auth_options(self.creds_path),
             **options,
             reconnect_time_wait=2,
             max_reconnect_attempts=-1,
@@ -100,6 +99,10 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
+        # The region inbox is a shared work queue: `workers-<region>` is one durable
+        # consumer that every agent in the region pulls from. An agent running on
+        # someone else's server must never join it — that queue carries other
+        # tenants' jobs. Dedicated agents take work addressed to them and nothing else.
         if not self.dedicated:
             region_consumer = f"workers-{self.region}"
             await self.js.subscribe(
@@ -145,6 +148,7 @@ class AgentTransport:
         mem_total_gb:   float | None = None,
         disk_used_gb:   float | None = None,
         disk_total_gb:  float | None = None,
+        usage:          list[EnvironmentUsage] | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -163,6 +167,7 @@ class AgentTransport:
                 mem_total_gb=mem_total_gb,
                 disk_used_gb=disk_used_gb,
                 disk_total_gb=disk_total_gb,
+                usage=usage or [],
             )),
         )
 
