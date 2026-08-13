@@ -3,6 +3,24 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.18.0] — 2026-08-13
+
+### Added
+- **Agents report what each environment consumes**, on the heartbeat: workers, the
+  Postgres database, the container filestore, and backups by where they are kept.
+  This is what billing will read, and it is reported rather than asked for — a server
+  that is switched off answers no questions, and its data is still occupying disk.
+
+  Production is the database *plus* the filestore. Counting only Postgres understates
+  a live Odoo several times over.
+
+  Sizes are measured on a slow cycle and repeated in between, because `du` walks
+  every file in a filestore; each reading carries the moment it was taken. A reading
+  that fails keeps its previous value rather than reporting zero.
+
+  `AgentHeartbeat.usage` defaults to empty, so an older agent still beats against a
+  newer orchestrator.
+
 ## [1.17.0] — 2026-08-12
 
 ### Removed
