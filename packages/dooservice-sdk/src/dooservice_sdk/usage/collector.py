@@ -100,6 +100,7 @@ class UsageCollector:
 
         return EnvironmentUsage(
             environment_id=key,
+            environment_name=environment.name,
             project_id=str(environment.project_id),
             mode=str(environment.mode),
             runtime_state=str(environment.runtime_state),

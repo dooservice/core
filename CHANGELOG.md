@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.19.0] — 2026-08-13
+
+### Added
+- **Usage carries the environment's name.** Two development environments on one
+  project were indistinguishable in anything that reported usage — the same project
+  name, the same mode, twice, and no way to tell which was which.
+
 ## [1.18.1] — 2026-08-13
 
 ### Fixed

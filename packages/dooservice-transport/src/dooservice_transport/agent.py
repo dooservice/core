@@ -53,9 +53,6 @@ class AgentTransport:
 
     async def connect(self) -> None:
         options: dict[str, Any] = {}
-        # Left unset, nats-py uses the shared `_INBOX` prefix. Under operator mode each
-        # agent gets its own, so its JWT can allow that subtree alone instead of every
-        # other client's reply inbox.
         if self.inbox_prefix:
             options["inbox_prefix"] = self.inbox_prefix
         nc = await nats.connect(
@@ -99,10 +96,6 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
-        # The region inbox is a shared work queue: `workers-<region>` is one durable
-        # consumer that every agent in the region pulls from. An agent running on
-        # someone else's server must never join it — that queue carries other
-        # tenants' jobs. Dedicated agents take work addressed to them and nothing else.
         if not self.dedicated:
             region_consumer = f"workers-{self.region}"
             await self.js.subscribe(

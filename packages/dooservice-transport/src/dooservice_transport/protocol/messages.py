@@ -51,6 +51,9 @@ class EnvironmentUsage(msgspec.Struct):
     """
 
     environment_id:      str
+    #: What the customer calls it. Two development environments on one project are
+    #: otherwise indistinguishable in anything that reports usage.
+    environment_name:    str
     project_id:          str
     mode:                str
     runtime_state:       str
