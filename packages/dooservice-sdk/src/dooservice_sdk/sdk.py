@@ -17,12 +17,14 @@ from .environments import EnvironmentService
 from .git import GitService
 from .projects import ProjectService
 from .proxy import ProxyService
+from .usage import UsageCollector
 
 
 class DooServiceSDK:
     def __init__(self, config: Config) -> None:
         self._config = config
         self._docker: DockerClient | None = None
+        self._usage: UsageCollector | None = None
         self._pgdog: PgDogConfig | None = None
         self._pg: PostgresProvisioning | None = None
         self._bootstrap: Bootstrap | None = None
@@ -64,6 +66,15 @@ class DooServiceSDK:
             )
             backend = S3Backend(client)
         return BackupService(self._docker, self._config.projects_dir, backend)
+
+    @property
+    def usage(self) -> UsageCollector:
+        """Held rather than rebuilt, unlike the services above: it carries the cached
+        measurements, and a fresh one every heartbeat would re-walk every filestore
+        once a minute."""
+        if self._usage is None:
+            self._usage = UsageCollector(self._docker)
+        return self._usage
 
     @property
     def proxy(self) -> ProxyService:

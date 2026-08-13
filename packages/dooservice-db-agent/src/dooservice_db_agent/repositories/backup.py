@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from tortoise.functions import Sum
+
 from dooservice_models import Backup, BackupSource, BackupStatus
 
 from ..models import BackupModel
@@ -80,3 +82,20 @@ class BackupRepository:
     @staticmethod
     async def delete(backup_id: UUID) -> None:
         await BackupModel.filter(id=backup_id).delete()
+
+    @staticmethod
+    async def bytes_by_storage(environment_id: UUID) -> dict[str, int]:
+        """What this environment's backups occupy, per place they are kept.
+
+        Every completed copy counts at full size, because that is what it costs:
+        three copies of a 6 GB database are 18 GB of somebody's disk. Counts what
+        exists — one copy counts as one, and nothing needs configuring the day there
+        are three.
+        """
+        rows = (
+            await BackupModel.filter(environment_id=environment_id, status=BackupStatus.COMPLETED.value)
+            .group_by("storage_type")
+            .annotate(total=Sum("size_bytes"))
+            .values("storage_type", "total")
+        )
+        return {row["storage_type"]: int(row["total"] or 0) for row in rows}

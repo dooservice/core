@@ -41,6 +41,27 @@ class JobFailed(msgspec.Struct):
     error:  str
 
 
+class EnvironmentUsage(msgspec.Struct):
+    """What one environment is consuming, as the agent last measured it.
+
+    `measured_at` rather than "now": the sizes are expensive to compute, so the agent
+    refreshes them on a slow cycle and repeats the last reading in between. Sending
+    the moment of measurement lets the orchestrator tell a fresh number from a
+    repeated one instead of assuming every heartbeat carries new information.
+    """
+
+    environment_id:      str
+    project_id:          str
+    mode:                str
+    runtime_state:       str
+    workers:             int = 0
+    db_bytes:            int = 0
+    filestore_bytes:     int = 0
+    backup_local_bytes:  int = 0
+    backup_remote_bytes: int = 0
+    measured_at:         str = ""
+
+
 class AgentHeartbeat(msgspec.Struct):
     agent_id:          str
     region:            str
@@ -55,6 +76,7 @@ class AgentHeartbeat(msgspec.Struct):
     mem_total_gb:      float | None = None
     disk_used_gb:      float | None = None
     disk_total_gb:     float | None = None
+    usage:             list[EnvironmentUsage] = msgspec.field(default_factory=list)
 
 
 AgentResult = JobProgress | JobCompleted | JobFailed
