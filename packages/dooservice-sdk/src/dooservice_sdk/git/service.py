@@ -78,15 +78,10 @@ class GitService:
         }
 
     def callbacks(self, project_name: str) -> pygit2.RemoteCallbacks:
-        submodule_keys = self.load_submodule_keys(project_name)
-        project_key    = self.project_key_path(project_name)
-
-        def resolve_credentials(url: str, username: str, allowed_types: int) -> pygit2.Keypair:
-            key_path = submodule_keys.get(url, project_key)
-            return pygit2.Keypair("git", str(key_path) + ".pub", str(key_path), "")
-
+        """Credentials for the project's own repository. Submodules are git's business."""
+        key = self.project_key_path(project_name)
         return pygit2.RemoteCallbacks(
-            credentials=resolve_credentials,
+            credentials=lambda *ignored: pygit2.Keypair("git", f"{key}.pub", str(key), ""),
             certificate_check=lambda *ignored: True,
         )
 
@@ -128,18 +123,33 @@ class GitService:
         return await self.update_submodules(repo, project_name)
 
     async def update_submodules(self, repo: pygit2.Repository, project_name: str) -> list[str]:
-        callbacks = self.callbacks(project_name)
+        submodule_keys = self.load_submodule_keys(project_name)
+        project_key    = self.project_key_path(project_name)
         pending: list[str] = []
 
         for submodule in repo.submodules:
             if not submodule.url:
                 continue
+            key_path = submodule_keys.get(submodule.url, project_key)
             try:
-                # Full history, not a shallow fetch: a submodule is pinned to a commit,
-                # and a depth-limited clone only carries the tip of the default branch.
-                # A commit pinned on any other branch is simply not in it.
-                await asyncio.to_thread(submodule.update, init=True, callbacks=callbacks)
-            except Exception:
-                log.warning("submodule %s could not be fetched for %s", submodule.url, project_name, exc_info=True)
+                await asyncio.to_thread(self.fetch_submodule, repo.workdir, submodule.path, key_path)
+            except subprocess.CalledProcessError as error:
+                log.warning("submodule %s not fetched for %s: %s", submodule.url, project_name, error.stderr.strip())
                 pending.append(submodule.url)
         return pending
+
+    def fetch_submodule(self, workdir: str, path: str, key_path: Path) -> None:
+        """Check out one submodule at the commit the superproject pinned.
+
+        Left to git, which knows that `--depth 1` means the pinned commit and not the
+        tip of some branch — a distinction libgit2 does not make, and the reason this
+        used to fail with `object not found`.
+        """
+        subprocess.run(
+            [
+                "git", "-C", workdir,
+                "-c", f"core.sshCommand=ssh -i {key_path} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no",
+                "submodule", "update", "--init", "--depth", "1", "--", path,
+            ],
+            check=True, capture_output=True, text=True,
+        )

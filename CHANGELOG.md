@@ -3,18 +3,29 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
-## [1.20.1] — 2026-08-16
+## [1.20.2] — 2026-08-16
 
 ### Fixed
-- **A submodule pinned outside the default branch could never be checked out.** It was
-  fetched with `depth=1`, which carries only the tip of the default branch, while a
-  submodule is pinned to an exact commit. A commit living on any other branch — the
-  ordinary case for `branch = v18.2` — is simply not in that clone, so the checkout
-  failed on an object it had never been sent. Submodules are fetched with their full
-  history now.
-- **Any failure fetching one submodule stays with that submodule.** Only `GitError` was
-  caught, so a missing object (a `KeyError` out of pygit2) still escaped and took the
-  environment down in the cleanup.
+- **A submodule pinned outside the default branch could never be checked out**, failing
+  with `object not found - no match for id`. libgit2 fetched it by cloning the
+  submodule shallowly, which brings the tip of the default branch — but a submodule is
+  pinned to an exact commit, and with `branch = v18.2` that commit is not on the
+  default branch at all.
+
+  Submodules are left to `git submodule update --init --depth 1`, which knows that a
+  depth applies to the pinned commit and not to some branch. Requires `git` on the
+  host, which the installer now ensures.
+- **A submodule that cannot be fetched costs only itself**, instead of raising through
+  the clone and taking DNS, Postgres, the container and the certificate with it.
+
+### Changed
+- Submodule credentials go through `core.sshCommand` per submodule rather than a
+  pygit2 callback. `GitService.callbacks` is now only the project's own repository.
+
+## [1.20.1] — 2026-08-16
+
+Superseded by 1.20.2. It dropped the shallow fetch to reach the pinned commit, which
+cost the full history of every submodule.
 
 ## [1.20.0] — 2026-08-15
 
