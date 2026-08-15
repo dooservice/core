@@ -135,8 +135,11 @@ class GitService:
             if not submodule.url:
                 continue
             try:
-                await asyncio.to_thread(submodule.update, init=True, callbacks=callbacks, depth=1)
-            except pygit2.GitError:
-                log.warning("submodule %s could not be fetched for %s", submodule.url, project_name)
+                # Full history, not a shallow fetch: a submodule is pinned to a commit,
+                # and a depth-limited clone only carries the tip of the default branch.
+                # A commit pinned on any other branch is simply not in it.
+                await asyncio.to_thread(submodule.update, init=True, callbacks=callbacks)
+            except Exception:
+                log.warning("submodule %s could not be fetched for %s", submodule.url, project_name, exc_info=True)
                 pending.append(submodule.url)
         return pending

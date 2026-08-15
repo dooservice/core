@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.20.1] — 2026-08-16
+
+### Fixed
+- **A submodule pinned outside the default branch could never be checked out.** It was
+  fetched with `depth=1`, which carries only the tip of the default branch, while a
+  submodule is pinned to an exact commit. A commit living on any other branch — the
+  ordinary case for `branch = v18.2` — is simply not in that clone, so the checkout
+  failed on an object it had never been sent. Submodules are fetched with their full
+  history now.
+- **Any failure fetching one submodule stays with that submodule.** Only `GitError` was
+  caught, so a missing object (a `KeyError` out of pygit2) still escaped and took the
+  environment down in the cleanup.
+
 ## [1.20.0] — 2026-08-15
 
 ### Fixed
