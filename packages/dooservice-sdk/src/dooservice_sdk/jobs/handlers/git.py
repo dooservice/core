@@ -7,7 +7,13 @@ import msgspec
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
 from dooservice_models import BackupSource, BackupType, DeploymentStatus, EnvironmentDeployment
-from dooservice_protocol import GitPullArgs, ProjectKeySetupArgs, SubmoduleKeyDeleteArgs, SubmoduleKeySetupArgs
+from dooservice_protocol import (
+    GitPullArgs,
+    ProjectKeySetupArgs,
+    SubmoduleKeyDeleteArgs,
+    SubmoduleKeySetupArgs,
+    SubmoduleSyncArgs,
+)
 
 from ...environments import odoo_conf
 from ...git import addons
@@ -33,6 +39,25 @@ class SubmoduleKeyDelete:
         args = msgspec.convert(ctx.args, SubmoduleKeyDeleteArgs)
         ctx.sdk.git.delete_submodule_key(args.project_name, args.repo_url)
         return {"deleted": True}
+
+
+class SubmoduleSync:
+    async def run(self, ctx: JobContext) -> dict:
+        args    = msgspec.convert(ctx.args, SubmoduleSyncArgs)
+        env     = await EnvironmentRepository.get(UUID(args.environment_id))
+        project = await ProjectRepository.get_by_id(env.project_id)
+
+        await ctx.progress("Synchronizing submodules", 0)
+        pending = await ctx.sdk.git.sync_submodules(project.name, env.name)
+
+        await ctx.progress("Updating Odoo config", 60)
+        env_root = ctx.sdk.config.projects_dir / project.name / env.name
+        odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan(env_root / "addons"))
+
+        await ctx.progress("Restarting container", 85)
+        if env.container_id:
+            await ctx.sdk.docker.restart_container(env.container_id)
+        return {"pending_submodules": pending}
 
 
 class GitPull:
@@ -69,7 +94,8 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            new_commit = await ctx.sdk.git.pull(project.name, env.name, branch=branch)
+            result     = await ctx.sdk.git.pull(project.name, env.name, branch=branch)
+            new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)
             env_root  = ctx.sdk.config.projects_dir / project.name / env.name
@@ -91,6 +117,7 @@ class GitPull:
                 "addons_changed": new_paths != old_paths,
                 "deployment_id": str(deployment.id),
                 "revision": revision,
+                "pending_submodules": result.pending_submodules,
             }
 
         except Exception:

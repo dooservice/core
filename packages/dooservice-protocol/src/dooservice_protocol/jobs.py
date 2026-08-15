@@ -27,6 +27,7 @@ class JobKind(StrEnum):
     PROJECT_KEY_SETUP    = "project_key.setup"
     SUBMODULE_KEY_SETUP  = "submodule_key.setup"
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
+    SUBMODULE_SYNC       = "submodule.sync"
     ENV_UPDATE_WORKERS   = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD          = "env.rebuild"
@@ -183,6 +184,10 @@ class SubmoduleKeySetupArgs(msgspec.Struct):
 class SubmoduleKeyDeleteArgs(msgspec.Struct):
     project_name: str
     repo_url:     str
+
+
+class SubmoduleSyncArgs(msgspec.Struct):
+    environment_id: str
 
 
 class GitPullArgs(msgspec.Struct):

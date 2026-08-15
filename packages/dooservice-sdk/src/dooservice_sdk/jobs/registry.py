@@ -20,7 +20,7 @@ from .handlers.env import (
     EnvStop,
     WorkersUpdate,
 )
-from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup
+from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup, SubmoduleSync
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 
@@ -43,6 +43,7 @@ JOBS: dict[str, type] = {
     "project_key.setup":    ProjectKeySetup,
     "submodule_key.setup":  SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,
+    "submodule.sync":       SubmoduleSync,
     "git.pull":            GitPull,
     "domain.set":          DomainSet,
     "domain.remove":       DomainRemove,

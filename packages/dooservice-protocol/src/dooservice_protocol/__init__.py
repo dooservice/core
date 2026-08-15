@@ -37,6 +37,7 @@ from .jobs import (
     QueryEnvironmentsArgs,
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
+    SubmoduleSyncArgs,
     WorkersUpdateArgs,
 )
 from .messages import (
@@ -118,6 +119,7 @@ __all__ = [
     "ReplayAttackError",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
+    "SubmoduleSyncArgs",
     "WebAuthenticatedMessage",
     "WebChallengeMessage",
     "WebChallengeResponseMessage",

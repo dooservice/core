@@ -2,13 +2,22 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 from pathlib import Path
 import shutil
 import subprocess
 
 import pygit2
 
-from ..errors import CommitNotFoundError, SubmoduleMissingKeyError
+from ..errors import CommitNotFoundError
+
+log = logging.getLogger(__name__)
+
+
+class GitSyncResult:
+    def __init__(self, commit: str, pending_submodules: list[str]) -> None:
+        self.commit = commit
+        self.pending_submodules = pending_submodules
 
 
 class GitService:
@@ -81,7 +90,7 @@ class GitService:
             certificate_check=lambda *ignored: True,
         )
 
-    async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str) -> str:
+    async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str) -> GitSyncResult:
         repo = await asyncio.to_thread(
             pygit2.clone_repository,
             repo_url,
@@ -89,10 +98,10 @@ class GitService:
             checkout_branch=branch or None,
             callbacks=self.callbacks(project_name),
         )
-        await self.update_submodules(repo, project_name)
-        return str(repo.head.target)
+        pending = await self.update_submodules(repo, project_name)
+        return GitSyncResult(str(repo.head.target), pending)
 
-    async def pull(self, project_name: str, env_name: str, branch: str = "") -> str:
+    async def pull(self, project_name: str, env_name: str, branch: str = "") -> GitSyncResult:
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
         branch = branch or repo.head.shorthand
 
@@ -103,8 +112,8 @@ class GitService:
 
         remote_commit = repo.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit)
         repo.reset(remote_commit.id, pygit2.GIT_RESET_HARD)
-        await self.update_submodules(repo, project_name)
-        return str(remote_commit.id)
+        pending = await self.update_submodules(repo, project_name)
+        return GitSyncResult(str(remote_commit.id), pending)
 
     async def checkout(self, project_name: str, env_name: str, commit_sha: str) -> None:
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
@@ -114,19 +123,20 @@ class GitService:
         repo.reset(target.id, pygit2.GIT_RESET_HARD)
         await self.update_submodules(repo, project_name)
 
-    async def update_submodules(self, repo: pygit2.Repository, project_name: str) -> None:
-        submodule_keys = self.load_submodule_keys(project_name)
-        missing = [
-            sub.url
-            for sub in repo.submodules
-            if sub.url and sub.url not in submodule_keys
-        ]
-        if missing:
-            raise SubmoduleMissingKeyError(missing)
+    async def sync_submodules(self, project_name: str, env_name: str) -> list[str]:
+        repo = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
+        return await self.update_submodules(repo, project_name)
 
-        cbs = self.callbacks(project_name)
+    async def update_submodules(self, repo: pygit2.Repository, project_name: str) -> list[str]:
+        callbacks = self.callbacks(project_name)
+        pending: list[str] = []
 
-        def update() -> None:
-            repo.submodules.update(init=True, callbacks=cbs, depth=1)
-
-        await asyncio.to_thread(update)
+        for submodule in repo.submodules:
+            if not submodule.url:
+                continue
+            try:
+                await asyncio.to_thread(submodule.update, init=True, callbacks=callbacks, depth=1)
+            except pygit2.GitError:
+                log.warning("submodule %s could not be fetched for %s", submodule.url, project_name)
+                pending.append(submodule.url)
+        return pending

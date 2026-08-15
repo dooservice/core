@@ -3,6 +3,29 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.20.0] — 2026-08-15
+
+### Fixed
+- **A submodule that refuses no longer destroys the environment around it.** The clone
+  raised at 85% of provisioning and the cleanup took DNS, Postgres, the container and
+  the certificate with it — over one repository the customer had not granted access to
+  yet. Each submodule is attempted on its own now: the ones that come are checked out,
+  the rest come back as a list, and the environment survives.
+
+  Holding a key is not the same as being let in. The platform generates a key for
+  every submodule so the customer has something to paste, so a key on disk says
+  nothing about whether the remote will accept it — only trying does.
+
+### Added
+- `submodule.sync` finishes the submodules a clone had to skip, once their keys exist.
+  Nothing else moves: no fetch, no reset, no reprovisioning.
+- `clone` and `pull` report what they could not reach as `pending_submodules`, so the
+  orchestrator can say which repositories still need a human.
+
+### Removed
+- **`SubmoduleMissingKeyError`**: it existed to abort a clone over a missing key, which
+  is no longer something worth aborting for.
+
 ## [1.19.0] — 2026-08-13
 
 ### Added

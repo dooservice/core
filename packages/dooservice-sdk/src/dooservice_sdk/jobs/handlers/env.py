@@ -55,17 +55,17 @@ class ProvisionSupport:
         return env
 
     @staticmethod
-    async def clone_repo(ctx: JobContext, env: Environment, repo_full_name: str, branch: str) -> Environment:
+    async def clone_repo(ctx: JobContext, env: Environment, repo_full_name: str, branch: str) -> list[str]:
         project  = await ProjectRepository.get_by_id(env.project_id)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        commit   = await ctx.sdk.git.clone(project.name, env.name, repo_url, branch)
+        result   = await ctx.sdk.git.clone(project.name, env.name, repo_url, branch)
         env.branch = branch
-        env.commit = commit
+        env.commit = result.commit
         odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan(env_root / "addons"))
         if env.container_id:
             await ctx.sdk.docker.restart_container(env.container_id)
-        return env
+        return result.pending_submodules
 
 
 class EnvProvision:
@@ -85,6 +85,7 @@ class EnvProvision:
             base_workers=args.base_workers,
         )
         env.config.auto_backup_enabled = args.auto_backup_enabled
+        pending: list[str] = []
         try:
             env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.base_domain)
             if args.neutralize:
@@ -92,7 +93,7 @@ class EnvProvision:
                 await ctx.sdk.environments.neutralize_database(env)
             if args.has_repository:
                 await ctx.progress("Cloning repository", 85)
-                env = await ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
+                pending = await ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
             await ctx.progress("Saving environment", 95)
             env = await ctx.sdk.environments.save_environment(env)
         except Exception:
@@ -100,7 +101,7 @@ class EnvProvision:
             raise
         if ctx.scheduler is not None:
             ctx.scheduler.register(env.id, env.project_id, env.config.timezone)
-        return {"environment_id": str(env.id), "name": env.name}
+        return {"environment_id": str(env.id), "name": env.name, "pending_submodules": pending}
 
 
 class EnvClone:
@@ -112,6 +113,7 @@ class EnvClone:
             EnvironmentMode(args.mode),
             environment_id=args.environment_id,
         )
+        pending: list[str] = []
         try:
             await ctx.progress("Configuring DNS record", 10)
             target_env, proxy = await ctx.sdk.environments.configure_dns(target_env, args.base_domain)
@@ -137,7 +139,7 @@ class EnvClone:
                 branch = args.branch or source_env.branch
                 project = await ProjectRepository.get_by_id(source_env.project_id)
                 await ctx.progress("Cloning repository", 88)
-                target_env = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
+                pending = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
             await ctx.progress("Saving environment", 95)
             target_env = await ctx.sdk.environments.save_environment(target_env)
         except Exception:
@@ -145,7 +147,7 @@ class EnvClone:
             raise
         if ctx.scheduler is not None:
             ctx.scheduler.register(target_env.id, target_env.project_id, target_env.config.timezone)
-        return {"environment_id": str(target_env.id), "name": target_env.name}
+        return {"environment_id": str(target_env.id), "name": target_env.name, "pending_submodules": pending}
 
 
 class EnvRebuild:
@@ -190,10 +192,10 @@ class EnvRebuild:
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
             env_root   = ctx.sdk.config.projects_dir / project.name / env.name
-            new_commit = await ctx.sdk.git.pull(project.name, env.name, branch=env.branch or "")
-            env.commit = new_commit
+            result     = await ctx.sdk.git.pull(project.name, env.name, branch=env.branch or "")
+            env.commit = result.commit
             odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan(env_root / "addons"))
-            await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=new_commit)
+            await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
 
         await ctx.progress("Starting container", 94)
         await ctx.sdk.environments.start_container(env)

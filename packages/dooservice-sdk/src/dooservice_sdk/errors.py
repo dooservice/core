@@ -49,15 +49,6 @@ class NeutralizeFailedError(CoreError):
         super().__init__(f"Neutralize failed at {step}: {output}")
 
 
-class SubmoduleMissingKeyError(CoreError):
-    def __init__(self, urls: list[str]) -> None:
-        listed = "\n  ".join(urls)
-        super().__init__(
-            f"deploy key not configured for submodule(s):\n  {listed}\n"
-            "Add a deploy key for each submodule via the project settings."
-        )
-
-
 class CommitNotFoundError(CoreError):
     def __init__(self, commit_sha: str) -> None:
         super().__init__(f"commit {commit_sha!r} not found in local repository")
