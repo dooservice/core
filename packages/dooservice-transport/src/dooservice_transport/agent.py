@@ -38,7 +38,6 @@ class AgentTransport:
         secondary_domains: list[str] = [],
         creds_path:        str       = "",
         inbox_prefix:      str       = "",
-        dedicated:         bool      = False,
     ) -> None:
         self.nats_url          = nats_url
         self.agent_id          = agent_id
@@ -47,7 +46,6 @@ class AgentTransport:
         self.secondary_domains = secondary_domains
         self.creds_path   = creds_path
         self.inbox_prefix = inbox_prefix
-        self.dedicated    = dedicated
         self.nc: nats.NATS | None                = None
         self.js: nats.js.JetStreamContext | None  = None
 
@@ -96,16 +94,6 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
-        if not self.dedicated:
-            region_consumer = f"workers-{self.region}"
-            await self.js.subscribe(
-                subjects.job_inbox(self.region),
-                queue=region_consumer,
-                durable=region_consumer,
-                cb=on_async_job,
-            )
-            await self.nc.subscribe(subjects.query_inbox(self.region), cb=on_sync_query)
-
         await self.js.subscribe(
             subjects.job_inbox_agent(self.agent_id),
             durable=agent_consumer,
@@ -113,10 +101,10 @@ class AgentTransport:
         )
         await self.nc.subscribe(subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
 
-        log.info(
-            "Agent %s ready (region=%s, dedicated=%s)",
-            self.agent_id, self.region or "-", self.dedicated,
-        )
+        # Only its own subjects. There is no shared queue to pull from: every server
+        # belongs to one organization, and a region grant would let one customer's box
+        # take work addressed to another's.
+        log.info("Agent %s ready (region=%s)", self.agent_id, self.region or "-")
 
     async def report_progress(self, job_id: str, stage: str, pct: int) -> None:
         assert self.js is not None

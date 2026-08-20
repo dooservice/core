@@ -3,6 +3,26 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.21.0] — 2026-08-20
+
+### Removed
+- **The region work queue.** An agent no longer subscribes to `jobs.region.{region}` or
+  `query.region.{region}`, and the orchestrator transport loses `request(region, …)`
+  and `dispatch(region, …)` — every job has been addressed to one agent for a while,
+  so nothing was publishing there.
+
+  This is not a cleanup: orchestrator 15.0.0 stopped granting those subjects in the
+  credentials it mints, because there is no shared pool any more and a region grant
+  lets one customer's server take work addressed to another's. An agent that still
+  subscribed would fail on its next restart, once it held the narrower credentials.
+- `AgentTransport(dedicated=…)`. It selected between the two behaviours; there is only
+  one now, and its default was the wrong one — an `agent.toml` that never mentioned it
+  got the shared-queue subscription.
+
+### Changed
+- A region is telemetry, not an address: it says where the machine is and nothing
+  listens on it.
+
 ## [1.20.2] — 2026-08-16
 
 ### Fixed

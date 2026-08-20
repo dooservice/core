@@ -43,15 +43,6 @@ class OrchestratorTransport:
         if self.nc:
             await self.nc.drain()
 
-    async def request(self, region: str, kind: str, args: dict, timeout: int = 30) -> dict:
-        assert self.nc is not None
-        payload  = msgspec.json.encode(QueryRequest(kind=kind, args=args))
-        raw      = await self.nc.request(subjects.query_inbox(region), payload, timeout=timeout)
-        response = msgspec.json.decode(raw.data, type=QueryResponse)
-        if not response.ok:
-            raise AgentError(response.error or "unknown agent error")
-        return response.data or {}
-
     async def request_agent(self, agent_id: str, kind: str, args: dict, timeout: int = 30) -> dict:
         assert self.nc is not None
         payload  = msgspec.json.encode(QueryRequest(kind=kind, args=args))
@@ -61,15 +52,9 @@ class OrchestratorTransport:
             raise AgentError(response.error or "unknown agent error")
         return response.data or {}
 
-    async def dispatch(self, region: str, kind: str, args: dict) -> str:
-        """Fire-and-forget async job to any agent in region."""
-        assert self.js is not None
-        job_id = str(uuid.uuid4())
-        await self.js.publish(subjects.job_inbox(region), msgspec.json.encode(JobSubmit(job_id=job_id, kind=kind, args=args)))
-        return job_id
-
     async def dispatch_to_agent(self, agent_id: str, kind: str, args: dict) -> str:
-        """Fire-and-forget async job to a specific agent."""
+        """Fire-and-forget async job to one agent, which is the only kind there is:
+        work is addressed to the machine its project lives on."""
         assert self.js is not None
         job_id = str(uuid.uuid4())
         await self.js.publish(subjects.job_inbox_agent(agent_id), msgspec.json.encode(JobSubmit(job_id=job_id, kind=kind, args=args)))
