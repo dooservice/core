@@ -90,15 +90,39 @@ async def test_a_count_above_the_threshold_is_reported_with_the_number() -> None
     assert {"code": "mail_message", "table": "mail_message", "count": 3_700_000} in findings
 
 
-async def test_a_database_that_cannot_be_read_is_a_report_that_says_so() -> None:
-    """This is a screen somebody opened out of curiosity. It should say the database
-    could not be read and leave the rest of the page working."""
-    health, _ = inspector({}, fails={"pg_total_relation_size"})
+async def test_the_size_survives_a_database_that_will_not_be_looked_inside() -> None:
+    """The two halves fail apart. `pg_database_size` runs from any database in the
+    cluster, so it answers even when the tenant database refuses a connection — and
+    "2.6 GB, and here is why I could not look inside" beats saying nothing."""
+    health, _ = inspector(
+        {"pg_database_size": "2660000000"}, fails={"pg_total_relation_size"}
+    )
+
+    report = await health.of("contoso")
+
+    assert report["total_bytes"] == 2_660_000_000
+    assert report["reachable"] is False
+    assert report["tables"] == []
+
+
+async def test_the_report_carries_what_postgres_said() -> None:
+    """This runs on a machine nobody will log into to read a log. "Could not read the
+    database" is not something anybody can act on; "FATAL: role does not exist" is."""
+    health, _ = inspector({"pg_database_size": "1"}, fails={"pg_total_relation_size"})
+
+    report = await health.of("contoso")
+
+    assert "FATAL" in report["error"]
+
+
+async def test_a_cluster_that_will_not_answer_at_all_says_so() -> None:
+    health, _ = inspector({}, fails={"pg_database_size"})
 
     report = await health.of("contoso")
 
     assert report["reachable"] is False
-    assert report["tables"] == []
+    assert report["total_bytes"] == 0
+    assert "FATAL" in report["error"]
 
 
 async def test_an_environment_with_no_database_is_not_asked_about() -> None:
@@ -107,4 +131,5 @@ async def test_an_environment_with_no_database_is_not_asked_about() -> None:
     report = await health.of("")
 
     assert report["reachable"] is False
+    assert report["error"]
     assert postgres.asked == []

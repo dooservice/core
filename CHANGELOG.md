@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.22.1] — 2026-08-21
+
+### Fixed
+- **The database health report says why it failed, and gives up in pieces.** It came
+  back `reachable: false` with nothing else — the same "could not read it" that is
+  impossible to act on, on a machine nobody is going to log into to read a log.
+  Whatever Postgres said now travels back in `error`.
+
+  The size is asked of the cluster rather than of the database, so it answers even
+  when the database itself refuses a connection: a report saying "2.6 GB, and here is
+  why I could not look inside" beats one saying nothing. The `-F` flag is gone —
+  unaligned output already separates columns with `|`, and one flag fewer is one
+  fewer thing to be wrong about remotely.
+
 ## [1.22.0] — 2026-08-21
 
 ### Added

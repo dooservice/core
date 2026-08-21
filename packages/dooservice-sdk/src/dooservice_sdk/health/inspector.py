@@ -23,8 +23,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: `psql` separates columns with this under `-tA`. Chosen over parsing aligned output,
-#: which breaks the first time a table name is long enough to wrap.
+#: What `psql` puts between columns in unaligned mode. Not passed with `-F`: it is
+#: already the default, and one flag fewer is one fewer thing to be wrong about on a
+#: server nobody can log into to check.
 SEPARATOR = "|"
 
 
@@ -36,30 +37,56 @@ class DatabaseHealth:
         """The report: what the database weighs, what is heaviest, and what is known
         to grow on its own.
 
-        A database that cannot be reached comes back as an empty report rather than an
-        exception. This is a screen somebody opened out of curiosity; it should say
-        "could not read this" and leave the rest of the page alone.
+        Built in three steps that fail apart rather than together. The size is asked
+        of the cluster and needs no connection to the database itself; the tables and
+        the checks do. When the second fails the first is still worth showing, and a
+        report that says "2.6 GB, and here is why I could not look inside" beats one
+        that says nothing at all.
+
+        Whatever went wrong travels back in `error`. This runs on a machine nobody is
+        going to log into to read a log, so a failure that only says "could not read
+        it" is a failure nobody can act on.
         """
         if not database:
-            return {"database": "", "reachable": False, "tables": [], "findings": []}
+            return self.empty("", "el entorno no tiene base de datos asignada")
+
+        report = {"database": database, "reachable": False, "total_bytes": 0, "tables": [], "findings": []}
 
         try:
-            tables = await self.top_tables(database)
-            findings = await self.findings(database)
-        except Exception:
-            log.exception("could not inspect %s", database)
-            return {"database": database, "reachable": False, "tables": [], "findings": []}
+            report["total_bytes"] = await self.total_bytes(database)
+        except Exception as error:
+            log.exception("could not size %s", database)
+            return self.empty(database, str(error))
 
+        try:
+            report["tables"] = await self.top_tables(database)
+            report["findings"] = await self.findings(database)
+            report["reachable"] = True
+        except Exception as error:
+            log.exception("could not inspect %s", database)
+            report["error"] = str(error)
+
+        return report
+
+    @staticmethod
+    def empty(database: str, error: str) -> dict:
         return {
             "database": database,
-            "reachable": True,
-            "total_bytes": await self.total_bytes(database),
-            "tables": tables,
-            "findings": findings,
+            "reachable": False,
+            "total_bytes": 0,
+            "tables": [],
+            "findings": [],
+            "error": error,
         }
 
     async def total_bytes(self, database: str) -> int:
-        output = await self.query(database, f"SELECT pg_database_size('{database}')")
+        """Asked of the cluster rather than of the database.
+
+        `pg_database_size` runs from any database in the same cluster, so this answers
+        even when the tenant database refuses a connection — and it is the same query
+        the size measurement has been running successfully all along.
+        """
+        output = await self.query("postgres", f"SELECT pg_database_size('{database}')")
         return int(output[0][0]) if output and output[0] and output[0][0] else 0
 
     async def top_tables(self, database: str) -> list[dict]:
@@ -98,13 +125,18 @@ class DatabaseHealth:
     async def query(self, database: str, sql: str) -> list[list[str]]:
         """Runs one statement and returns its rows, already split into columns.
 
-        `-tA` drops the header and the alignment padding; `--no-psqlrc` keeps a
-        server's own psql configuration from adding anything to the output.
+        `-t` drops the header, `-A` the alignment padding — and unaligned output
+        already separates columns with `|`, so there is no separator to configure.
+        `--no-psqlrc` keeps a server's own psql configuration out of the output.
+
+        The error carries psql's own words. It is the difference between "could not
+        read the database" and "FATAL: role does not exist", and only one of those
+        tells somebody what to do.
         """
         result = await self.docker.run_command(
             POSTGRES_CONTAINER_NAME,
-            ["psql", "--no-psqlrc", "-U", POSTGRES_SUPERUSER, "-d", database, "-tAF", SEPARATOR, "-c", sql],
+            ["psql", "--no-psqlrc", "-U", POSTGRES_SUPERUSER, "-d", database, "-tA", "-c", sql],
         )
         if result.exit_code != 0:
-            raise RuntimeError(f"query failed on {database}: {result.output.strip()}")
+            raise RuntimeError(result.output.strip() or f"psql exited {result.exit_code}")
         return [line.split(SEPARATOR) for line in result.output.splitlines() if line.strip()]
