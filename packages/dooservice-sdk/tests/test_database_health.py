@@ -8,7 +8,9 @@ a module is not installed is a report that only works where it was not needed.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
+from dooservice_sdk.health.checks import TOP_TABLES_SQL
 from dooservice_sdk.health.inspector import DatabaseHealth
 
 
@@ -133,3 +135,19 @@ async def test_an_environment_with_no_database_is_not_asked_about() -> None:
     assert report["reachable"] is False
     assert report["error"]
     assert postgres.asked == []
+
+
+# ── the SQL itself ───────────────────────────────────────────────────────────
+
+def test_every_column_in_the_join_names_its_table() -> None:
+    """`pg_class` and `pg_stat_user_tables` both have `relname`.
+
+    Unqualified, Postgres refuses the whole query as ambiguous and the report comes
+    back with nothing in it. This cannot be caught by a fake — the fake answers
+    whatever it is asked — so what is pinned is the property that made it wrong:
+    every column in a join between two catalogues that share names carries its table.
+    """
+    selected = TOP_TABLES_SQL.split("FROM")[0]
+    bare = re.findall(r"(?<![.\w])(relname|oid|n_live_tup|relkind|nspname)\b", selected)
+
+    assert bare == [], f"unqualified in a two-catalogue join: {bare}"

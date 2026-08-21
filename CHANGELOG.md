@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.22.2] — 2026-08-21
+
+### Fixed
+- **The health report's table query was ambiguous and returned nothing.**
+  `ERROR: column reference "relname" is ambiguous` — `pg_class` and
+  `pg_stat_user_tables` both have one, and the join selected it unqualified. Every
+  column in that query names its table now.
+
+  The failure was visible only because 1.22.1 started carrying Postgres's own words
+  back: the panel said the database weighed 749 MB and printed the reason it could not
+  look inside, which is the difference between a bug somebody can report and one they
+  can only describe.
+
 ## [1.22.1] — 2026-08-21
 
 ### Fixed
