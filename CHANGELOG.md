@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.22.0] — 2026-08-21
+
+### Added
+- **`query.db_health`: what is making an Odoo database big.** The agent asks the
+  database itself — the heaviest tables by what they occupy on disk, and the handful
+  of places Odoo grows without anyone deciding to: `mail_message`,
+  `mail_tracking_value`, attachments with no record behind them, `ir_logging`, stuck
+  queue jobs.
+
+  Read-only, and deliberately so. Deleting rows from an Odoo database needs to know
+  what the data is for — a message somebody still needs, an attachment a custom module
+  points at — so this reports and the person who knows the business decides.
+
+  Every check is guarded by `to_regclass`: Odoo installs differ by version and by
+  which modules are on, and a report that errors because a table is absent is one that
+  only works where it was not needed. A database that cannot be read comes back as
+  `reachable: false` rather than an exception, because this is a screen somebody
+  opened out of curiosity and it should leave the rest of the page working.
+
+  Asked through `psql` in the Postgres container, the same route the size measurement
+  already takes — no new connection and no credentials to hold.
+
 ## [1.21.0] — 2026-08-20
 
 ### Removed

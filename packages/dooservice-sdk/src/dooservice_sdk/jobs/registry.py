@@ -21,6 +21,7 @@ from .handlers.env import (
     WorkersUpdate,
 )
 from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup, SubmoduleSync
+from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 
@@ -30,6 +31,7 @@ JOBS: dict[str, type] = {
     "query.projects":      QueryProjects,
     "query.environments":  QueryEnvironments,
     "query.backups":       QueryBackups,
+    "query.db_health":     QueryDatabaseHealth,
     "env.provision":       EnvProvision,
     "env.clone":           EnvClone,
     "env.start":           EnvStart,

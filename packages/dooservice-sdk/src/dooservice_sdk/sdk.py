@@ -15,6 +15,7 @@ from .config import Config
 from .domains import DomainService
 from .environments import EnvironmentService
 from .git import GitService
+from .health import DatabaseHealth
 from .projects import ProjectService
 from .proxy import ProxyService
 from .usage import UsageCollector
@@ -66,6 +67,12 @@ class DooServiceSDK:
             )
             backend = S3Backend(client)
         return BackupService(self._docker, self._config.projects_dir, backend)
+
+    @property
+    def health(self) -> DatabaseHealth:
+        """Read-only inspection of an environment's database. Holds nothing, so it is
+        built per call rather than cached like the collector, which keeps gauges."""
+        return DatabaseHealth(self._docker)
 
     @property
     def usage(self) -> UsageCollector:

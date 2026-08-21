@@ -33,6 +33,7 @@ class JobKind(StrEnum):
     ENV_REBUILD          = "env.rebuild"
     ENV_ROLLBACK         = "env.rollback"
     QUERY_DEPLOYMENTS    = "query.deployments"
+    QUERY_DB_HEALTH      = "query.db_health"
 
 
     ENV_LOGS             = "env.logs"
@@ -136,6 +137,16 @@ class ProjectDeleteArgs(msgspec.Struct):
 
 class QueryEnvironmentsArgs(msgspec.Struct):
     project_name: str
+
+
+class QueryDatabaseHealthArgs(msgspec.Struct):
+    """Which environment's database to look at.
+
+    The environment rather than the database name: what a database is called is the
+    agent's business, and the orchestrator has never had to know it.
+    """
+
+    environment_id: str
 
 
 class QueryBackupsArgs(msgspec.Struct):
