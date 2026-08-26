@@ -3,6 +3,27 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.26.0] — 2026-08-26
+
+### Changed
+- **El agente ya no propone dónde va un objeto, solo dice qué está subiendo.** Manda el
+  proyecto y el origen junto al entorno y el fichero; la clave la compone el
+  orchestrator, que es quien sabe a qué organización pertenece este servidor.
+
+  Y al confirmar una subida ya no manda la clave: el orchestrator la lee de la fila que
+  él mismo escribió al firmar. Un servidor podía cerrar una subida contra una ruta que
+  nunca se le dio, lo cual era raro de permitir teniendo la respuesta ya archivada.
+
+- **El nombre del fichero dice qué es**: `20260826T143000Z-scheduled-full.zip` en vez de
+  `20260826_143000-full.zip`. Ordenable, y con el origen a la vista sin abrirlo ni
+  cruzarlo con la base.
+
+### Removed
+- `InvalidBackupObjectKeyError` y la comprobación de prefijo que la usaba. Existían para
+  que un entorno no reclamara un objeto de otro, y eso dejó de poder pasar cuando la
+  clave la construye entera el orchestrator: una que este lado pudiera objetar no le
+  llega nunca.
+
 ## [1.25.0] — 2026-08-26
 
 ### Added

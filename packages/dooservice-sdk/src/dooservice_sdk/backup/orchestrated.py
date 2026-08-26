@@ -68,11 +68,16 @@ class OrchestratorStorage:
         self,
         backup_id: str,
         environment_id: str,
+        project_name: str,
         environment_name: str,
         filename: str,
         file_size: int,
     ) -> list[dict]:
         """Where this backup should go. An empty list means: keep it here.
+
+        The orchestrator decides the object key — it knows which organization this
+        server belongs to, and that is what the key starts with — so what goes up is
+        the names it needs to build one, never a path.
 
         That is a real answer, not a failure — an organization whose plan keeps
         backups on its own server gets exactly this, and so does an install with no
@@ -89,6 +94,7 @@ class OrchestratorStorage:
                     "credential": self.credential(),
                     "backup_id": backup_id,
                     "environment_id": environment_id,
+                    "project_name": project_name,
                     "environment_name": environment_name,
                     "filename": filename,
                     "file_size": file_size,
@@ -135,7 +141,6 @@ class OrchestratorStorage:
                     "credential": self.credential(),
                     "backup_id": plan["backup_id"],
                     "destination": plan["destination"],
-                    "object_key": plan["object_key"],
                     "upload_id": plan["upload_id"],
                     "parts": parts,
                     "size_bytes": local_path.stat().st_size,

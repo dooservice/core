@@ -53,9 +53,3 @@ class CommitNotFoundError(CoreError):
     def __init__(self, commit_sha: str) -> None:
         super().__init__(f"commit {commit_sha!r} not found in local repository")
 
-
-class InvalidBackupObjectKeyError(CoreError):
-    def __init__(self, object_key: str, environment_name: str) -> None:
-        super().__init__(
-            f"object key {object_key!r} does not belong to environment {environment_name!r}"
-        )

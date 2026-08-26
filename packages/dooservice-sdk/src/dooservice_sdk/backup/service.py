@@ -32,7 +32,6 @@ from ..environments import odoo
 from ..errors import (
     BackupFailedError,
     BackupNotFoundError,
-    InvalidBackupObjectKeyError,
     RestoreFailedError,
 )
 from .orchestrated import OrchestratorStorage
@@ -67,8 +66,8 @@ class BackupService:
         host_dir = self.backups_dir(project_name, environment.name)
         host_dir.mkdir(parents=True, exist_ok=True)
 
-        ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-        filename = f"{ts}-{backup_type.value}.zip"
+        ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        filename = f"{ts}-{source.value}-{backup_type.value}.zip"
         container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
         backup = Backup(
             id=uuid.uuid4(),
@@ -142,7 +141,7 @@ class BackupService:
             return filename, StorageType.LOCAL
 
         plans = await self._storage.plan_upload(
-            str(backup.id), str(environment.id), environment.name, filename, size
+            str(backup.id), str(environment.id), backup.project_name, environment.name, filename, size
         )
         if not plans:
             return filename, StorageType.LOCAL
@@ -277,13 +276,11 @@ class BackupService:
         orchestrator closed the upload, so nothing here touches storage — but the row
         belongs on this side, where every other backup of this environment is listed.
 
-        The key is still checked against this environment's prefix. It arrives from
-        outside, and a row claiming an object under another environment's name would
-        hand that environment's backup to whoever asked for this one.
+        Nothing checks the key any more, because nothing here chose it: the
+        orchestrator builds it from the organization it knows this server belongs to,
+        signs for that exact path, and closes the upload against the copy it wrote
+        down. A key this side could object to never reaches it.
         """
-        expected_prefix = f"{environment.name}/"
-        if not object_key.startswith(expected_prefix):
-            raise InvalidBackupObjectKeyError(object_key, environment.name)
         backup = Backup(
             id=uuid.UUID(backup_id) if backup_id else uuid.uuid4(),
             environment_id=environment.id,
