@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.24.1] — 2026-08-26
+
+### Fixed
+- **Un agente que dejaba el backup en su disco no decía por qué.** Si no tenía
+  `orchestrator_url`, o no encontraba su identidad de NATS, devolvía una lista vacía de
+  destinos sin registrar nada — y un backup que se queda en el servidor a propósito es
+  indistinguible de uno que se quedó por un fallo de configuración. La diferencia solo
+  aparecía al intentar descargarlo.
+
+  Ahora lo dice en cada caso: qué falta en la configuración, que el orchestrator no
+  ofreció destinos, o a cuáles va.
+
 ## [1.24.0] — 2026-08-26
 
 ### Changed

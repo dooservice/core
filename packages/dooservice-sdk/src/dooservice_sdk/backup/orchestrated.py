@@ -41,6 +41,19 @@ class OrchestratorStorage:
     def configured(self) -> bool:
         return bool(self.orchestrator_url) and self.creds_path.exists()
 
+    def why_not_configured(self) -> str:
+        """Why this agent has nobody to ask. Empty when it does.
+
+        Worth naming rather than inferring: a backup that quietly stays on the server
+        looks exactly like a backup that was meant to, and the difference only shows
+        up when somebody tries to download one.
+        """
+        if not self.orchestrator_url:
+            return "no orchestrator_url is set in agent.toml"
+        if not self.creds_path.exists():
+            return f"no NATS identity at {self.creds_path} to prove who this server is"
+        return ""
+
     def credential(self) -> str:
         """The JWT half of this agent's identity. The seed never leaves the machine."""
         return credentials.read_jwt(self.creds_path.read_text()) or ""
@@ -65,7 +78,9 @@ class OrchestratorStorage:
         backups on its own server gets exactly this, and so does an install with no
         storage configured at all.
         """
-        if not self.configured:
+        reason = self.why_not_configured()
+        if reason:
+            log.warning("Backup %s stays on this server: %s", backup_id, reason)
             return []
         try:
             reply = await self.post(
@@ -81,9 +96,15 @@ class OrchestratorStorage:
                 PLAN_TIMEOUT_SECONDS,
             )
         except Exception as error:
-            log.error("Could not ask where to put backup %s: %s", backup_id, error)
+            log.error("Could not ask where to put backup %s, so it stays here: %s", backup_id, error)
             return []
-        return reply.get("uploads", [])
+
+        uploads = reply.get("uploads", [])
+        if uploads:
+            log.info("Backup %s goes to %s", backup_id, ", ".join(entry["destination"] for entry in uploads))
+        else:
+            log.info("Backup %s stays on this server: the orchestrator offered no destinations", backup_id)
+        return uploads
 
     async def upload(self, local_path: Path, plan: dict) -> bool:
         """Push one file to one destination, part by part. True if it landed.
