@@ -140,6 +140,9 @@ class EnvClone:
                 project = await ProjectRepository.get_by_id(source_env.project_id)
                 await ctx.progress("Cloning repository", 88)
                 pending = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
+                if args.neutralize:
+                    await ctx.progress("Neutralizing custom modules", 92)
+                    await ctx.sdk.environments.neutralize_database(target_env)
             await ctx.progress("Saving environment", 95)
             target_env = await ctx.sdk.environments.save_environment(target_env)
         except Exception:

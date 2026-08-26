@@ -3,6 +3,27 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.26.2] — 2026-08-26
+
+### Fixed
+- **Clonar un entorno neutralizaba antes de que sus addons existieran.** Completa el
+  arreglo de 1.26.1, que por sí solo no alcanzaba al caso que más importa.
+
+  `env.clone` importa los datos —y neutraliza— en el paso 55, y clona el repositorio en
+  el 88. En el momento de neutralizar, el directorio de addons del destino todavía no
+  existe, así que montarlo no servía de nada: la copia de producción seguía llegando a
+  staging con los módulos propios sin tocar.
+
+  Ahora se neutraliza dos veces. La primera sigue donde estaba, en la importación, y
+  desactiva de inmediato los cron y los servidores de correo de los módulos base: es lo
+  que cierra la ventana en la que un clon recién arrancado podría mandar correo real.
+  La segunda va después de clonar el repositorio, ya con los módulos en disco, y es la
+  que aplica su `neutralize.sql`. Neutralizar es idempotente, así que repetirlo no
+  cuesta nada.
+
+  Un `provision` no necesita el segundo paso: su base se inicializa vacía y no tiene
+  ningún módulo propio instalado que neutralizar.
+
 ## [1.26.1] — 2026-08-26
 
 ### Fixed
