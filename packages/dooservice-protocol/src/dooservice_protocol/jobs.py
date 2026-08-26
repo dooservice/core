@@ -118,12 +118,23 @@ class BackupMultipartUrlArgs(msgspec.Struct):
 
 
 class BackupMultipartCompleteArgs(msgspec.Struct):
+    """Recording a backup a browser uploaded, after the orchestrator closed it.
+
+    `upload_id` and `parts` are what the browser reported and the orchestrator already
+    used to complete the upload; they travel on so the agent's row says what happened.
+
+    `backup_id` is decided by the orchestrator rather than the agent, because the
+    orchestrator has to file the copy against an id before the agent has written a
+    row. Empty means an older orchestrator sent this and the agent names it itself.
+    """
+
     environment_id: str
     object_key:     str
     upload_id:      str
     parts:          list[MultipartPart]
     file_size:      int
     description:    str = ""
+    backup_id:      str = ""
 
 
 class ProjectCreateArgs(msgspec.Struct):

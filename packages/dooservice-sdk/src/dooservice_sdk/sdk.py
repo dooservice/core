@@ -6,9 +6,8 @@ import docker as docker_sdk
 
 from dooservice_db_agent import ProxyConfigRepository, close_db, init_db
 from dooservice_docker import DockerClient
-from dooservice_s3 import StorageClient
 
-from .backup import BackupService, S3Backend
+from .backup import BackupService, OrchestratorStorage
 from .bootstrap import Bootstrap, PgDogConfig, PostgresProvisioning
 from .config import Config
 from .domains import DomainService
@@ -54,17 +53,14 @@ class DooServiceSDK:
 
     @property
     def backups(self) -> BackupService:
-        backend = None
-        if self._config.s3.enabled:
-            client = StorageClient(
-                endpoint=self._config.s3.endpoint,
-                access_key=self._config.s3.access_key,
-                secret_key=self._config.s3.secret_key,
-                bucket=self._config.s3.bucket,
-                region=self._config.s3.region,
-            )
-            backend = S3Backend(client)
-        return BackupService(self._docker, self._config.projects_dir, backend)
+        """Backups, and the orchestrator that says where they go.
+
+        There are no credentials to build a client with any more: this asks for signed
+        URLs and uploads with those. A server with no orchestrator to ask keeps its
+        backups on its own disk.
+        """
+        storage = OrchestratorStorage(self._config.orchestrator_url, self._config.nats_creds_path)
+        return BackupService(self._docker, self._config.projects_dir, storage)
 
     @property
     def health(self) -> DatabaseHealth:

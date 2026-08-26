@@ -1,4 +1,4 @@
-from .backup import BackupService, S3Backend
+from .backup import BackupService, OrchestratorStorage
 from .bootstrap import (
     Bootstrap,
     PgDogConfig,
@@ -43,6 +43,7 @@ __all__ = [
     "EnvironmentService",
     "GitService",
     "OdooRoutingLabels",
+    "OrchestratorStorage",
     "PgDogConfig",
     "PgDogService",
     "PgDogSettings",
@@ -52,7 +53,6 @@ __all__ = [
     "ProxyDefaults",
     "ProxyService",
     "RestoreFailedError",
-    "S3Backend",
     "SharedPostgresService",
     "TraefikProxyService",
     "WorkflowDispatcher",

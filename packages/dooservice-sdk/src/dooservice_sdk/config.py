@@ -14,39 +14,6 @@ from dooservice_models import DEFAULT_DATA_DIR, DEFAULT_PG_SUPERUSER_PASSWORD
 
 
 @dataclass(slots=True)
-class S3Config:
-    endpoint: str = ""
-    access_key: str = ""
-    secret_key: str = ""
-    bucket: str = "dooservice-backups"
-    region: str = "us-east-1"
-
-    @property
-    def enabled(self) -> bool:
-        return bool(self.endpoint and self.access_key and self.secret_key)
-
-    @classmethod
-    def from_env(cls) -> S3Config:
-        return cls(
-            endpoint=os.environ.get("DOOSERVICE_S3_ENDPOINT", ""),
-            access_key=os.environ.get("DOOSERVICE_S3_ACCESS_KEY", ""),
-            secret_key=os.environ.get("DOOSERVICE_S3_SECRET_KEY", ""),
-            bucket=os.environ.get("DOOSERVICE_S3_BUCKET", "dooservice-backups"),
-            region=os.environ.get("DOOSERVICE_S3_REGION", "us-east-1"),
-        )
-
-    @classmethod
-    def from_dict(cls, data: dict) -> S3Config:
-        return cls(
-            endpoint=data.get("endpoint", ""),
-            access_key=data.get("access_key", ""),
-            secret_key=data.get("secret_key", ""),
-            bucket=data.get("bucket", "dooservice-backups"),
-            region=data.get("region", "us-east-1"),
-        )
-
-
-@dataclass(slots=True)
 class ProxyDefaults:
     base_domain:       str       = field(default="")
     secondary_domains: list[str] = field(default_factory=list)
@@ -209,10 +176,12 @@ class Config:
     debug:              bool = False
     capture_api_secret: str  = ""
     capture_hostname:   str  = ""
+    #: Where this server asks for somewhere to put a backup. Empty means it has
+    #: nobody to ask, and every backup stays on this disk.
+    orchestrator_url:   str  = ""
     postgres: PostgresSettings    = field(default_factory=PostgresSettings)
     pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
     proxy:    ProxyDefaults          = field(default_factory=ProxyDefaults)
-    s3:       S3Config               = field(default_factory=S3Config)
 
 
     # ── Derived paths (read-only, always rooted at data_dir) ────────────────
@@ -242,13 +211,13 @@ class Config:
         load_dotenv()
         return cls(
             data_dir=Path(os.environ.get("DOOSERVICE_DATA_DIR", DEFAULT_DATA_DIR)),
+            orchestrator_url=os.environ.get("DOOSERVICE_ORCHESTRATOR_URL", ""),
             debug=bool(os.environ.get("DOOSERVICE_DEBUG")),
             capture_api_secret=os.environ.get("DOOSERVICE_CAPTURE_API_SECRET", ""),
             capture_hostname=os.environ.get("DOOSERVICE_CAPTURE_HOSTNAME", ""),
             postgres=PostgresSettings.from_env(),
             pgdog=PgDogSettings.from_env(),
             proxy=ProxyDefaults.from_env(),
-            s3=S3Config.from_env(),
         )
 
     @classmethod
@@ -258,10 +227,10 @@ class Config:
             debug=data.get("debug", False),
             capture_api_secret=data.get("capture_api_secret", ""),
             capture_hostname=data.get("capture_hostname", ""),
+            orchestrator_url=data.get("orchestrator_url", ""),
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),
             proxy=ProxyDefaults.from_dict(data.get("proxy", {})),
-            s3=S3Config.from_dict(data.get("s3", {})),
         )
 
     @classmethod

@@ -1,11 +1,13 @@
-"""Backup and restore for Odoo environments via ephemeral containers."""
+"""Backup and restore for Odoo environments via ephemeral containers.
+
+Nothing here holds a storage credential. Where a backup goes is the orchestrator's
+answer, and it arrives as a set of URLs that expire; this only ever moves bytes.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-import math
 from pathlib import Path
-from typing import Protocol
 import uuid
 from uuid import UUID
 
@@ -13,7 +15,6 @@ from dooservice_db_agent import BackupRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
-    MULTIPART_PART_SIZE,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
     ODOO_IMAGE,
@@ -28,64 +29,11 @@ from dooservice_models import (
 from ..environments import odoo
 from ..errors import (
     BackupFailedError,
-    BackupNotDownloadableError,
     BackupNotFoundError,
     InvalidBackupObjectKeyError,
     RestoreFailedError,
 )
-
-
-class BackupBackend(Protocol):
-    @property
-    def storage_type(self) -> StorageType: ...
-    async def upload(self, local_path: Path, env_name: str, filename: str) -> str: ...
-    async def download(self, object_key: str, local_path: Path) -> None: ...
-    async def delete(self, object_key: str) -> None: ...
-    async def presign_download(self, object_key: str, expires_in: int) -> str: ...
-    async def size(self, object_key: str) -> int: ...
-    async def create_multipart_upload(self, object_key: str) -> str: ...
-    async def presign_multipart_part(
-        self, object_key: str, upload_id: str, part_number: int, expires_in: int
-    ) -> str: ...
-    async def complete_multipart(self, object_key: str, upload_id: str, parts: list[dict]) -> None: ...
-    async def abort_multipart(self, object_key: str, upload_id: str) -> None: ...
-
-
-class S3Backend:
-    def __init__(self, client) -> None:
-        self._client = client
-
-    @property
-    def storage_type(self) -> StorageType:
-        return StorageType.S3
-
-    async def upload(self, local_path: Path, env_name: str, filename: str) -> str:
-        object_key = f"{env_name}/{filename}"
-        return await self._client.upload(local_path, object_key=object_key)
-
-    async def download(self, object_key: str, local_path: Path) -> None:
-        await self._client.download(object_key, local_path)
-
-    async def delete(self, object_key: str) -> None:
-        await self._client.delete(object_key)
-
-    async def presign_download(self, object_key: str, expires_in: int = 3600) -> str:
-        return await self._client.presign_download(object_key, expires_in)
-
-    async def size(self, object_key: str) -> int:
-        return await self._client.size(object_key)
-
-    async def create_multipart_upload(self, object_key: str) -> str:
-        return await self._client.create_multipart_upload(object_key)
-
-    async def presign_multipart_part(self, object_key: str, upload_id: str, part_number: int, expires_in: int) -> str:
-        return await self._client.presign_upload_part(object_key, upload_id, part_number, expires_in)
-
-    async def complete_multipart(self, object_key: str, upload_id: str, parts: list[dict]) -> None:
-        await self._client.complete_multipart_upload(object_key, upload_id, parts)
-
-    async def abort_multipart(self, object_key: str, upload_id: str) -> None:
-        await self._client.abort_multipart_upload(object_key, upload_id)
+from .orchestrated import OrchestratorStorage
 
 
 class BackupService:
@@ -93,11 +41,11 @@ class BackupService:
         self,
         docker: DockerClient,
         projects_dir: Path,
-        backend: BackupBackend | None = None,
+        storage: OrchestratorStorage | None = None,
     ) -> None:
         self._docker = docker
         self._projects_dir = projects_dir
-        self._backend = backend
+        self._storage = storage
 
     def backups_dir(self, project_name: str, env_name: str) -> Path:
         return self._projects_dir / project_name / env_name / "backups"
@@ -117,15 +65,13 @@ class BackupService:
         ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         filename = f"{ts}-{backup_type.value}.zip"
         container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
-        storage_type = self._backend.storage_type if self._backend is not None else StorageType.LOCAL
-
         backup = Backup(
             id=uuid.uuid4(),
             environment_id=environment.id,
             environment_name=environment.name,
             project_name=project_name,
             backup_type=backup_type,
-            storage_type=storage_type,
+            storage_type=StorageType.LOCAL,
             filename=filename,
             size_bytes=0,
             description=description,
@@ -152,17 +98,16 @@ class BackupService:
                 raise BackupFailedError(result.output.strip())
 
             size = (host_dir / filename).stat().st_size
-            stored_filename = filename
-            if self._backend is not None:
-                stored_filename = await self._backend.upload(host_dir / filename, environment.name, filename)
-                (host_dir / filename).unlink(missing_ok=True)
+            stored_filename, storage_type = await self.store(backup, environment, host_dir, filename, size)
 
             await BackupRepository.update_status(
                 backup.id, BackupStatus.COMPLETED,
                 filename=stored_filename,
                 size_bytes=size,
+                storage_type=storage_type,
             )
             backup.filename = stored_filename
+            backup.storage_type = storage_type
             backup.size_bytes = size
             backup.status = BackupStatus.COMPLETED
         except Exception as exc:
@@ -174,15 +119,52 @@ class BackupService:
 
         return backup
 
+    async def store(
+        self, backup: Backup, environment: Environment, host_dir: Path, filename: str, size: int
+    ) -> tuple[str, StorageType]:
+        """Copy the finished backup to wherever the orchestrator says, if anywhere.
+
+        Where it goes is decided after the dump succeeds, not before: until the file
+        exists there is nothing to place, and asking earlier would mean holding signed
+        URLs through however long a database takes to dump.
+
+        One destination that answers is enough to call it stored — refusing to count a
+        backup because the third bucket was unreachable would be worse than the
+        alternative. If none answer the file stays here, which is where every backup
+        lived before there was anywhere else to put one.
+        """
+        if self._storage is None:
+            return filename, StorageType.LOCAL
+
+        plans = await self._storage.plan_upload(
+            str(backup.id), str(environment.id), environment.name, filename, size
+        )
+        if not plans:
+            return filename, StorageType.LOCAL
+
+        local_path = host_dir / filename
+        stored = 0
+        for plan in plans:
+            plan["backup_id"] = str(backup.id)
+            if await self._storage.upload(local_path, plan):
+                stored += 1
+
+        if stored == 0:
+            return filename, StorageType.LOCAL
+
+        local_path.unlink(missing_ok=True)
+        return plans[0]["object_key"], StorageType.S3
+
     async def restore(self, backup: Backup, environment: Environment) -> None:
         host_dir = self.backups_dir(backup.project_name, backup.environment_name)
         host_dir.mkdir(parents=True, exist_ok=True)
 
         if backup.storage_type == StorageType.S3:
-            if self._backend is None:
-                raise RestoreFailedError("S3 backend not configured")
+            if self._storage is None:
+                raise RestoreFailedError("this server has nowhere to fetch stored backups from")
             local_path = host_dir / backup.filename.split("/")[-1]
-            await self._backend.download(backup.filename, local_path)
+            if not await self._storage.download(str(backup.id), local_path):
+                raise RestoreFailedError("could not fetch that backup from where it is stored")
             container_filename = local_path.name
         else:
             container_filename = backup.filename
@@ -217,12 +199,6 @@ class BackupService:
     async def list(self, environment_id: UUID) -> list[Backup]:
         return await BackupRepository.list_for_environment(environment_id)
 
-    async def presign_download(self, backup_id: UUID, expires_in: int = 3600) -> str:
-        backup = await self.get(backup_id)
-        if backup.storage_type != StorageType.S3 or self._backend is None:
-            raise BackupNotDownloadableError(backup_id)
-        return await self._backend.presign_download(backup.filename, expires_in)
-
 
     async def drop(self, backup: Backup, project_name: str) -> None:
         """Delete the physical file and mark the backup as DROPPED.
@@ -230,65 +206,56 @@ class BackupService:
         The DB record is preserved as permanent history. Only the file on local
         disk or S3 is removed to free storage.
         """
-        if backup.storage_type == StorageType.LOCAL:
-            host_dir = self.backups_dir(project_name, backup.environment_name)
-            (host_dir / backup.filename).unlink(missing_ok=True)
-        elif self._backend is not None:
-            await self._backend.delete(backup.filename)
+        await self.remove_file(backup, project_name)
         await BackupRepository.update_status(backup.id, BackupStatus.DROPPED)
 
     async def delete(self, backup: Backup, project_name: str) -> None:
+        await self.remove_file(backup, project_name)
+        await BackupRepository.delete(backup.id)
+
+    async def remove_file(self, backup: Backup, project_name: str) -> None:
+        """Get rid of the bytes, wherever they are.
+
+        A stored backup may have several copies and this agent does not track them —
+        the orchestrator does, and removes them all when asked.
+        """
         if backup.storage_type == StorageType.LOCAL:
             host_dir = self.backups_dir(project_name, backup.environment_name)
             (host_dir / backup.filename).unlink(missing_ok=True)
-        elif self._backend is not None:
-            await self._backend.delete(backup.filename)
-        await BackupRepository.delete(backup.id)
+        elif self._storage is not None:
+            await self._storage.forget(str(backup.id))
 
-    async def presign_multipart_upload(self, environment: Environment, file_size: int, expires_in: int = 3600) -> dict:
-        if self._backend is None:
-            raise BackupNotDownloadableError(environment.id)
-        ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-        object_key = f"{environment.name}/{ts}-uploaded.zip"
-        part_count = max(1, math.ceil(file_size / MULTIPART_PART_SIZE))
-        upload_id = await self._backend.create_multipart_upload(object_key)
-        part_urls = [
-            await self._backend.presign_multipart_part(object_key, upload_id, i + 1, expires_in)
-            for i in range(part_count)
-        ]
-        return {
-            "object_key": object_key,
-            "upload_id":  upload_id,
-            "part_urls":  part_urls,
-            "part_size":  MULTIPART_PART_SIZE,
-        }
-
-    async def complete_multipart_upload(
+    async def register_uploaded(
         self,
         environment: Environment,
         project_name: str,
         object_key: str,
-        upload_id: str,
-        parts: list[dict],
         file_size: int,
         description: str = "",
+        backup_id: str = "",
     ) -> Backup:
-        if self._backend is None:
-            raise BackupNotDownloadableError(environment.id)
+        """Record a backup somebody uploaded from a browser.
+
+        The bytes went straight from the browser to the destination and the
+        orchestrator closed the upload, so nothing here touches storage — but the row
+        belongs on this side, where every other backup of this environment is listed.
+
+        The key is still checked against this environment's prefix. It arrives from
+        outside, and a row claiming an object under another environment's name would
+        hand that environment's backup to whoever asked for this one.
+        """
         expected_prefix = f"{environment.name}/"
         if not object_key.startswith(expected_prefix):
             raise InvalidBackupObjectKeyError(object_key, environment.name)
-        await self._backend.complete_multipart(object_key, upload_id, parts)
-        size = file_size
         backup = Backup(
-            id=uuid.uuid4(),
+            id=uuid.UUID(backup_id) if backup_id else uuid.uuid4(),
             environment_id=environment.id,
             environment_name=environment.name,
             project_name=project_name,
             backup_type=BackupType.FULL,
             storage_type=StorageType.S3,
             filename=object_key,
-            size_bytes=size,
+            size_bytes=file_size,
             description=description,
             status=BackupStatus.COMPLETED,
         )

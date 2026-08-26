@@ -4,7 +4,7 @@ from uuid import UUID
 
 from tortoise.functions import Sum
 
-from dooservice_models import Backup, BackupSource, BackupStatus
+from dooservice_models import Backup, BackupSource, BackupStatus, StorageType
 
 from ..models import BackupModel
 
@@ -33,12 +33,15 @@ class BackupRepository:
         *,
         filename: str | None = None,
         size_bytes: int | None = None,
+        storage_type: StorageType | None = None,
     ) -> None:
         updates: dict = {"status": status.value}
         if filename is not None:
             updates["filename"] = filename
         if size_bytes is not None:
             updates["size_bytes"] = size_bytes
+        if storage_type is not None:
+            updates["storage_type"] = storage_type.value
         await BackupModel.filter(id=backup_id).update(**updates)
 
     @staticmethod

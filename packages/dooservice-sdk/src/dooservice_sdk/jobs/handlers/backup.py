@@ -7,9 +7,7 @@ import msgspec
 from dooservice_models import BackupType
 from dooservice_protocol import (
     BackupCreateArgs,
-    BackupDownloadUrlArgs,
     BackupMultipartCompleteArgs,
-    BackupMultipartUrlArgs,
     BackupRestoreArgs,
 )
 
@@ -43,28 +41,20 @@ class BackupRestore:
         return {"restored": True, "backup_id": args.backup_id}
 
 
-class QueryBackupDownloadUrl:
-    async def run(self, ctx: JobContext) -> dict:
-        args         = msgspec.convert(ctx.args, BackupDownloadUrlArgs)
-        download_url = await ctx.sdk.backups.presign_download(UUID(args.backup_id), expires_in=args.expires_in)
-        return {"download_url": download_url}
-
-
-class QueryBackupMultipartUrl:
-    async def run(self, ctx: JobContext) -> dict:
-        args        = msgspec.convert(ctx.args, BackupMultipartUrlArgs)
-        environment = await ctx.sdk.environments.get(UUID(args.environment_id))
-        return await ctx.sdk.backups.presign_multipart_upload(environment, args.file_size, args.expires_in)
-
-
 class BackupMultipartComplete:
+    """Records a backup a browser uploaded.
+
+    Signing the upload and closing it are the orchestrator's now — it holds the
+    credentials. What is left here is the row, which belongs on this side because this
+    is where every other backup of this environment is listed.
+    """
+
     async def run(self, ctx: JobContext) -> dict:
-        args        = msgspec.convert(ctx.args, BackupMultipartCompleteArgs)
+        args = msgspec.convert(ctx.args, BackupMultipartCompleteArgs)
         environment = await ctx.sdk.environments.get(UUID(args.environment_id))
-        project     = await ctx.sdk.projects.get_by_id(environment.project_id)
-        parts       = [{"PartNumber": p.PartNumber, "ETag": p.ETag} for p in args.parts]
-        backup      = await ctx.sdk.backups.complete_multipart_upload(
-            environment, project.name, args.object_key, args.upload_id, parts, args.file_size, args.description
+        project = await ctx.sdk.projects.get_by_id(environment.project_id)
+        backup = await ctx.sdk.backups.register_uploaded(
+            environment, project.name, args.object_key, args.file_size, args.description, args.backup_id
         )
         return {
             "backup_id":    str(backup.id),

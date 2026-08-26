@@ -3,6 +3,34 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.24.0] — 2026-08-26
+
+### Changed
+- **Un agente ya no tiene credenciales de almacenamiento.** `S3Config` y la sección
+  `[sdk.s3]` desaparecen, y con ellas la última clave que vivía en texto plano en
+  hardware que administra un cliente. Es el mismo viaje que hizo el DNS en 1.23.0.
+
+  Con una diferencia: el backup se genera aquí y son gigabytes, así que el
+  orchestrator no puede subirlo él. Lo que hace es firmar. `OrchestratorStorage`
+  pregunta dónde poner un backup, sube con las URLs que recibe y confirma; el
+  `BackupBackend` y su `S3Backend` sobran y se van enteros.
+
+  `BackupService.create` decide **después** del dump y no antes: hasta que el fichero
+  existe no hay nada que colocar. Sube a todos los destinos que le den, y basta con
+  que uno responda para contarlo como guardado — un backup no debería perderse porque
+  el tercer bucket estuviera caído. Si no responde ninguno, se queda en este disco,
+  que es donde vivían todos antes de que hubiera otro sitio.
+
+- **Firmar deja de ser cosa del agente.** `query.backup.download_url` y
+  `query.backup.multipart_url` desaparecen del registro de jobs: el orchestrator tiene
+  las credenciales y firma directamente, sin dar un salto por NATS.
+  `backup.multipart.complete` sigue existiendo, pero ahora solo escribe la fila — el
+  orchestrator ya cerró la subida. Sus args llevan `backup_id` porque el orchestrator
+  tiene que archivar la copia antes de que el agente escriba nada.
+
+- **`Config` gana `orchestrator_url`** y `BackupRepository.update_status` acepta
+  `storage_type`, que ahora se conoce al terminar y no al empezar.
+
 ## [1.23.0] — 2026-08-26
 
 ### Changed

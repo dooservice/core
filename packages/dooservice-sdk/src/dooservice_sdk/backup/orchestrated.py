@@ -1,0 +1,164 @@
+"""Asking the orchestrator where to put a backup, and putting it there.
+
+This server holds the file and no credentials; the orchestrator holds the credentials
+and no file. What crosses between them is a URL that expires, which is what lets a
+customer's machine upload into a bucket it could never authenticate against.
+
+Over HTTP rather than NATS for one reason: the scheduled backup runs at three in the
+morning with nobody watching, so asking has to be something the agent can start by
+itself. It is the same path credential renewal already takes, and it authenticates the
+same way — with the identity this orchestrator signed for this agent.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from dooservice_transport import credentials
+import httpx
+
+log = logging.getLogger(__name__)
+
+PLAN_TIMEOUT_SECONDS = 60
+PART_TIMEOUT_SECONDS = 900
+DOWNLOAD_TIMEOUT_SECONDS = 3600
+
+
+class OrchestratorStorage:
+    """The agent's half of the storage conversation.
+
+    Every method degrades rather than raises. A backup whose destinations cannot be
+    reached stays on this server's disk, which is worse than being replicated and far
+    better than not existing — and the next backup will try again.
+    """
+
+    def __init__(self, orchestrator_url: str, creds_path: Path) -> None:
+        self.orchestrator_url = orchestrator_url.rstrip("/")
+        self.creds_path = creds_path
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.orchestrator_url) and self.creds_path.exists()
+
+    def credential(self) -> str:
+        """The JWT half of this agent's identity. The seed never leaves the machine."""
+        return credentials.read_jwt(self.creds_path.read_text()) or ""
+
+    async def post(self, path: str, payload: dict, timeout: int) -> dict:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(f"{self.orchestrator_url}/api/v2{path}", json=payload)
+        response.raise_for_status()
+        return response.json()
+
+    async def plan_upload(
+        self,
+        backup_id: str,
+        environment_id: str,
+        environment_name: str,
+        filename: str,
+        file_size: int,
+    ) -> list[dict]:
+        """Where this backup should go. An empty list means: keep it here.
+
+        That is a real answer, not a failure — an organization whose plan keeps
+        backups on its own server gets exactly this, and so does an install with no
+        storage configured at all.
+        """
+        if not self.configured:
+            return []
+        try:
+            reply = await self.post(
+                "/agents/backup-storage/uploads",
+                {
+                    "credential": self.credential(),
+                    "backup_id": backup_id,
+                    "environment_id": environment_id,
+                    "environment_name": environment_name,
+                    "filename": filename,
+                    "file_size": file_size,
+                },
+                PLAN_TIMEOUT_SECONDS,
+            )
+        except Exception as error:
+            log.error("Could not ask where to put backup %s: %s", backup_id, error)
+            return []
+        return reply.get("uploads", [])
+
+    async def upload(self, local_path: Path, plan: dict) -> bool:
+        """Push one file to one destination, part by part. True if it landed.
+
+        The parts are read one at a time rather than held in memory: a backup is
+        measured in gigabytes and this runs on a server that is also serving Odoo.
+        """
+        part_size = plan["part_size"]
+        parts: list[dict] = []
+        try:
+            async with httpx.AsyncClient(timeout=PART_TIMEOUT_SECONDS) as client:
+                with local_path.open("rb") as handle:
+                    for number, url in enumerate(plan["part_urls"], start=1):
+                        chunk = handle.read(part_size)
+                        if not chunk:
+                            break
+                        response = await client.put(url, content=chunk)
+                        response.raise_for_status()
+                        parts.append({"PartNumber": number, "ETag": response.headers["ETag"]})
+        except Exception as error:
+            log.error("Upload to %s failed: %s", plan["destination"], error)
+            return False
+
+        try:
+            await self.post(
+                "/agents/backup-storage/uploads/complete",
+                {
+                    "credential": self.credential(),
+                    "backup_id": plan["backup_id"],
+                    "destination": plan["destination"],
+                    "object_key": plan["object_key"],
+                    "upload_id": plan["upload_id"],
+                    "parts": parts,
+                    "size_bytes": local_path.stat().st_size,
+                },
+                PLAN_TIMEOUT_SECONDS,
+            )
+        except Exception as error:
+            log.error("Uploaded to %s but could not confirm it: %s", plan["destination"], error)
+            return False
+        return True
+
+    async def download(self, backup_id: str, local_path: Path) -> bool:
+        """Pull a backup back, for a restore."""
+        if not self.configured:
+            return False
+        try:
+            reply = await self.post(
+                "/agents/backup-storage/downloads",
+                {"credential": self.credential(), "backup_id": backup_id},
+                PLAN_TIMEOUT_SECONDS,
+            )
+            async with (
+                httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT_SECONDS) as client,
+                client.stream("GET", reply["download_url"]) as response,
+            ):
+                response.raise_for_status()
+                with local_path.open("wb") as handle:
+                    async for chunk in response.aiter_bytes():
+                        handle.write(chunk)
+        except Exception as error:
+            log.error("Could not fetch backup %s: %s", backup_id, error)
+            return False
+        return True
+
+    async def forget(self, backup_id: str) -> None:
+        """Ask for every copy to be removed. Never fatal: a copy left behind costs
+        storage, and raising here would leave the caller unable to finish a delete."""
+        if not self.configured:
+            return
+        try:
+            await self.post(
+                "/agents/backup-storage/deletions",
+                {"credential": self.credential(), "backup_id": backup_id},
+                PLAN_TIMEOUT_SECONDS,
+            )
+        except Exception as error:
+            log.error("Could not remove the stored copies of %s: %s", backup_id, error)
