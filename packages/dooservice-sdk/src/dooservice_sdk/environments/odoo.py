@@ -27,6 +27,7 @@ from dooservice_models import (
 )
 
 from ..proxy.labels import OdooRoutingLabels
+from .odoo_conf import ODOO_BUILTIN_ADDONS
 
 ODOO_CONFIG_DIR  = "/etc/odoo"
 ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
@@ -125,10 +126,26 @@ def build_dump_cmd(environment: Environment, container_path: str, *, with_filest
     return cmd
 
 
-def build_load_cmd(environment: Environment, container_path: str, *, neutralize: bool = False) -> list[str]:
+def build_load_cmd(
+    environment: Environment,
+    container_path: str,
+    *,
+    neutralize: bool = False,
+    addons_paths: list[str] | None = None,
+) -> list[str]:
+    """Load a dump, optionally neutralizing it on the way in.
+
+    `--addons-path` is a global option and has to sit before the `db` subcommand: the
+    subcommand's own parser rejects it as an unrecognized argument. Without it the
+    restore neutralizes only the built-in modules, because this command never reads an
+    `odoo.conf` and so has no other way to learn where the custom addons are.
+    """
     config = environment.config
-    cmd = [
-        "odoo", "db",
+    cmd = ["odoo"]
+    if neutralize and addons_paths:
+        cmd.append(build_addons_path_option(addons_paths))
+    cmd += [
+        "db",
         f"--db_host={POSTGRES_CONTAINER_NAME}",
         f"--db_port={POSTGRES_PORT}",
         f"--db_user={config.pg_db_user}",
@@ -142,12 +159,28 @@ def build_load_cmd(environment: Environment, container_path: str, *, neutralize:
     return cmd
 
 
-def build_db_neutralize_cmd(environment: Environment) -> list[str]:
-    return [
-        "odoo", "neutralize",
+def build_addons_path_option(addons_paths: list[str]) -> str:
+    return f"--addons-path={','.join([ODOO_BUILTIN_ADDONS, *addons_paths])}"
+
+
+def build_db_neutralize_cmd(environment: Environment, addons_paths: list[str] | None = None) -> list[str]:
+    """Neutralize a database, telling Odoo where every module lives.
+
+    Odoo applies a module's `neutralize.sql` only if it can find that module on disk,
+    and it drops any entry of `addons_path` that is not a real directory without
+    failing. Relying on the mounted `odoo.conf` alone was therefore silent: it named
+    the custom addons, the ephemeral container did not mount them, and neutralization
+    covered the built-in modules only.
+    """
+    cmd = ["odoo"]
+    if addons_paths:
+        cmd.append(build_addons_path_option(addons_paths))
+    cmd += [
+        "neutralize",
         "-c", ODOO_CONFIG_FILE,
         "-d", environment.config.pg_db_name,
     ]
+    return cmd
 
 
 def build_db_init_command(environment: Environment) -> list[str]:

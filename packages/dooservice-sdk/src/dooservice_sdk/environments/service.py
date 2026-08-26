@@ -30,6 +30,7 @@ from dooservice_models import (
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
+from ..git import addons
 from . import odoo, odoo_conf
 
 log = logging.getLogger(__name__)
@@ -273,18 +274,45 @@ class EnvironmentService:
         neutralize: bool = True,
     ) -> None:
         container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
+        addons_dir, addons_paths = await self._addons_mount(target)
+
+        volumes: dict[str, str] = {
+            f"odoo_data_{target.id.hex}": ODOO_DATA_DIR,
+            str(temp_dir): ODOO_BACKUPS_DIR,
+        }
+        if neutralize and addons_dir is not None:
+            volumes[str(addons_dir)] = odoo.ODOO_ADDONS_DIR
+
         load_result = await self.docker.run_ephemeral(
             image=f"{ODOO_IMAGE}:{target.odoo_version}",
-            command=odoo.build_load_cmd(target, container_path, neutralize=neutralize),
+            command=odoo.build_load_cmd(
+                target, container_path, neutralize=neutralize, addons_paths=addons_paths
+            ),
             network=DOOSERVICE_NETWORK_NAME,
-            volumes={
-                f"odoo_data_{target.id.hex}": ODOO_DATA_DIR,
-                str(temp_dir): ODOO_BACKUPS_DIR,
-            },
+            volumes=volumes,
         )
         (temp_dir / temp_filename).unlink(missing_ok=True)
         if load_result.exit_code != 0:
             raise CloneFailedError("load", load_result.output.strip())
+
+    async def _addons_mount(self, environment: Environment) -> tuple[Path | None, list[str]]:
+        """The environment's addons directory on the host, and the paths inside it.
+
+        Scanning beats reading `addons_path` back out of `odoo.conf`: it is the same
+        function that writes that file in the first place, so it stays right even for an
+        environment whose conf was never rewritten after a sync.
+        """
+        if self._projects_dir is None:
+            return None, []
+        try:
+            project = await ProjectRepository.get_by_id(environment.project_id)
+        except Exception:
+            log.warning("Could not resolve the addons of env %s", environment.id, exc_info=True)
+            return None, []
+        addons_dir = self._projects_dir / project.name / environment.name / "addons"
+        if not addons_dir.exists():
+            return None, []
+        return addons_dir, addons.scan(addons_dir)
 
     async def neutralize_database(self, environment: Environment) -> None:
         config_dir: str | None = None
@@ -292,13 +320,17 @@ class EnvironmentService:
             project = await ProjectRepository.get_by_id(environment.project_id)
             config_dir = str(self._projects_dir / project.name / environment.name / "config")
 
+        addons_dir, addons_paths = await self._addons_mount(environment)
+
         volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
         if config_dir is not None:
             volumes[config_dir] = odoo.ODOO_CONFIG_DIR
+        if addons_dir is not None:
+            volumes[str(addons_dir)] = odoo.ODOO_ADDONS_DIR
 
         result = await self.docker.run_ephemeral(
             image=f"{ODOO_IMAGE}:{environment.odoo_version}",
-            command=odoo.build_db_neutralize_cmd(environment),
+            command=odoo.build_db_neutralize_cmd(environment, addons_paths),
             network=DOOSERVICE_NETWORK_NAME,
             volumes=volumes,
         )

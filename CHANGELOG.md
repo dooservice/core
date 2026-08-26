@@ -3,6 +3,29 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.26.1] — 2026-08-26
+
+### Fixed
+- **Neutralizar dejaba intactos todos los módulos que no son de Odoo.** Un entorno
+  clonado desde producción decía haberse neutralizado, y sus módulos propios y de la OCA
+  seguían con las credenciales, los cron y los servidores de correo de producción.
+
+  Odoo aplica el `neutralize.sql` de un módulo solo si encuentra ese módulo en disco, y
+  descarta con un aviso —no con un error— cualquier entrada de `addons_path` que no sea
+  un directorio real. El contenedor efímero que neutraliza montaba el `odoo.conf`, que
+  nombraba `/mnt/extra-addons`, pero no montaba ese volumen: Odoo leía la ruta, no la
+  encontraba, la descartaba y neutralizaba únicamente los módulos base. Todo ello sin
+  fallar en ningún punto, que es lo que lo hacía invisible.
+
+  Ahora ambos caminos —`neutralize_database` y el `db load --neutralize` del clonado—
+  montan el directorio de addons y pasan `--addons-path` explícito. La lista sale de
+  `addons.scan`, la misma función que escribe el `odoo.conf`, y no de releer ese fichero:
+  así sigue siendo correcta en un entorno cuyo conf no se reescribió tras un sync.
+
+  La opción va **antes** del subcomando: `odoo db load` analiza sus propios argumentos y
+  responde `unrecognized arguments: --addons-path` si va después. Hay tests que fijan
+  tanto su presencia como su posición.
+
 ## [1.26.0] — 2026-08-26
 
 ### Changed
