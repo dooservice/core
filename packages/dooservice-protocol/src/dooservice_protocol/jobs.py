@@ -43,6 +43,7 @@ class JobKind(StrEnum):
     GIT_PULL             = "git.pull"
     NATS_CREDENTIALS_SET = "nats_credentials.set"
     PROXY_CONFIGURE      = "proxy.configure"
+    BACKUP_RETENTION     = "backup.retention"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -195,6 +196,17 @@ class NatsCredentialsSetArgs(msgspec.Struct):
 
     creds: str
     expires_at: int
+
+
+class BackupRetentionArgs(msgspec.Struct):
+    """Run the retention policy over one environment.
+
+    `dry_run` is what makes this safe to point at a fleet that has been keeping every
+    backup it ever took: it answers with what it would let go, and touches nothing.
+    """
+
+    environment_id: str
+    dry_run:        bool = True
 
 
 class ProxyConfigureArgs(msgspec.Struct):

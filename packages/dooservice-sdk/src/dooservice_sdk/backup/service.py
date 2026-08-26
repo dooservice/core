@@ -7,17 +7,19 @@ answer, and it arrives as a set of URLs that expire; this only ever moves bytes.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import logging
 from pathlib import Path
 import uuid
 from uuid import UUID
 
-from dooservice_db_agent import BackupRepository
+from dooservice_db_agent import BackupRepository, DeploymentRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
     ODOO_IMAGE,
+    PRE_DEPLOY_BACKUPS_KEPT,
     Backup,
     BackupSource,
     BackupStatus,
@@ -34,6 +36,9 @@ from ..errors import (
     RestoreFailedError,
 )
 from .orchestrated import OrchestratorStorage
+from .retention import retirable
+
+log = logging.getLogger(__name__)
 
 
 class BackupService:
@@ -212,6 +217,38 @@ class BackupService:
     async def delete(self, backup: Backup, project_name: str) -> None:
         await self.remove_file(backup, project_name)
         await BackupRepository.delete(backup.id)
+
+    async def apply_retention(
+        self, environment_id: UUID, project_name: str, dry_run: bool = False
+    ) -> list[Backup]:
+        """Let go of what the policy no longer keeps, and say what went.
+
+        The deployments are read first because a pre-deploy backup one of them still
+        points at is the only thing making that revision reversible. Only the last few
+        revisions count: reverting to a commit from two months ago is not a rollback,
+        and the dailies already cover that.
+
+        `dry_run` answers the same question without acting on it, which is what makes
+        this safe to point at an environment that has been keeping every backup it
+        ever took.
+        """
+        backups = await BackupRepository.list_for_environment(environment_id)
+        deployments = await DeploymentRepository.list_for_environment(environment_id)
+        protected = {
+            deployment.backup_id
+            for deployment in deployments[:PRE_DEPLOY_BACKUPS_KEPT]
+            if deployment.backup_id is not None
+        }
+
+        going = retirable(backups, protected)
+        if dry_run:
+            return going
+        for backup in going:
+            try:
+                await self.drop(backup, project_name)
+            except Exception:
+                log.exception("could not retire backup %s", backup.id)
+        return going
 
     async def remove_file(self, backup: Backup, project_name: str) -> None:
         """Get rid of the bytes, wherever they are.

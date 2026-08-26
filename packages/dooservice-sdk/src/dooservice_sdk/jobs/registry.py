@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore
+from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
 from .handlers.domain import DomainRemove, DomainSet, DomainVerify
@@ -47,6 +47,7 @@ JOBS: dict[str, type] = {
     "domain.verify":       DomainVerify,
     "backup.create":              BackupCreate,
     "backup.restore":             BackupRestore,
+    "backup.retention":           BackupRetention,
     "backup.multipart.complete":  BackupMultipartComplete,
     "query.deployments":          QueryDeployments,
     "nats_credentials.set":       NatsCredentialsSet,

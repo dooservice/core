@@ -9,6 +9,7 @@ from dooservice_protocol import (
     BackupCreateArgs,
     BackupMultipartCompleteArgs,
     BackupRestoreArgs,
+    BackupRetentionArgs,
 )
 
 from ..context import JobContext
@@ -61,4 +62,28 @@ class BackupMultipartComplete:
             "filename":     backup.filename,
             "size_bytes":   backup.size_bytes,
             "storage_type": backup.storage_type.value,
+        }
+
+
+class BackupRetention:
+    """Apply the retention policy to one environment, or say what it would apply.
+
+    Runs after every scheduled backup on its own; this is the way to reach an
+    environment that has not taken one yet, or a fleet that predates the policy.
+    """
+
+    async def run(self, ctx: JobContext) -> dict:
+        args = msgspec.convert(ctx.args, BackupRetentionArgs)
+        env_id = UUID(args.environment_id)
+        environment = await ctx.sdk.environments.get(env_id)
+        project = await ctx.sdk.projects.get_by_id(environment.project_id)
+        going = await ctx.sdk.backups.apply_retention(env_id, project.name, dry_run=args.dry_run)
+        return {
+            "dry_run": args.dry_run,
+            "retired": len(going),
+            "bytes": sum(backup.size_bytes for backup in going),
+            "backups": [
+                {"id": str(backup.id), "created_at": backup.created_at, "source": backup.source.value}
+                for backup in going
+            ],
         }

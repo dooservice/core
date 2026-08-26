@@ -81,3 +81,16 @@ SSL_READINESS_POLL_INTERVAL_SECONDS = 5
 # ── Backup storage ───────────────────────────────────────────────────────────
 MULTIPART_PART_SIZE  = 50 * 1024 * 1024  # 50 MB per upload part
 DOWNLOAD_CHUNK_SIZE  = 50 * 1024 * 1024  # 50 MB per download chunk
+
+# ── How many backups an environment keeps ────────────────────────────────────
+# Fixed, not configurable. What a customer asks for when something broke is "before
+# the weekend" or "before the month closed", and these three windows answer that
+# without anybody choosing numbers they have no way to judge.
+DAILY_BACKUPS_KEPT   = 7
+WEEKLY_BACKUPS_KEPT  = 4
+MONTHLY_BACKUPS_KEPT = 3
+# The safety net under a deploy, and nothing older: reverting to a commit from two
+# months ago is not a rollback, it is a restore, and that is what the dailies are for.
+PRE_DEPLOY_BACKUPS_KEPT = 3
+# Somebody took these by hand for a reason, and the reason expires.
+MANUAL_BACKUPS_KEPT = 5

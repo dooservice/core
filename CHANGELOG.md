@@ -3,6 +3,36 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.25.0] — 2026-08-26
+
+### Added
+- **Una política de retención, fija y del sistema.** Hasta ahora un entorno conservaba
+  **un solo backup programado**: el planificador retiraba todos los anteriores. Quien
+  descubría el lunes que algo se rompió el viernes solo tenía el de anoche, que ya
+  contenía el problema.
+
+  Ahora se conservan tres ventanas — 7 diarios, 4 semanales, 3 mensuales — más los 3
+  últimos pre-deploy y los 5 últimos manuales. Sobre 90 días de backups diarios eso
+  deja 11, no 14: el del lunes es a la vez el más reciente de su día y de su semana, y
+  se conserva **una vez**. Nada se copia para ascender de categoría.
+
+  La clase se deriva de `created_at`; no hay columna nueva, que además era obligatorio
+  — la base del agente se crea con `generate_schemas(safe=True)` y no tiene migraciones,
+  así que un campo nuevo nunca llegaría a un agente ya instalado. `retention.py` es una
+  función pura: sin base de datos, sin reloj, sin red, y por eso comprobable con fechas
+  inventadas en vez de con noventa días reales.
+
+- **`backup.retention`**, para pasar la política por un entorno a demanda. Con
+  `dry_run` por defecto: responde qué retiraría y cuánto liberaría sin tocar nada, que
+  es lo que hace seguro apuntarlo a una flota que lleva meses guardándolo todo.
+
+### Fixed
+- **Un rollback dejaba bytes que nadie volvía a ver.** `EnvRollback` marcaba los
+  backups de las revisiones descartadas con `mark_dropped` directamente, sin borrar el
+  fichero: los bytes se quedaban en el disco o en el bucket **y** dejaban de contarse,
+  porque el uso solo suma lo que sigue `completed`. Ahora pasa por `BackupService.drop`,
+  que retira el fichero y luego marca la fila.
+
 ## [1.24.2] — 2026-08-26
 
 ### Changed

@@ -53,8 +53,15 @@ class EnvRollback:
 
             await DeploymentRepository.update_status(deployment.id, DeploymentStatus.ROLLED_BACK)
             dropped_backup_ids = await DeploymentRepository.drop_after_revision(env_id, args.revision)
+            project = await ctx.sdk.projects.get_by_id(env.project_id)
             for backup_id in dropped_backup_ids:
-                await BackupRepository.mark_dropped(backup_id)
+                backup = await BackupRepository.get(backup_id)
+                if backup is None:
+                    continue
+                # Through the service, not straight to mark_dropped: marking the row
+                # without removing the file leaves bytes that stay on the disk and stop
+                # being counted, because usage only adds up what is still completed.
+                await ctx.sdk.backups.drop(backup, project.name)
 
             await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.RUNNING)
             return {"revision": args.revision, "commit": deployment.commit_before}
