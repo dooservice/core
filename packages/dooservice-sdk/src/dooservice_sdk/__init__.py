@@ -7,7 +7,7 @@ from .bootstrap import (
     SharedPostgresService,
     TraefikProxyService,
 )
-from .config import Config, DnsProviderCredentials, PgDogSettings, PostgresSettings, ProxyDefaults
+from .config import Config, PgDogSettings, PostgresSettings, ProxyDefaults
 from .domains import DomainService
 from .environments import EnvironmentService
 from .errors import (
@@ -37,7 +37,6 @@ __all__ = [
     "Config",
     "CoreError",
     "DatabaseInitializationFailedError",
-    "DnsProviderCredentials",
     "DomainService",
     "DooServiceSDK",
     "DuplicateProductionEnvironmentError",

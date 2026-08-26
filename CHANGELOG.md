@@ -3,6 +3,50 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.23.0] — 2026-08-26
+
+### Changed
+- **DNS credentials no longer exist on an agent.** The provider token used to sit in
+  three places on every server: `agent.toml`, the `proxy_config` row of the agent's
+  own SQLite, and the Traefik container's environment as `CF_DNS_API_TOKEN` — all on
+  hardware the customer administers. The orchestrator holds one token now and creates
+  every record itself.
+
+  `DnsProviderCredentials` is gone from `dooservice_sdk.config`, along with the
+  `[sdk.dns]` table and `dns_provider` from `[sdk.proxy]`. `ProxyService.build_provider`
+  and `Bootstrap.build_dns_provider` — the `match` from a kind string to a provider
+  struct — moved to the orchestrator with the credentials they read. `sdk.py` no longer
+  builds a `DnsManager` at all; `EnvironmentService` and `DomainService` no longer take
+  one. The `AnyDnsProvider` structs stay in `dooservice_models`, because the
+  orchestrator is what builds them now.
+
+- **Certificates are always HTTP-01, and `use_wildcard` is gone.** It only ever chose
+  the challenge type: no `acme.domains.main` or `.sans` was emitted anywhere, so every
+  host was already getting its own certificate and the flag never bought the wildcard
+  it named. What made HTTP-01 unreliable was the record not existing yet when Traefik
+  first asked — the orchestrator creates it before the agent is told the hostname, so
+  the first attempt succeeds. `dooservice_sdk.proxy.traefik` (`TraefikDnsProvider`) is
+  deleted; `ProxyTlsConfig` loses `dns_provider` and `use_wildcard`.
+
+- **A heartbeat reports `server_ip` instead of `base_domain` and `secondary_domains`.**
+  The domain was a claim from a machine somebody else has root on. The IP is the
+  opposite: a fact only that machine can see, and worth nothing to claim falsely,
+  because the zone it would be written into is one no agent can reach.
+  `AgentTransport.__init__` takes `server_ip` in their place.
+
+- **`EnvProvisionArgs` and `EnvCloneArgs` carry `primary_domain`, not `base_domain`.**
+  The orchestrator decides the whole hostname and sends it down. Deriving it on both
+  sides is how a certificate gets requested for one name while the record exists for
+  another — a failure that only shows up at the first HTTPS request.
+
+### Added
+- **`proxy.configure`**, with `ProxyConfigureArgs` and an SDK handler. How the
+  orchestrator tells a running server which domain it serves, over the bus, the way a
+  NATS identity already travels. Every field in it is public by construction.
+- **`EnvDelete` reports `released_domains`** — the hostnames the environment was
+  serving, so the orchestrator can remove the records afterwards. Nothing else knows
+  them once the environment is gone.
+
 ## [1.22.2] — 2026-08-21
 
 ### Fixed

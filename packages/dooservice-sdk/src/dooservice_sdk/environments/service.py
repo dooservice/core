@@ -10,7 +10,6 @@ from uuid import UUID
 import httpx
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyConfigRepository
-from dooservice_dns import DnsManager, NoopDnsManager
 from dooservice_docker import DockerClient
 from dooservice_models import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
@@ -42,13 +41,11 @@ class EnvironmentService:
         docker: DockerClient,
         pgdog: PgDogConfig,
         pg: PostgresProvisioning,
-        dns_manager: DnsManager | None = None,
         projects_dir: Path | None = None,
     ) -> None:
         self.docker = docker
         self.pgdog = pgdog
         self.pg = pg
-        self.dns_manager = dns_manager or NoopDnsManager()
         self._projects_dir = projects_dir
 
     @staticmethod
@@ -121,12 +118,19 @@ class EnvironmentService:
             base_workers=base_workers,
         )
 
-    async def configure_dns(self, environment: Environment, base_domain: str = "") -> tuple[Environment, ProxyConfig]:
+    async def configure_dns(
+        self, environment: Environment, primary_domain: str = ""
+    ) -> tuple[Environment, ProxyConfig]:
+        """Record which hostname this environment answers on.
+
+        The record behind it already exists: the orchestrator created it before
+        dispatching this job, which is what lets Traefik pass an HTTP-01 challenge
+        on the first attempt. `primary_domain` is that same hostname, sent down
+        rather than derived here so the two sides cannot disagree about it.
+        """
         proxy = await ProxyConfigRepository.get_or_default()
-        environment.config.primary_domain = proxy.primary_domain_for(environment.name, base_domain)
+        environment.config.primary_domain = primary_domain or proxy.primary_domain_for(environment.name)
         environment.config.proxy_network_name = proxy.network_name
-        if environment.config.primary_domain and proxy.server_ip:
-            await self.dns_manager.ensure_record(environment.config.primary_domain, proxy.server_ip)
         return environment, proxy
 
     async def provision_postgres(self, environment: Environment) -> None:
@@ -390,10 +394,7 @@ class EnvironmentService:
 
     async def delete(self, environment_id: UUID) -> None:
         env = await self.get(environment_id)
-        if env.config.primary_domain:
-            await self.dns_manager.remove_record(env.config.primary_domain)
-        if env.config.custom_domain:
-            await self.dns_manager.remove_record(env.config.custom_domain.domain)
+        # The records are the orchestrator's to remove — it owns the zone credentials.
         if env.container_id:
             await self.docker.remove_container(env.container_id, force=True)
         await self.docker.remove_volume(f"odoo_data_{env.id.hex}")

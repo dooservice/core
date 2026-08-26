@@ -37,9 +37,9 @@ class ProvisionSupport:
             log.warning("Cleanup incomplete after provision failure for env %s", env.id, exc_info=True)
 
     @staticmethod
-    async def run_infrastructure_steps(ctx: JobContext, env: Environment, base_domain: str = "") -> Environment:
-        await ctx.progress("Configuring DNS record", 15)
-        env, proxy = await ctx.sdk.environments.configure_dns(env, base_domain)
+    async def run_infrastructure_steps(ctx: JobContext, env: Environment, primary_domain: str = "") -> Environment:
+        await ctx.progress("Recording hostname", 15)
+        env, proxy = await ctx.sdk.environments.configure_dns(env, primary_domain)
         await ctx.progress("Provisioning PostgreSQL", 25)
         await ctx.sdk.environments.provision_postgres(env)
         await ctx.progress("Configuring connection pooler", 40)
@@ -87,7 +87,7 @@ class EnvProvision:
         env.config.auto_backup_enabled = args.auto_backup_enabled
         pending: list[str] = []
         try:
-            env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.base_domain)
+            env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.primary_domain)
             if args.neutralize:
                 await ctx.progress("Neutralizing database", 62)
                 await ctx.sdk.environments.neutralize_database(env)
@@ -115,8 +115,8 @@ class EnvClone:
         )
         pending: list[str] = []
         try:
-            await ctx.progress("Configuring DNS record", 10)
-            target_env, proxy = await ctx.sdk.environments.configure_dns(target_env, args.base_domain)
+            await ctx.progress("Recording hostname", 10)
+            target_env, proxy = await ctx.sdk.environments.configure_dns(target_env, args.primary_domain)
             await ctx.progress("Provisioning PostgreSQL", 20)
             await ctx.sdk.environments.provision_postgres(target_env)
             await ctx.progress("Configuring connection pooler", 30)
@@ -226,8 +226,15 @@ class EnvDelete:
         env_id = UUID(args.environment_id)
         if ctx.scheduler is not None:
             ctx.scheduler.unregister(env_id)
+        # Read before deleting, and report back: the DNS records belong to the
+        # orchestrator now, and these names are the only record of what to remove.
+        # Nobody else can reconstruct them once the environment is gone.
+        env = await ctx.sdk.environments.get(env_id)
+        released = [name for name in (env.config.primary_domain,) if name]
+        if env.config.custom_domain is not None:
+            released.append(env.config.custom_domain.domain)
         await ctx.sdk.environments.delete(env_id)
-        return {"deleted": True}
+        return {"deleted": True, "released_domains": released}
 
 
 class WorkersUpdate:

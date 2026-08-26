@@ -42,6 +42,7 @@ class JobKind(StrEnum):
     DOMAIN_VERIFY        = "domain.verify"
     GIT_PULL             = "git.pull"
     NATS_CREDENTIALS_SET = "nats_credentials.set"
+    PROXY_CONFIGURE      = "proxy.configure"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -50,7 +51,10 @@ class JobKind(StrEnum):
 class EnvProvisionArgs(msgspec.Struct):
     project_name:   str
     mode:           str              = "development"
-    base_domain:    str              = ""
+    #: The full hostname this environment answers on, decided by the orchestrator.
+    #: It owns the platform domain, and it has already created the DNS record —
+    #: deriving it a second time here is how the two sides drift apart.
+    primary_domain: str              = ""
     environment_id: uuid.UUID | None = None
     odoo_version:   str | None       = None
     admin_email:    str              = ""
@@ -80,7 +84,7 @@ class EnvDeleteArgs(msgspec.Struct):
 class EnvCloneArgs(msgspec.Struct):
     source_environment_id: str
     mode:                  str              = "development"
-    base_domain:           str              = ""
+    primary_domain:        str              = ""
     environment_id:        uuid.UUID | None = None
     branch:                str | None       = None
     neutralize:            bool             = True
@@ -180,6 +184,27 @@ class NatsCredentialsSetArgs(msgspec.Struct):
 
     creds: str
     expires_at: int
+
+
+class ProxyConfigureArgs(msgspec.Struct):
+    """How this server's proxy answers: the domain it serves and how it gets certs.
+
+    Every field here is public by construction. The DNS credentials that used to sit
+    beside them stayed behind on the orchestrator, which is the only party that
+    creates records now — so there is nothing in this payload that would matter if it
+    were read off the wire, and nothing to rotate on a server if it were.
+
+    Adding a credential field here would undo that quietly, which is why the
+    contract test asserts the configured token appears in no encoded payload.
+    """
+
+    base_domain:       str
+    secondary_domains: list[str] = msgspec.field(default_factory=list)
+    acme_email:        str       = ""
+    staging:           bool      = False
+    dashboard_enabled: bool      = False
+    dashboard_domain:  str       = ""
+    server_ip:         str       = ""
 
 
 

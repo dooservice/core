@@ -47,88 +47,11 @@ class S3Config:
 
 
 @dataclass(slots=True)
-class DnsProviderCredentials:
-    cloudflare_api_token: str = ""
-    cloudflare_email: str = ""
-    cloudflare_global_key: str = ""
-
-    route53_access_key_id: str = ""
-    route53_secret_access_key: str = ""
-    route53_region: str = ""
-    route53_hosted_zone_id: str = ""
-
-    digitalocean_api_token: str = ""
-    gandi_personal_access_token: str = ""
-
-    ovh_endpoint: str = ""
-    ovh_application_key: str = ""
-    ovh_application_secret: str = ""
-    ovh_consumer_key: str = ""
-
-    hetzner_api_key: str = ""
-    linode_token: str = ""
-    godaddy_api_key: str = ""
-    godaddy_api_secret: str = ""
-    namecheap_api_user: str = ""
-    namecheap_api_key: str = ""
-
-    @classmethod
-    def from_env(cls) -> DnsProviderCredentials:
-        return cls(
-            cloudflare_api_token=os.environ.get("DOOSERVICE_CLOUDFLARE_API_TOKEN", ""),
-            cloudflare_email=os.environ.get("DOOSERVICE_CLOUDFLARE_EMAIL", ""),
-            cloudflare_global_key=os.environ.get("DOOSERVICE_CLOUDFLARE_GLOBAL_KEY", ""),
-            route53_access_key_id=os.environ.get("DOOSERVICE_ROUTE53_ACCESS_KEY_ID", ""),
-            route53_secret_access_key=os.environ.get("DOOSERVICE_ROUTE53_SECRET_ACCESS_KEY", ""),
-            route53_region=os.environ.get("DOOSERVICE_ROUTE53_REGION", ""),
-            route53_hosted_zone_id=os.environ.get("DOOSERVICE_ROUTE53_HOSTED_ZONE_ID", ""),
-            digitalocean_api_token=os.environ.get("DOOSERVICE_DIGITALOCEAN_API_TOKEN", ""),
-            gandi_personal_access_token=os.environ.get("DOOSERVICE_GANDI_PERSONAL_ACCESS_TOKEN", ""),
-            ovh_endpoint=os.environ.get("DOOSERVICE_OVH_ENDPOINT", ""),
-            ovh_application_key=os.environ.get("DOOSERVICE_OVH_APPLICATION_KEY", ""),
-            ovh_application_secret=os.environ.get("DOOSERVICE_OVH_APPLICATION_SECRET", ""),
-            ovh_consumer_key=os.environ.get("DOOSERVICE_OVH_CONSUMER_KEY", ""),
-            hetzner_api_key=os.environ.get("DOOSERVICE_HETZNER_API_KEY", ""),
-            linode_token=os.environ.get("DOOSERVICE_LINODE_TOKEN", ""),
-            godaddy_api_key=os.environ.get("DOOSERVICE_GODADDY_API_KEY", ""),
-            godaddy_api_secret=os.environ.get("DOOSERVICE_GODADDY_API_SECRET", ""),
-            namecheap_api_user=os.environ.get("DOOSERVICE_NAMECHEAP_API_USER", ""),
-            namecheap_api_key=os.environ.get("DOOSERVICE_NAMECHEAP_API_KEY", ""),
-        )
-
-    @classmethod
-    def from_dict(cls, data: dict) -> DnsProviderCredentials:
-        return cls(
-            cloudflare_api_token=data.get("cloudflare_api_token", ""),
-            cloudflare_email=data.get("cloudflare_email", ""),
-            cloudflare_global_key=data.get("cloudflare_global_key", ""),
-            route53_access_key_id=data.get("route53_access_key_id", ""),
-            route53_secret_access_key=data.get("route53_secret_access_key", ""),
-            route53_region=data.get("route53_region", ""),
-            route53_hosted_zone_id=data.get("route53_hosted_zone_id", ""),
-            digitalocean_api_token=data.get("digitalocean_api_token", ""),
-            gandi_personal_access_token=data.get("gandi_personal_access_token", ""),
-            ovh_endpoint=data.get("ovh_endpoint", ""),
-            ovh_application_key=data.get("ovh_application_key", ""),
-            ovh_application_secret=data.get("ovh_application_secret", ""),
-            ovh_consumer_key=data.get("ovh_consumer_key", ""),
-            hetzner_api_key=data.get("hetzner_api_key", ""),
-            linode_token=data.get("linode_token", ""),
-            godaddy_api_key=data.get("godaddy_api_key", ""),
-            godaddy_api_secret=data.get("godaddy_api_secret", ""),
-            namecheap_api_user=data.get("namecheap_api_user", ""),
-            namecheap_api_key=data.get("namecheap_api_key", ""),
-        )
-
-
-@dataclass(slots=True)
 class ProxyDefaults:
     base_domain:       str       = field(default="")
     secondary_domains: list[str] = field(default_factory=list)
     acme_email:        str       = field(default="")
     acme_staging:      bool      = field(default=False)
-    acme_use_wildcard: bool      = field(default=False)
-    dns_provider:      str       = field(default="")
     dashboard_enabled: bool      = field(default=False)
     dashboard_domain:  str       = field(default="")
     server_ip:         str       = field(default="")
@@ -140,8 +63,6 @@ class ProxyDefaults:
             secondary_domains=json.loads(os.environ.get("DOOSERVICE_SECONDARY_DOMAINS", "[]")),
             acme_email=os.environ.get("DOOSERVICE_ACME_EMAIL", ""),
             acme_staging=bool(os.environ.get("DOOSERVICE_ACME_STAGING")),
-            acme_use_wildcard=bool(os.environ.get("DOOSERVICE_ACME_USE_WILDCARD")),
-            dns_provider=os.environ.get("DOOSERVICE_DNS_PROVIDER", ""),
             dashboard_enabled=bool(os.environ.get("DOOSERVICE_DASHBOARD_ENABLED")),
             dashboard_domain=os.environ.get("DOOSERVICE_DASHBOARD_DOMAIN", ""),
             server_ip=os.environ.get("DOOSERVICE_SERVER_IP", ""),
@@ -154,8 +75,6 @@ class ProxyDefaults:
             secondary_domains=data.get("secondary_domains", []),
             acme_email=data.get("acme_email", ""),
             acme_staging=data.get("acme_staging", False),
-            acme_use_wildcard=data.get("acme_use_wildcard", False),
-            dns_provider=data.get("dns_provider", ""),
             dashboard_enabled=data.get("dashboard_enabled", False),
             dashboard_domain=data.get("dashboard_domain", ""),
             server_ip=data.get("server_ip", ""),
@@ -292,7 +211,6 @@ class Config:
     capture_hostname:   str  = ""
     postgres: PostgresSettings    = field(default_factory=PostgresSettings)
     pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
-    dns:      DnsProviderCredentials = field(default_factory=DnsProviderCredentials)
     proxy:    ProxyDefaults          = field(default_factory=ProxyDefaults)
     s3:       S3Config               = field(default_factory=S3Config)
 
@@ -329,7 +247,6 @@ class Config:
             capture_hostname=os.environ.get("DOOSERVICE_CAPTURE_HOSTNAME", ""),
             postgres=PostgresSettings.from_env(),
             pgdog=PgDogSettings.from_env(),
-            dns=DnsProviderCredentials.from_env(),
             proxy=ProxyDefaults.from_env(),
             s3=S3Config.from_env(),
         )
@@ -343,7 +260,6 @@ class Config:
             capture_hostname=data.get("capture_hostname", ""),
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),
-            dns=DnsProviderCredentials.from_dict(data.get("dns", {})),
             proxy=ProxyDefaults.from_dict(data.get("proxy", {})),
             s3=S3Config.from_dict(data.get("s3", {})),
         )

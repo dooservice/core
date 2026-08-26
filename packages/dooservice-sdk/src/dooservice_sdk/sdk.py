@@ -5,7 +5,6 @@ from __future__ import annotations
 import docker as docker_sdk
 
 from dooservice_db_agent import ProxyConfigRepository, close_db, init_db
-from dooservice_dns import DnsManager, create_dns_manager
 from dooservice_docker import DockerClient
 from dooservice_s3 import StorageClient
 
@@ -29,7 +28,6 @@ class DooServiceSDK:
         self._pgdog: PgDogConfig | None = None
         self._pg: PostgresProvisioning | None = None
         self._bootstrap: Bootstrap | None = None
-        self._dns_manager: DnsManager | None = None
 
     @classmethod
     def from_env(cls) -> DooServiceSDK:
@@ -52,7 +50,7 @@ class DooServiceSDK:
 
     @property
     def environments(self) -> EnvironmentService:
-        return EnvironmentService(self._docker, self._pgdog, self._pg, self._dns_manager, self._config.projects_dir)
+        return EnvironmentService(self._docker, self._pgdog, self._pg, self._config.projects_dir)
 
     @property
     def backups(self) -> BackupService:
@@ -89,7 +87,7 @@ class DooServiceSDK:
 
     @property
     def domains(self) -> DomainService:
-        return DomainService(self._dns_manager)
+        return DomainService()
 
     @property
     def git(self) -> GitService:
@@ -120,12 +118,9 @@ class DooServiceSDK:
         self._pg = PostgresProvisioning(self._docker)
 
         proxy_config = await ProxyConfigRepository.get_or_default()
-        self._dns_manager = create_dns_manager(proxy_config.tls.dns_provider)
-        self._bootstrap = Bootstrap(self._docker, self._config, proxy_config, self._dns_manager)
+        self._bootstrap = Bootstrap(self._docker, self._config, proxy_config)
 
     async def _close(self) -> None:
-        if self._dns_manager:
-            await self._dns_manager.close()
         if self._docker:
             self._docker.close()
         await close_db()

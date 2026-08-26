@@ -24,6 +24,7 @@ from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, Submodul
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
+from .handlers.proxy import ProxyConfigure
 
 JOBS: dict[str, type] = {
     "project.create":      ProjectCreate,
@@ -57,4 +58,5 @@ JOBS: dict[str, type] = {
     "query.backup.multipart_url": QueryBackupMultipartUrl,
     "query.deployments":          QueryDeployments,
     "nats_credentials.set":       NatsCredentialsSet,
+    "proxy.configure":            ProxyConfigure,
 }

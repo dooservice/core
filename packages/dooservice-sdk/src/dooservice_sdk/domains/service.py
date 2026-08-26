@@ -1,4 +1,11 @@
-"""Domain use cases — primary domain sync and custom domain lifecycle."""
+"""Domain use cases — primary domain sync and custom domain lifecycle.
+
+Nothing here writes a DNS record any more. For a custom domain that was never
+really possible: it lives in a zone the customer owns, which no credential of ours
+reaches, and `verify_cname_record` is the honest path — they point the CNAME, we
+check that they did. For the primary domain the orchestrator now creates the record
+before the environment is provisioned, because it is the one holding the token.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +13,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from dooservice_db_agent import EnvironmentRepository, ProxyConfigRepository
-from dooservice_dns import DnsManager, NoopDnsManager, verify_cname_record
+from dooservice_dns import verify_cname_record
 from dooservice_models import (
     CustomDomain,
     CustomDomainAlreadyExistsError,
@@ -17,8 +24,7 @@ from dooservice_models import (
 
 
 class DomainService:
-    def __init__(self, dns_manager: DnsManager | None = None) -> None:
-        self.dns_manager = dns_manager or NoopDnsManager()
+    """Reads DNS, never writes it. Resolution needs no credentials."""
 
     async def sync_primary(self, environment_id: UUID) -> Environment:
         environment = await EnvironmentRepository.get(environment_id)
@@ -33,7 +39,6 @@ class DomainService:
         normalized = self.normalize(domain)
         if environment.config.custom_domain is not None:
             raise CustomDomainAlreadyExistsError(environment.config.custom_domain.domain)
-        await self.dns_manager.ensure_record(normalized, environment.config.primary_domain)
         environment.config.custom_domain = CustomDomain(
             domain=normalized,
             status=CustomDomainStatus.PENDING,
@@ -46,7 +51,6 @@ class DomainService:
         environment = await EnvironmentRepository.get(environment_id)
         if environment.config.custom_domain is None:
             raise CustomDomainNotFoundError()
-        await self.dns_manager.remove_record(environment.config.custom_domain.domain)
         environment.config.custom_domain = None
         await EnvironmentRepository.update_config(environment.id, environment.config)
         return environment

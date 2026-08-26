@@ -68,8 +68,11 @@ class EnvironmentUsage(msgspec.Struct):
 class AgentHeartbeat(msgspec.Struct):
     agent_id:          str
     region:            str
-    base_domain:       str          = ""
-    secondary_domains: list[str]    = msgspec.field(default_factory=list)
+    #: The address the platform points DNS records at. Reported rather than
+    #: configured centrally because it is a fact about this machine that only this
+    #: machine can see, and unlike the domain it once carried, claiming somebody
+    #: else's IP wins an agent nothing: the records live in a zone it cannot reach.
+    server_ip:         str          = ""
     uptime_seconds:    int          = 0
     last_backup_at:    str | None   = None
     last_backup_ok:    bool | None  = None

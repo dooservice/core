@@ -1,4 +1,4 @@
-from . import labels, traefik
+from . import labels
 from .service import ProxyService
 
-__all__ = ["ProxyService", "labels", "traefik"]
+__all__ = ["ProxyService", "labels"]

@@ -34,16 +34,14 @@ class AgentTransport:
         nats_url:          str,
         agent_id:          str,
         region:            str,
-        base_domain:       str       = "",
-        secondary_domains: list[str] = [],
+        server_ip:         str       = "",
         creds_path:        str       = "",
         inbox_prefix:      str       = "",
     ) -> None:
         self.nats_url          = nats_url
         self.agent_id          = agent_id
         self.region            = region
-        self.base_domain       = base_domain
-        self.secondary_domains = secondary_domains
+        self.server_ip         = server_ip
         self.creds_path   = creds_path
         self.inbox_prefix = inbox_prefix
         self.nc: nats.NATS | None                = None
@@ -137,8 +135,7 @@ class AgentTransport:
             msgspec.json.encode(AgentHeartbeat(
                 agent_id=self.agent_id,
                 region=self.region,
-                base_domain=self.base_domain,
-                secondary_domains=self.secondary_domains,
+                server_ip=self.server_ip,
                 uptime_seconds=uptime_seconds,
                 last_backup_at=last_backup_at,
                 last_backup_ok=last_backup_ok,

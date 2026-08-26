@@ -19,7 +19,6 @@ from dooservice_models import (
 )
 
 from ..proxy.labels import ACME_HTTP_RESOLVER, ACME_RESOLVER
-from ..proxy.traefik import TraefikDnsProvider
 
 
 class TraefikProxyService:
@@ -39,7 +38,6 @@ class TraefikProxyService:
             image=TRAEFIK_IMAGE,
             name=config.container_name,
             command=self.build_command(),
-            env=self.build_env(),
             ports={TRAEFIK_HTTP_PORT: config.http_port, TRAEFIK_HTTPS_PORT: config.https_port},
             volumes={
                 "/var/run/docker.sock": "/var/run/docker.sock",
@@ -75,11 +73,13 @@ class TraefikProxyService:
                 f"--certificatesresolvers.{ACME_RESOLVER}.acme.email={tls.acme_email}",
                 f"--certificatesresolvers.{ACME_RESOLVER}.acme.storage=/letsencrypt/acme.json",
             ]
-            if tls.use_wildcard and tls.dns_provider:
-                provider_name = TraefikDnsProvider.name(tls.dns_provider)
-                command.append(f"--certificatesresolvers.{ACME_RESOLVER}.acme.dnschallenge.provider={provider_name}")
-            else:
-                command.append(f"--certificatesresolvers.{ACME_RESOLVER}.acme.httpchallenge.entrypoint=web")
+            # HTTP-01 for everything. The DNS-01 branch that used to sit here needed a
+            # provider token on this machine and, since no wildcard certificate was
+            # ever actually requested, bought nothing in exchange for holding one.
+            # What made HTTP-01 unreliable was the record not existing yet when
+            # Traefik first asked; the orchestrator now creates it before this
+            # container is ever told about the domain.
+            command.append(f"--certificatesresolvers.{ACME_RESOLVER}.acme.httpchallenge.entrypoint=web")
             command += [
                 f"--certificatesresolvers.{ACME_HTTP_RESOLVER}.acme.email={tls.acme_email}",
                 f"--certificatesresolvers.{ACME_HTTP_RESOLVER}.acme.storage=/letsencrypt/acme-http.json",
@@ -94,12 +94,6 @@ class TraefikProxyService:
         if config.dashboard_enabled:
             command += ["--api.dashboard=true", "--api.insecure=false"]
         return command
-
-    def build_env(self) -> dict[str, str]:
-        provider = self.proxy_config.tls.dns_provider
-        if provider is None:
-            return {}
-        return TraefikDnsProvider.env_vars(provider)
 
     def build_labels(self) -> dict[str, str]:
         config = self.proxy_config

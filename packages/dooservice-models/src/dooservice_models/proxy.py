@@ -12,15 +12,24 @@ from .constants import (
     TRAEFIK_HTTP_PORT,
     TRAEFIK_HTTPS_PORT,
 )
-from .dns import AnyDnsProvider
 
 
 class ProxyTlsConfig(msgspec.Struct):
-    enabled:      bool                  = msgspec.field(default=False)
-    acme_email:   str                   = msgspec.field(default="")
-    use_wildcard: bool                  = msgspec.field(default=False)
-    dns_provider: AnyDnsProvider | None = msgspec.field(default=None)
-    staging:      bool                  = msgspec.field(default=False)
+    """How this proxy gets its certificates. Note what is absent: DNS credentials.
+
+    They used to live here, which meant a provider API token sat in the agent's own
+    database, on a machine its customer has root on. The orchestrator holds them now
+    and creates every record itself, so the proxy only ever answers an HTTP-01
+    challenge — which needs the record to already exist and nothing else.
+
+    `use_wildcard` went with them. It only ever chose the challenge type: no
+    `acme.domains.main` was emitted anywhere, so every host got its own certificate
+    either way and the flag never bought the wildcard it named.
+    """
+
+    enabled:    bool = msgspec.field(default=False)
+    acme_email: str  = msgspec.field(default="")
+    staging:    bool = msgspec.field(default=False)
 
 
 class ProxyConfig(msgspec.Struct):
