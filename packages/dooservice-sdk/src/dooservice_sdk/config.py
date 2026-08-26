@@ -178,6 +178,11 @@ class Config:
     capture_hostname:   str  = ""
     #: Where this server asks for somewhere to put a backup. Empty means it has
     #: nobody to ask, and every backup stays on this disk.
+    #:
+    #: Set by the agent from the `orchestrator_url` at the top of its config, never
+    #: read from the `[sdk]` table. One key in one place: it is the same address the
+    #: agent enrols and renews credentials with, and two copies of it is two things
+    #: that can disagree.
     orchestrator_url:   str  = ""
     postgres: PostgresSettings    = field(default_factory=PostgresSettings)
     pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
@@ -211,7 +216,6 @@ class Config:
         load_dotenv()
         return cls(
             data_dir=Path(os.environ.get("DOOSERVICE_DATA_DIR", DEFAULT_DATA_DIR)),
-            orchestrator_url=os.environ.get("DOOSERVICE_ORCHESTRATOR_URL", ""),
             debug=bool(os.environ.get("DOOSERVICE_DEBUG")),
             capture_api_secret=os.environ.get("DOOSERVICE_CAPTURE_API_SECRET", ""),
             capture_hostname=os.environ.get("DOOSERVICE_CAPTURE_HOSTNAME", ""),
@@ -227,7 +231,6 @@ class Config:
             debug=data.get("debug", False),
             capture_api_secret=data.get("capture_api_secret", ""),
             capture_hostname=data.get("capture_hostname", ""),
-            orchestrator_url=data.get("orchestrator_url", ""),
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),
             proxy=ProxyDefaults.from_dict(data.get("proxy", {})),

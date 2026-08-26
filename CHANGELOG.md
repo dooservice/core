@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.24.2] — 2026-08-26
+
+### Changed
+- **`orchestrator_url` se configura en un solo sitio.** El `Config` del SDK dejó de
+  leerlo de la tabla `[sdk]` y del entorno; ahora solo lo rellena el agente desde el
+  `orchestrator_url` del nivel raíz de su `agent.toml`, que es la misma dirección con
+  la que se enrola y renueva credenciales.
+
+  Estaba en dos sitios, y eso costó una hora de diagnóstico en producción: la clave
+  escrita unas líneas por debajo de `[sdk]` la asignaba TOML a esa sección, el SDK la
+  leía bien, y el agente la sobrescribía con el valor vacío de la raíz. Nada fallaba —
+  los backups simplemente se quedaban en el servidor, y solo se notó al intentar
+  descargar uno.
+
 ## [1.24.1] — 2026-08-26
 
 ### Fixed
