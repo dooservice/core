@@ -3,6 +3,50 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.27.0] — 2026-09-11
+
+### Added
+- **Consolas de terminal sobre los entornos.** El agente abre un shell con PTY dentro
+  del contenedor Odoo de un entorno y lo puentea con el navegador por Core NATS, en
+  cuatro sujetos por sesión: `console.{agent}.{sesión}.in|ctl|out|evt`. Bajo el agente
+  primero para que un solo permiso en su JWT cubra todas sus sesiones y ninguna ajena;
+  bajo la sesión después para que a un navegador se le pueda dar exactamente una.
+  Solo fuera de producción: el handler lo rechaza también aquí, porque es este lado el
+  que sabe qué se abriría.
+
+  El exec se arranca contra `docker.sock` con el upgrade de conexión que documenta la
+  API de Docker, y no sacando el socket de la respuesta HTTP de docker-py: así ningún
+  byte se queda en el búfer de esa respuesta, ninguna sesión ocupa un hilo del pool
+  que comparten deploys y backups, y la contrapresión sale sola.
+
+  La salida va numerada por byte y el navegador confirma hasta dónde ha pintado; con
+  más de 256 KB sin confirmar se deja de leer el PTY. Se guardan los últimos 256 KB
+  para que una reconexión retome donde se quedó. Abrir se contesta antes de que la
+  sesión esté lista, y el navegador pide `resume` al conectar, así nadie tiene que
+  ganar una carrera por suscribirse primero.
+
+  Cerrar cuelga el shell de verdad: Docker no tiene ninguna llamada que termine un
+  exec, y cortar la conexión no lo termina — comprobado contra un daemon real. El
+  proceso deja su pid al entrar y la sesión manda HUP a su grupo al salir. Límites:
+  60 s sin ping, 30 min sin actividad, 4 h en total, 8 sesiones por servidor.
+
+- **`capabilities` en el heartbeat.** Un agente anuncia `console/1` solo si el JWT con
+  el que conectó le permite los sujetos de consola, no según el fichero en disco: el
+  cliente lo lee al conectar y solo entonces.
+
+- `DockerClient.create_exec`, `open_exec_stream`, `resize_exec` e `inspect_exec`, y
+  `credentials.grants()` para leer los permisos de un JWT.
+
+### Fixed
+- **Una consulta síncrona lenta dejaba mudo a todo el servidor.** El cliente NATS
+  ejecuta los callbacks de una suscripción uno tras otro, así que cada consulta al
+  agente esperaba detrás de la más lenta hasta que el orchestrator se rendía a los 30
+  segundos. Ahora cada una va en su propia tarea.
+
+### Changed
+- Los tests contra Docker y NATS reales van marcados `docker` y no corren por defecto,
+  como en el orchestrator: `uv run pytest -m docker`.
+
 ## [1.26.2] — 2026-08-26
 
 ### Fixed
