@@ -3,6 +3,23 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.29.0] — 2026-09-11
+
+### Removed
+- **La herramienta de consola `odoo`.** Era un shell dentro del contenedor que sirve el
+  entorno: lo que se lanzaba ahí contaba contra la memoria del Odoo de los usuarios y
+  veía su `odoo.conf`, con la contraseña de la base y la de administración. Toda consola
+  corre ahora en su operator (`shell`, `claude` u `opencode`), que tiene lo mismo y
+  ninguno de esos riesgos; `ConsoleOpenArgs.tool` pasa a valer `shell` por defecto. Con
+  ella se van el objetivo que colgaba el shell por su pid y `ConsoleTool.needs_operator`.
+
+### Fixed
+- **opencode no arrancaba en la consola** (`Failed to initialize OpenTUI render
+  library … failed to map segment`). Desempaqueta una biblioteca nativa en `/tmp` y la
+  carga, y Docker monta los tmpfs con `noexec` salvo que se pida `exec`. `/tmp` del
+  operator se monta ahora con `exec`; siguen `nosuid`, `no-new-privileges` y sin
+  capacidades, así que nada de lo que corra desde ahí gana privilegios.
+
 ## [1.28.0] — 2026-09-11
 
 ### Added
