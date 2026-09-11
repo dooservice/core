@@ -283,11 +283,24 @@ class QueryDeploymentsArgs(msgspec.Struct):
 class ConsoleTool(StrEnum):
     """What a console session runs.
 
-    Only a shell inside the environment's own container for now. The operator sidecar
-    and the AI tools that run in it arrive as further members of this enum.
+    `odoo` is a shell inside the environment's own container. The other three run in an
+    operator: a separate container started for the session, next to the environment,
+    with the tools and none of the environment's privileges — a shell, Claude Code or
+    opencode.
     """
 
-    ODOO = "odoo"
+    ODOO     = "odoo"
+    SHELL    = "shell"
+    CLAUDE   = "claude"
+    OPENCODE = "opencode"
+
+    @property
+    def needs_operator(self) -> bool:
+        return self is not ConsoleTool.ODOO
+
+    @property
+    def is_ai(self) -> bool:
+        return self in (ConsoleTool.CLAUDE, ConsoleTool.OPENCODE)
 
 
 class ConsoleOpenArgs(msgspec.Struct):

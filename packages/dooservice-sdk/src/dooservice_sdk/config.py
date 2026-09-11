@@ -207,6 +207,11 @@ class Config:
         return self.data_dir / "projects"
 
     @property
+    def consoles_dir(self) -> Path:
+        """One directory per operator console, holding the socket its container talks to."""
+        return self.data_dir / "consoles"
+
+    @property
     def nats_creds_path(self) -> Path:
         """This agent's own NATS identity, issued and refreshed by the orchestrator."""
         return self.data_dir / "nats.creds"

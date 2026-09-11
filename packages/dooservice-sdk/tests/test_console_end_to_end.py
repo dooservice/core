@@ -88,7 +88,8 @@ async def test_a_browser_gets_a_shell_and_closing_leaves_nothing_behind(nats_url
     await browser.subscribe(subjects.console_out(AGENT, session_id), cb=on_output)
     await browser.subscribe(subjects.console_evt(AGENT, session_id), cb=on_event)
 
-    await manager.open(ConsoleOpenArgs(session_id=session_id, environment_id="e", cols=100, rows=30), container.id)
+    args = ConsoleOpenArgs(session_id=session_id, environment_id="e", cols=100, rows=30)
+    await manager.open(args, manager.environment_target(session_id, container.id))
     await browser.publish(subjects.console_ctl(AGENT, session_id), b'{"type":"resume","offset":0}')
     await asyncio.wait_for(ready.wait(), 10)
 

@@ -35,6 +35,10 @@ class BackupCreate:
 
 class BackupRestore:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args   = msgspec.convert(ctx.args, BackupRestoreArgs)
         env    = await ctx.sdk.environments.get(UUID(args.environment_id))
         backup = await ctx.sdk.backups.get(UUID(args.backup_id))

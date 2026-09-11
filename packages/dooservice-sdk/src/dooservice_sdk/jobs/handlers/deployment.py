@@ -15,6 +15,10 @@ from ..context import JobContext
 
 class EnvRollback:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args       = msgspec.convert(ctx.args, EnvRollbackArgs)
         env_id     = UUID(args.environment_id)
         env        = await EnvironmentRepository.get(env_id)

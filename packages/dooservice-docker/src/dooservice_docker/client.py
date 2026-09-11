@@ -6,7 +6,7 @@ import asyncio
 import os
 
 import docker
-from docker.errors import NotFound
+from docker.errors import ImageNotFound, NotFound
 from docker.models.containers import Container
 from docker.utils import parse_host
 
@@ -19,8 +19,8 @@ from dooservice_models import (
 )
 
 from .errors import DockerSocketUnavailableError
-from .payload import container_spec_to_kwargs
-from .stream import ExecStream
+from .payload import container_spec_to_kwargs, volumes_to_payload
+from .stream import ExecStream, LogStream
 
 UNIX_SCHEME = "http+unix://"
 
@@ -87,7 +87,7 @@ class DockerClient:
         volumes: dict[str, str] | None = None,
     ) -> ExecResult:
         """Spawn a one-shot container, wait for it, return exit + logs, remove it."""
-        volume_bindings = {source: {"bind": target, "mode": "rw"} for source, target in (volumes or {}).items()}
+        volume_bindings = volumes_to_payload(volumes or {})
         container = await asyncio.to_thread(
             self.docker.containers.run,
             image,
@@ -137,6 +137,71 @@ class DockerClient:
         if not host.startswith(UNIX_SCHEME):
             raise DockerSocketUnavailableError(host)
         return host.removeprefix(UNIX_SCHEME)
+
+    async def open_log_stream(self, container_id: str, tail: int, follow: bool) -> LogStream:
+        return await LogStream.open(self.socket_path(), self.docker.api.api_version, container_id, tail, follow)
+
+    async def image_present(self, image: str) -> bool:
+        try:
+            await asyncio.to_thread(self.docker.images.get, image)
+        except ImageNotFound:
+            return False
+        return True
+
+    async def create_network(self, name: str, labels: dict[str, str]) -> None:
+        """A bridge of its own. Not internal: whatever joins it can still reach the internet."""
+        await asyncio.to_thread(self.docker.networks.create, name=name, driver="bridge", labels=labels)
+
+    async def run_hardened(
+        self,
+        image: str,
+        name: str,
+        *,
+        user: str,
+        environment: dict[str, str],
+        volumes: dict[str, dict[str, str]],
+        network: str,
+        labels: dict[str, str],
+        tmpfs: dict[str, str],
+        mem_limit: str,
+        nano_cpus: int,
+        pids_limit: int,
+        working_dir: str,
+    ) -> str:
+        """A long-lived container with nothing a process inside could escalate with.
+
+        No capabilities, no new privileges, a read-only root with its writable places in
+        memory, and limits on memory, CPU and processes — so the worst a runaway or hostile
+        process can do is to its own container.
+        """
+        container = await asyncio.to_thread(
+            self.docker.containers.run,
+            image,
+            name=name,
+            detach=True,
+            user=user,
+            environment=environment,
+            volumes=volumes,
+            network=network,
+            labels=labels,
+            tmpfs=tmpfs,
+            mem_limit=mem_limit,
+            memswap_limit=mem_limit,
+            nano_cpus=nano_cpus,
+            pids_limit=pids_limit,
+            working_dir=working_dir,
+            read_only=True,
+            cap_drop=["ALL"],
+            security_opt=["no-new-privileges"],
+            privileged=False,
+            init=False,
+        )
+        return container.id
+
+    async def find_containers(self, label: str) -> list[tuple[str, dict[str, str]]]:
+        """Every container carrying a label, running or not, with all its labels."""
+        found = await asyncio.to_thread(self.docker.containers.list, all=True, filters={"label": label})
+        return [(container.id, dict(container.labels)) for container in found]
 
     async def read_logs(self, container_id: str, tail: int = 100) -> str:
         container = await self.fetch_container(container_id)

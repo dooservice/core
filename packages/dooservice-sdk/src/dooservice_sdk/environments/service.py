@@ -14,6 +14,7 @@ from dooservice_docker import DockerClient
 from dooservice_models import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
     DOOSERVICE_NETWORK_NAME,
+    ODOO_ADDONS_MOUNT,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
     ODOO_IMAGE,
@@ -281,7 +282,7 @@ class EnvironmentService:
             str(temp_dir): ODOO_BACKUPS_DIR,
         }
         if neutralize and addons_dir is not None:
-            volumes[str(addons_dir)] = odoo.ODOO_ADDONS_DIR
+            volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
 
         load_result = await self.docker.run_ephemeral(
             image=f"{ODOO_IMAGE}:{target.odoo_version}",
@@ -326,7 +327,7 @@ class EnvironmentService:
         if config_dir is not None:
             volumes[config_dir] = odoo.ODOO_CONFIG_DIR
         if addons_dir is not None:
-            volumes[str(addons_dir)] = odoo.ODOO_ADDONS_DIR
+            volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
 
         result = await self.docker.run_ephemeral(
             image=f"{ODOO_IMAGE}:{environment.odoo_version}",

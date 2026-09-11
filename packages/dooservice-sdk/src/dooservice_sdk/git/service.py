@@ -144,12 +144,30 @@ class GitService:
         Left to git, which knows that `--depth 1` means the pinned commit and not the
         tip of some branch — a distinction libgit2 does not make, and the reason this
         used to fail with `object not found`.
+
+        Git runs here as root, on a tree a console may have written, so it runs with
+        hooks, fsmonitor and every transport but the network ones switched off from the
+        command line, where the repository's own config cannot override them. A
+        `.gitmodules` pointing at a path on this disk would otherwise check another
+        project's code out into this one.
         """
         subprocess.run(
             [
                 "git", "-C", workdir,
                 "-c", f"core.sshCommand=ssh -i {key_path} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no",
+                *HARDENED_GIT,
                 "submodule", "update", "--init", "--depth", "1", "--", path,
             ],
             check=True, capture_output=True, text=True,
         )
+
+
+HARDENED_GIT = (
+    "-c", "core.hooksPath=/dev/null",
+    "-c", "core.fsmonitor=false",
+    "-c", "protocol.allow=never",
+    "-c", "protocol.file.allow=never",
+    "-c", "protocol.ext.allow=never",
+    "-c", "protocol.ssh.allow=always",
+    "-c", "protocol.https.allow=always",
+)

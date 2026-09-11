@@ -17,8 +17,14 @@ import msgspec
 import pytest
 
 from dooservice_models import EnvironmentMode, ExecStatus, RuntimeState
-from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs, ConsoleTool
-from dooservice_sdk.console import ConsoleManager, ConsoleSession, EndReason, session as session_module
+from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
+from dooservice_sdk.console import (
+    ConsoleManager,
+    ConsoleSession,
+    EndReason,
+    EnvironmentTarget,
+    session as session_module,
+)
 from dooservice_sdk.errors import ConsoleLimitReachedError, ConsoleNotAllowedError, EnvironmentNotRunningError
 from dooservice_sdk.jobs.handlers.console import ConsoleOpen
 
@@ -111,7 +117,8 @@ def subject(kind: str, session_id: str = "s1") -> str:
 
 
 async def started(bus: FakeBus, docker: FakeDocker) -> tuple[ConsoleSession, asyncio.Task]:
-    session = ConsoleSession("s1", AGENT, bus, docker, "odoo_1", ConsoleTool.ODOO, 80, 24)  # type: ignore[arg-type]
+    target = EnvironmentTarget(docker, "s1", "odoo_1")  # type: ignore[arg-type]
+    session = ConsoleSession("s1", AGENT, bus, docker, target, 80, 24)  # type: ignore[arg-type]
     await session.listen()
     task = asyncio.create_task(session.run())
     await asyncio.sleep(0.01)
@@ -255,11 +262,13 @@ async def test_opening_is_answered_before_the_session_is_ready() -> None:
     bus, docker = FakeBus(), FakeDocker()
     manager = ConsoleManager(AGENT, bus, docker)  # type: ignore[arg-type]
 
-    result = await manager.open(ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4())), "odoo_1")
+    args = ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4()))
+
+    result = await manager.open(args, manager.environment_target("s1", "odoo_1"))
 
     assert result == {"accepted": True}
     assert subject("in") in bus.callbacks
-    again = await manager.open(ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4())), "odoo_1")
+    again = await manager.open(args, manager.environment_target("s1", "odoo_1"))
     assert again == {"accepted": True}
     await manager.shutdown()
 
@@ -267,10 +276,12 @@ async def test_opening_is_answered_before_the_session_is_ready() -> None:
 async def test_a_server_holds_only_so_many_consoles(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("dooservice_sdk.console.manager.CONSOLE_MAX_SESSIONS", 1)
     manager = ConsoleManager(AGENT, FakeBus(), FakeDocker())  # type: ignore[arg-type]
-    await manager.open(ConsoleOpenArgs(session_id="s1", environment_id="e"), "odoo_1")
+    first = ConsoleOpenArgs(session_id="s1", environment_id="e")
+    second = ConsoleOpenArgs(session_id="s2", environment_id="e")
+    await manager.open(first, manager.environment_target("s1", "odoo_1"))
 
     with pytest.raises(ConsoleLimitReachedError):
-        await manager.open(ConsoleOpenArgs(session_id="s2", environment_id="e"), "odoo_1")
+        await manager.open(second, manager.environment_target("s2", "odoo_1"))
     await manager.shutdown()
 
 

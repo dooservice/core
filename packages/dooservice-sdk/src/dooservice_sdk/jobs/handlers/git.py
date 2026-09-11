@@ -43,6 +43,10 @@ class SubmoduleKeyDelete:
 
 class SubmoduleSync:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args    = msgspec.convert(ctx.args, SubmoduleSyncArgs)
         env     = await EnvironmentRepository.get(UUID(args.environment_id))
         project = await ProjectRepository.get_by_id(env.project_id)
@@ -62,6 +66,10 @@ class SubmoduleSync:
 
 class GitPull:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args    = msgspec.convert(ctx.args, GitPullArgs)
         env_id  = UUID(args.environment_id)
         env     = await EnvironmentRepository.get(env_id)

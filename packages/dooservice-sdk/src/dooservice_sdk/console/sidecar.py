@@ -1,0 +1,168 @@
+"""The operator container a console session works in.
+
+One per session, removed with it. It is the environment's own Odoo image plus tools, so
+it runs `odoo-bin` against the same database with the same addons — and it is started
+with nothing a process inside could escalate with: no capabilities, no new privileges,
+a read-only root, its home and /tmp in memory, and limits on memory, CPU and processes.
+
+It gets a network of its own with pgdog on it and nothing else. The shared network also
+carries Postgres with its superuser, the proxy and every other environment's Odoo; none
+of that is reachable from here. The internet is, because Claude Code and opencode need it.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import msgspec
+
+from dooservice_docker import DockerClient
+from dooservice_models.constants import (
+    ODOO_ADDONS_DIR,
+    ODOO_DATA_DIR,
+    OPERATOR_CONTROL_DIR,
+    OPERATOR_CONTROL_SOCKET,
+    OPERATOR_HOME,
+    OPERATOR_IMAGE,
+    OPERATOR_MEMORY_LIMIT,
+    OPERATOR_NANO_CPUS,
+    OPERATOR_PIDS_LIMIT,
+    OPERATOR_TMPFS,
+    OPERATOR_USER,
+    PGDOG_CONTAINER_NAME,
+)
+
+log = logging.getLogger(__name__)
+
+LABEL_CONSOLE_SESSION = "dooservice.console_session"
+LABEL_CONSOLE_ENVIRONMENT = "dooservice.console_environment"
+LABEL_CONSOLE_ADDONS = "dooservice.console_addons"
+LABEL_CONSOLE_REMOTE = "dooservice.console_remote"
+
+
+class OperatorWorkspace(msgspec.Struct):
+    """Everything about an environment an operator needs, and nothing it should not have.
+
+    The database credentials are the environment's own user, never the superuser; the
+    config directory is not mounted, because odoo.conf carries the admin password and
+    `odoo-bin` gets the connection from the environment instead.
+    """
+
+    environment_id: str
+    environment_name: str
+    project_name: str
+    stage: str
+    odoo_version: str
+    server: str
+    branch: str
+    build_url: str
+    database: str
+    database_user: str
+    database_password: str
+    database_host: str
+    database_port: int
+    addons_path: list[str]
+    addons_dir: str | None
+    filestore_volume: str
+    environment_container: str
+
+    @property
+    def has_repository(self) -> bool:
+        return self.addons_dir is not None
+
+
+class OperatorSidecar:
+    def __init__(self, docker: DockerClient, session_id: str, control_dir: Path) -> None:
+        self.docker = docker
+        self.session_id = session_id
+        self.control_dir = control_dir
+        self.container_id: str | None = None
+        self.network_created = False
+
+    @property
+    def name(self) -> str:
+        return f"operator_{self.session_id}"
+
+    @property
+    def network(self) -> str:
+        return f"console-{self.session_id}"
+
+    def environment(self, workspace: OperatorWorkspace) -> dict[str, str]:
+        return {
+            "DOOSERVICE_STAGE": workspace.stage,
+            "DOOSERVICE_PROJECT": workspace.project_name,
+            "DOOSERVICE_ENVIRONMENT": workspace.environment_name,
+            "DOOSERVICE_SERVER": workspace.server,
+            "DOOSERVICE_BRANCH": workspace.branch,
+            "DOOSERVICE_BUILD_URL": workspace.build_url,
+            "DOOSERVICE_CONTROL_SOCKET": f"{OPERATOR_CONTROL_DIR}/{OPERATOR_CONTROL_SOCKET}",
+            "ODOO_VERSION": workspace.odoo_version,
+            "ADDONS_PATH": ",".join(workspace.addons_path),
+            "PGHOST": workspace.database_host,
+            "PGPORT": str(workspace.database_port),
+            "PGUSER": workspace.database_user,
+            "PGPASSWORD": workspace.database_password,
+            "PGDATABASE": workspace.database,
+            "PGAPPNAME": "dooservice-console",
+        }
+
+    def volumes(self, workspace: OperatorWorkspace) -> dict[str, dict[str, str]]:
+        volumes = {
+            workspace.filestore_volume: {"bind": ODOO_DATA_DIR, "mode": "rw"},
+            str(self.control_dir): {"bind": OPERATOR_CONTROL_DIR, "mode": "ro"},
+        }
+        if workspace.addons_dir is not None:
+            volumes[workspace.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": "rw"}
+        return volumes
+
+    def labels(self, workspace: OperatorWorkspace, remote_url: str | None) -> dict[str, str]:
+        """Enough to clean up after a session the agent did not live to close."""
+        labels = {LABEL_CONSOLE_SESSION: self.session_id, LABEL_CONSOLE_ENVIRONMENT: workspace.environment_id}
+        if workspace.addons_dir is not None:
+            labels[LABEL_CONSOLE_ADDONS] = workspace.addons_dir
+        if remote_url is not None:
+            labels[LABEL_CONSOLE_REMOTE] = remote_url
+        return labels
+
+    async def start(self, workspace: OperatorWorkspace, remote_url: str | None) -> str:
+        labels = self.labels(workspace, remote_url)
+        await self.docker.create_network(self.network, {LABEL_CONSOLE_SESSION: self.session_id})
+        self.network_created = True
+        await self.docker.connect_container(self.network, PGDOG_CONTAINER_NAME)
+        self.container_id = await self.docker.run_hardened(
+            f"{OPERATOR_IMAGE}:{workspace.odoo_version}",
+            self.name,
+            user=OPERATOR_USER,
+            environment=self.environment(workspace),
+            volumes=self.volumes(workspace),
+            network=self.network,
+            labels=labels,
+            tmpfs=OPERATOR_TMPFS,
+            mem_limit=OPERATOR_MEMORY_LIMIT,
+            nano_cpus=OPERATOR_NANO_CPUS,
+            pids_limit=OPERATOR_PIDS_LIMIT,
+            working_dir=ODOO_ADDONS_DIR if workspace.has_repository else OPERATOR_HOME,
+        )
+        return self.container_id
+
+    async def stop(self) -> None:
+        """Take down whatever was started, whatever order it failed in."""
+        if self.container_id is not None:
+            await self.docker.remove_container(self.container_id, force=True)
+            self.container_id = None
+        if self.network_created:
+            await self.remove_network(self.docker, self.network)
+            self.network_created = False
+
+    @staticmethod
+    async def remove_network(docker: DockerClient, network: str) -> None:
+        """pgdog is let go of first: a network with a container still on it cannot go."""
+        try:
+            await docker.disconnect_container(network, PGDOG_CONTAINER_NAME)
+        except Exception:
+            log.debug("pgdog was not on %s", network, exc_info=True)
+        try:
+            await docker.remove_network(network)
+        except Exception:
+            log.warning("Could not remove console network %s", network, exc_info=True)

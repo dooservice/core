@@ -35,7 +35,9 @@ from dooservice_models.constants import (
     CONSOLE_UNACKED_WINDOW_BYTES,
     CONSOLE_WATCHDOG_INTERVAL_SECONDS,
 )
-from dooservice_protocol import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType, ConsoleTool
+from dooservice_protocol import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
+
+from .target import EnvironmentTarget, OperatorTarget
 
 log = logging.getLogger(__name__)
 
@@ -57,8 +59,7 @@ class ConsoleSession:
         agent_id:     str,
         nc:           NatsClient,
         docker:       DockerClient,
-        container_id: str,
-        tool:         ConsoleTool,
+        target:       EnvironmentTarget | OperatorTarget,
         cols:         int,
         rows:         int,
     ) -> None:
@@ -66,11 +67,11 @@ class ConsoleSession:
         self.agent_id     = agent_id
         self.nc           = nc
         self.docker       = docker
-        self.container_id = container_id
-        self.tool         = tool
+        self.target       = target
         self.cols         = cols
         self.rows         = rows
 
+        self.container_id: str | None    = None
         self.exec_id: str | None         = None
         self.stream: ExecStream | None   = None
         self.subscriptions: list[Subscription] = []
@@ -89,25 +90,6 @@ class ConsoleSession:
         self.finished      = asyncio.Event()
         self.end_reason    = ""
 
-    @property
-    def pid_file(self) -> str:
-        return f"/tmp/dooservice-console-{self.session_id}.pid"
-
-    def command(self) -> list[str]:
-        """The shell, started so that it can be found again to be stopped.
-
-        Docker has no call that ends an exec, and closing the connection does not end
-        the process: a shell left behind by every closed tab would pile up inside the
-        environment's container. It records its own pid on the way in, which becomes
-        the process group the session hangs up on its way out.
-        """
-        match self.tool:
-            case ConsoleTool.ODOO:
-                return [
-                    "sh", "-c",
-                    f"echo $$ > {self.pid_file}; command -v bash >/dev/null && exec bash -l; exec sh -l",
-                ]
-
     async def listen(self) -> None:
         """Subscribe before anything is announced, so no early keystroke is dropped."""
         self.subscriptions = [
@@ -117,8 +99,9 @@ class ConsoleSession:
 
     async def run(self) -> None:
         try:
+            self.container_id = await self.target.prepare()
             self.exec_id = await self.docker.create_exec(
-                self.container_id, self.command(), CONSOLE_TERMINAL_ENVIRONMENT,
+                self.container_id, self.target.command(), CONSOLE_TERMINAL_ENVIRONMENT,
             )
             self.stream  = await self.docker.open_exec_stream(self.exec_id)
             await self.docker.resize_exec(self.exec_id, self.cols, self.rows)
@@ -250,11 +233,12 @@ class ConsoleSession:
         await self.nc.publish(subjects.console_evt(self.agent_id, self.session_id), msgspec.json.encode(event))
 
     async def tear_down(self) -> None:
-        """Stop listening, end the process and say how the session ended.
+        """Stop listening, end the process, say how the session ended, then clean up.
 
         Every step is attempted whatever happened to the one before it: a session that
         fails to hang up its shell must still stop listening and still report, or the
-        audit row stays open and the next tab talks to a ghost.
+        audit row stays open and the next tab talks to a ghost. The report goes before
+        the cleanup, which for an operator takes a few seconds nobody should wait on.
         """
         for subscription in self.subscriptions:
             try:
@@ -266,9 +250,7 @@ class ConsoleSession:
         exit_code: int | None = None
         if self.exec_id is not None:
             try:
-                await self.docker.run_command(self.container_id, [
-                    "sh", "-c", f"kill -HUP -- -$(cat {self.pid_file}) 2>/dev/null; rm -f {self.pid_file}",
-                ])
+                await self.target.hang_up()
                 exit_code = (await self.docker.inspect_exec(self.exec_id)).exit_code
             except Exception:
                 log.warning("Console %s: could not hang up its process", self.session_id, exc_info=True)
@@ -276,3 +258,7 @@ class ConsoleSession:
             await self.stream.close()
 
         await self.publish_event(ConsoleEvent(type=ConsoleEventType.EXIT, reason=self.end_reason, exit_code=exit_code))
+        try:
+            await self.target.release()
+        except Exception:
+            log.exception("Console %s: could not clean up after itself", self.session_id)

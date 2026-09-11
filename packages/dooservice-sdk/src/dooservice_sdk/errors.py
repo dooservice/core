@@ -76,3 +76,34 @@ class EnvironmentNotRunningError(ConsoleError):
 class ConsoleNotAllowedError(ConsoleError):
     def __init__(self, reason: str) -> None:
         super().__init__(f"a console cannot be opened here: {reason}")
+
+
+class EnvironmentHeldError(ConsoleError):
+    """A console is working on this environment's code, and deploys wait until it ends."""
+
+    def __init__(self, environment_id: str) -> None:
+        super().__init__(
+            f"a console is open on the code of environment {environment_id}; deploys are held until it closes"
+        )
+
+
+class EnvironmentBusyError(ConsoleError):
+    def __init__(self, environment_id: str) -> None:
+        super().__init__(f"environment {environment_id} is being deployed; open the console when it finishes")
+
+
+class AiSessionBusyError(ConsoleError):
+    def __init__(self) -> None:
+        super().__init__("another AI session is already working on this environment")
+
+
+class TamperedWorkingCopyError(CoreError):
+    """The repository came back from a console in a shape git never leaves it in."""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(f"the working copy at {path} cannot be trusted: {reason}")
+
+
+class OperatorImageMissingError(ConsoleError):
+    def __init__(self, odoo_version: str) -> None:
+        super().__init__(f"the console image for Odoo {odoo_version} is not on this server yet; try again shortly")

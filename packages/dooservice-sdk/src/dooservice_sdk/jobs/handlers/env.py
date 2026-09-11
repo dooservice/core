@@ -155,6 +155,10 @@ class EnvClone:
 
 class EnvRebuild:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args   = msgspec.convert(ctx.args, EnvRebuildArgs)
         env_id = UUID(args.environment_id)
 
@@ -225,6 +229,10 @@ class EnvStop:
 
 class EnvDelete:
     async def run(self, ctx: JobContext) -> dict:
+        async with ctx.changing_code(ctx.args["environment_id"]):
+            return await self.perform(ctx)
+
+    async def perform(self, ctx: JobContext) -> dict:
         args   = msgspec.convert(ctx.args, EnvDeleteArgs)
         env_id = UUID(args.environment_id)
         if ctx.scheduler is not None:

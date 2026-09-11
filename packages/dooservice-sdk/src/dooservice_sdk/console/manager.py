@@ -10,15 +10,30 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
+import shutil
+from uuid import UUID
 
 from nats.aio.client import Client as NatsClient
 
 from dooservice_docker import DockerClient
-from dooservice_models.constants import CONSOLE_MAX_SESSIONS
+from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
 from dooservice_protocol import ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError
+from ..git import WorkingCopyGuard
+from .control import ControlServer
+from .holds import EnvironmentHolds
+from .images import OperatorImages
 from .session import ConsoleSession, EndReason
+from .sidecar import (
+    LABEL_CONSOLE_ADDONS,
+    LABEL_CONSOLE_REMOTE,
+    LABEL_CONSOLE_SESSION,
+    OperatorSidecar,
+    OperatorWorkspace,
+)
+from .target import EnvironmentTarget, OperatorTarget
 
 log = logging.getLogger(__name__)
 
@@ -26,14 +41,52 @@ CAPABILITY = "console/1"
 
 
 class ConsoleManager:
-    def __init__(self, agent_id: str, nc: NatsClient, docker: DockerClient) -> None:
-        self.agent_id = agent_id
-        self.nc       = nc
-        self.docker   = docker
+    def __init__(
+        self,
+        agent_id:     str,
+        nc:           NatsClient,
+        docker:       DockerClient,
+        consoles_dir: Path | None = None,
+        images:       OperatorImages | None = None,
+    ) -> None:
+        self.agent_id     = agent_id
+        self.nc           = nc
+        self.docker       = docker
+        self.consoles_dir = consoles_dir
+        self.images       = images
+        self.holds        = EnvironmentHolds()
         self.sessions: dict[str, ConsoleSession] = {}
         self.running:  set[asyncio.Task] = set()
 
-    async def open(self, args: ConsoleOpenArgs, container_id: str) -> dict:
+    @property
+    def serves_operators(self) -> bool:
+        return self.consoles_dir is not None and self.images is not None
+
+    def capabilities(self) -> list[str]:
+        """`console/1`, and one `operator/{version}` for each operator image on this server."""
+        if not self.serves_operators:
+            return [CAPABILITY]
+        return [CAPABILITY, *self.images.capabilities()]
+
+    def environment_target(self, session_id: str, container_id: str) -> EnvironmentTarget:
+        return EnvironmentTarget(self.docker, session_id, container_id)
+
+    def operator_target(
+        self, args: ConsoleOpenArgs, workspace: OperatorWorkspace, remote_url: str | None,
+    ) -> OperatorTarget:
+        control_dir = self.consoles_dir / args.session_id
+        control = ControlServer(
+            control_dir / OPERATOR_CONTROL_SOCKET,
+            args.session_id,
+            workspace,
+            self.docker,
+            self.holds,
+        )
+        return OperatorTarget(
+            self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
+        )
+
+    async def open(self, args: ConsoleOpenArgs, target: EnvironmentTarget | OperatorTarget) -> dict:
         """Accept a session and start it in the background.
 
         Asking again for a session that is already open is not an error: the first
@@ -43,14 +96,15 @@ class ConsoleManager:
             return {"accepted": True}
         if len(self.sessions) >= CONSOLE_MAX_SESSIONS:
             raise ConsoleLimitReachedError(CONSOLE_MAX_SESSIONS)
+        if args.tool.is_ai:
+            self.holds.claim_ai(str(UUID(args.environment_id)), args.session_id)
 
         session = ConsoleSession(
             session_id=args.session_id,
             agent_id=self.agent_id,
             nc=self.nc,
             docker=self.docker,
-            container_id=container_id,
-            tool=args.tool,
+            target=target,
             cols=args.cols,
             rows=args.rows,
         )
@@ -82,3 +136,29 @@ class ConsoleManager:
             session.finish(EndReason.STOPPED)
         if self.running:
             await asyncio.gather(*self.running, return_exceptions=True)
+
+    async def recover(self) -> None:
+        """Clean up after sessions an earlier run of the agent did not live to close.
+
+        Their operators may still be running with a working copy lent to them. They go
+        first, then their networks, then the copies are taken back — the same order a
+        session closing normally follows.
+        """
+        lent: dict[str, str | None] = {}
+        for container_id, labels in await self.docker.find_containers(LABEL_CONSOLE_SESSION):
+            session_id = labels.get(LABEL_CONSOLE_SESSION, "")
+            log.warning("Removing operator %s left by an earlier run", session_id)
+            await self.docker.remove_container(container_id, force=True)
+            await OperatorSidecar.remove_network(self.docker, f"console-{session_id}")
+            if labels.get(LABEL_CONSOLE_ADDONS):
+                lent[labels[LABEL_CONSOLE_ADDONS]] = labels.get(LABEL_CONSOLE_REMOTE)
+        for addons_dir, remote_url in lent.items():
+            if not Path(addons_dir).is_dir():
+                continue
+            try:
+                await asyncio.to_thread(WorkingCopyGuard(Path(addons_dir)).reclaim, remote_url)
+            except Exception:
+                log.exception("Could not take back the working copy at %s", addons_dir)
+        if self.consoles_dir is not None and self.consoles_dir.is_dir():
+            for leftover in self.consoles_dir.iterdir():
+                shutil.rmtree(leftover, ignore_errors=True)

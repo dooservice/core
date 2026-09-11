@@ -8,6 +8,7 @@ import pygit2
 import pytest
 
 from dooservice_sdk.git import GitService
+from dooservice_sdk.git.service import HARDENED_GIT
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +18,13 @@ def allow_file_submodules(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "protocol.file.allow")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "always")
+    monkeypatch.setattr(
+        "dooservice_sdk.git.service.HARDENED_GIT",
+        tuple(
+            part for option in zip(HARDENED_GIT[::2], HARDENED_GIT[1::2], strict=True)
+            if option[1] != "protocol.file.allow=never" for part in option
+        ),
+    )
 
 
 def git(*args: str, cwd: Path) -> str:

@@ -42,7 +42,8 @@ class ProjectDelete:
         args         = msgspec.convert(ctx.args, ProjectDeleteArgs)
         environments = await ctx.sdk.environments.list(args.name)
         for env in environments:
-            await ctx.sdk.environments.delete(env.id)
+            async with ctx.changing_code(str(env.id)):
+                await ctx.sdk.environments.delete(env.id)
         await ctx.sdk.projects.delete(args.name)
         return {"deleted": True, "name": args.name}
 

@@ -8,6 +8,7 @@ from dooservice_models import (
 )
 
 NANOSECONDS_PER_SECOND = 1_000_000_000
+READ_ONLY = ":ro"
 
 
 def healthcheck_to_payload(healthcheck: Healthcheck) -> dict:
@@ -25,7 +26,14 @@ def ports_to_payload(ports: dict[int, int]) -> dict[str, int]:
 
 
 def volumes_to_payload(volumes: dict[str, str]) -> dict[str, dict[str, str]]:
-    return {host_path: {"bind": container_path, "mode": "rw"} for host_path, container_path in volumes.items()}
+    """Host path to container path, read-write unless the container path ends in `:ro`."""
+    return {
+        host_path: {
+            "bind": container_path.removesuffix(READ_ONLY),
+            "mode": "ro" if container_path.endswith(READ_ONLY) else "rw",
+        }
+        for host_path, container_path in volumes.items()
+    }
 
 
 def container_spec_to_kwargs(spec: ContainerSpec) -> dict:

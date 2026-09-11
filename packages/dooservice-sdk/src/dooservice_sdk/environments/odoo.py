@@ -11,7 +11,7 @@ from dooservice_models import (
     LABEL_MANAGED,
     LABEL_PROJECT_ID,
     LABEL_TYPE,
-    ODOO_ADDONS_DIR,
+    ODOO_ADDONS_MOUNT,
     ODOO_CPU_SHARES_PER_WORKER,
     ODOO_DATA_DIR,
     ODOO_IMAGE,
@@ -77,7 +77,7 @@ def build_spec(
 
     volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
     if addons_dir is not None:
-        volumes[str(addons_dir)] = ODOO_ADDONS_DIR
+        volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
     if config_dir is not None:
         volumes[str(config_dir)] = ODOO_CONFIG_DIR
 

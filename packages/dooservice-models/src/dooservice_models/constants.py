@@ -50,6 +50,10 @@ ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"
 ODOO_DATA_DIR = "/var/lib/odoo"
 ODOO_BACKUPS_DIR = "/mnt/backups"
 ODOO_ADDONS_DIR = "/mnt/extra-addons"
+# How the addons are mounted wherever the environment's own code runs: read only. The
+# agent runs git on that tree, and a `.git/config` written from inside a container
+# would have git run whatever it names on the host.
+ODOO_ADDONS_MOUNT = f"{ODOO_ADDONS_DIR}:ro"
 ODOO_HTTP_PORT = 8069
 ODOO_GEVENT_PORT = 8072
 
@@ -105,3 +109,20 @@ CONSOLE_MAX_SECONDS = 4 * 60 * 60
 CONSOLE_WATCHDOG_INTERVAL_SECONDS = 5
 CONSOLE_MAX_SESSIONS = 8
 CONSOLE_TERMINAL_ENVIRONMENT = {"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "C.UTF-8"}
+
+OPERATOR_IMAGE = "ghcr.io/dooservice/dooservice-operator"
+OPERATOR_UID = 1500
+OPERATOR_GID = 1500
+OPERATOR_USER = f"{OPERATOR_UID}:{OPERATOR_GID}"
+OPERATOR_HOME = "/home/dooservice"
+OPERATOR_CONTROL_DIR = "/run/dooservice"
+OPERATOR_CONTROL_SOCKET = "control.sock"
+OPERATOR_MEMORY_LIMIT = "1536m"
+OPERATOR_NANO_CPUS = 1_000_000_000
+OPERATOR_PIDS_LIMIT = 256
+OPERATOR_TMPFS = {
+    "/tmp": "size=256m,nosuid,nodev,mode=1777",
+    "/home/dooservice": "size=512m,nosuid,nodev,uid=1500,gid=1500,mode=0700",
+}
+OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60
+OPERATOR_LOGS_DEFAULT_LINES = 200
