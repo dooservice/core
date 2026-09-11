@@ -83,6 +83,10 @@ class AgentHeartbeat(msgspec.Struct):
     disk_used_gb:      float | None = None
     disk_total_gb:     float | None = None
     usage:             list[EnvironmentUsage] = msgspec.field(default_factory=list)
+    #: What this agent can do beyond the baseline, as `name/version`. Empty on agents
+    #: older than the field, which is exactly what the orchestrator should assume of
+    #: them: a console offered to an agent that cannot open one is a tab that spins.
+    capabilities:      list[str] = msgspec.field(default_factory=list)
 
 
 AgentResult = JobProgress | JobCompleted | JobFailed

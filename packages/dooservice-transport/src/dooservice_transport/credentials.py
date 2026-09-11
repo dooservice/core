@@ -76,13 +76,31 @@ def expires_at(jwt: str) -> int | None:
     the server does that, and it is the only one that can. This is for planning, not
     for trust.
     """
+    expiry = claims_of(jwt).get("exp")
+    return expiry if isinstance(expiry, int) else None
+
+
+def claims_of(jwt: str) -> dict:
+    """The JWT's payload, read without verifying anything. Empty when unreadable."""
     try:
         body = jwt.split(".")[1]
         claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     except (IndexError, ValueError):
-        return None
-    expiry = claims.get("exp") if isinstance(claims, dict) else None
-    return expiry if isinstance(expiry, int) else None
+        return {}
+    return claims if isinstance(claims, dict) else {}
+
+
+def grants(jwt: str) -> tuple[set[str], set[str]]:
+    """What this identity may publish and subscribe to, as the server will enforce it.
+
+    For a client deciding what to advertise, not for trust: an agent that claims a
+    capability its connection cannot use would offer a console that opens and then
+    never draws anything.
+    """
+    permissions = claims_of(jwt).get("nats", {})
+    publish = set(permissions.get("pub", {}).get("allow", []))
+    subscribe = set(permissions.get("sub", {}).get("allow", []))
+    return publish, subscribe
 
 
 def write(path: Path, document: str) -> None:

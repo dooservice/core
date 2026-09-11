@@ -53,3 +53,46 @@ def agent_inbox_prefix(agent_id: str) -> str:
     that connects fine and then hangs on its first job.
     """
     return f"_INBOX_agent_{agent_id}"
+
+
+def console_session(agent_id: str, session_id: str) -> str:
+    """Every subject of one terminal session, as a single wildcard.
+
+    Scoped under the agent first so that one grant in an agent's JWT covers all of its
+    own sessions and none of anybody else's, and under the session second so that a
+    browser can be handed exactly one.
+    """
+    return f"console.{agent_id}.{session_id}.*"
+
+
+def console_in(agent_id: str, session_id: str) -> str:
+    """Keystrokes, browser to agent. Raw bytes, exactly as typed."""
+    return f"console.{agent_id}.{session_id}.in"
+
+
+def console_ctl(agent_id: str, session_id: str) -> str:
+    """Resize, ping, acknowledgement and resume, browser to agent. JSON."""
+    return f"console.{agent_id}.{session_id}.ctl"
+
+
+def console_out(agent_id: str, session_id: str) -> str:
+    """What the terminal draws, agent to browser: a sequence number, then raw bytes."""
+    return f"console.{agent_id}.{session_id}.out"
+
+
+def console_evt(agent_id: str, session_id: str) -> str:
+    """Ready, exit and error, agent to browser and orchestrator. JSON."""
+    return f"console.{agent_id}.{session_id}.evt"
+
+
+def console_agent_inputs(agent_id: str) -> list[str]:
+    """What an agent listens to across all of its sessions."""
+    return [f"console.{agent_id}.*.in", f"console.{agent_id}.*.ctl"]
+
+
+def console_agent_outputs(agent_id: str) -> list[str]:
+    """What an agent speaks on across all of its sessions."""
+    return [f"console.{agent_id}.*.out", f"console.{agent_id}.*.evt"]
+
+
+CONSOLE_EVENTS = "console.*.*.evt"

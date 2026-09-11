@@ -44,6 +44,8 @@ class JobKind(StrEnum):
     NATS_CREDENTIALS_SET = "nats_credentials.set"
     PROXY_CONFIGURE      = "proxy.configure"
     BACKUP_RETENTION     = "backup.retention"
+    CONSOLE_OPEN         = "console.open"
+    CONSOLE_CLOSE        = "console.close"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -277,3 +279,36 @@ class EnvRollbackArgs(msgspec.Struct):
 class QueryDeploymentsArgs(msgspec.Struct):
     environment_id: str
 
+
+class ConsoleTool(StrEnum):
+    """What a console session runs.
+
+    Only a shell inside the environment's own container for now. The operator sidecar
+    and the AI tools that run in it arrive as further members of this enum.
+    """
+
+    ODOO = "odoo"
+
+
+class ConsoleOpenArgs(msgspec.Struct):
+    """Start an interactive terminal on one environment.
+
+    Sent as a request-reply, and answered as soon as the session is accepted rather than
+    when it is ready: starting a process can take longer than the orchestrator waits for
+    a reply, and every other query to this agent would wait behind it. Readiness is
+    announced on the session's own `evt` subject.
+
+    `cols` and `rows` are the browser's terminal at the moment it asked, so the first
+    screen is drawn at the right size instead of being redrawn a moment later.
+    """
+
+    session_id:     str
+    environment_id: str
+    tool:           ConsoleTool = ConsoleTool.ODOO
+    cols:           int = 80
+    rows:           int = 24
+
+
+class ConsoleCloseArgs(msgspec.Struct):
+    session_id: str
+    reason:     str = "closed"

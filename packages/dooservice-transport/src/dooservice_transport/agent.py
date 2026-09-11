@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 import logging
+from pathlib import Path
 from typing import Any
 
 import msgspec
 import nats
 import nats.js
 
-from . import subjects
+from . import credentials, subjects
 from .auth import auth_options
 from .protocol.messages import (
     AgentHeartbeat,
@@ -46,6 +47,7 @@ class AgentTransport:
         self.inbox_prefix = inbox_prefix
         self.nc: nats.NATS | None                = None
         self.js: nats.js.JetStreamContext | None  = None
+        self.connected_jwt: str                   = ""
 
     async def connect(self) -> None:
         options: dict[str, Any] = {}
@@ -63,7 +65,27 @@ class AgentTransport:
         )
         self.nc = nc
         self.js = nc.jetstream()
+        self.remember_identity()
         log.info("Agent %s connected to NATS", self.agent_id)
+
+    def remember_identity(self) -> None:
+        """Note which JWT the live connection authenticated with.
+
+        The client reads the credentials file on every (re)connect, and only then. A
+        replacement written while connected changes nothing until the next reconnect,
+        so what this connection may do is decided by the file as it was at that moment
+        — not by whatever is on disk now.
+        """
+        document = Path(self.creds_path).read_text() if Path(self.creds_path).exists() else ""
+        self.connected_jwt = credentials.read_jwt(document) or ""
+
+    def can_serve_consoles(self) -> bool:
+        """Whether this connection is allowed to carry terminal sessions."""
+        publish, subscribe = credentials.grants(self.connected_jwt)
+        return (
+            set(subjects.console_agent_outputs(self.agent_id)) <= publish
+            and set(subjects.console_agent_inputs(self.agent_id)) <= subscribe
+        )
 
     async def close(self) -> None:
         if self.nc:
@@ -82,13 +104,25 @@ class AgentTransport:
             pending_jobs.add(task)
             task.add_done_callback(pending_jobs.discard)
 
-        async def on_sync_query(msg: nats.Msg) -> None:
+        async def answer_query(msg: nats.Msg) -> None:
             query = msgspec.json.decode(msg.data, type=QueryRequest)
             try:
                 data = await sync_handler(query.kind, query.args)
                 await msg.respond(msgspec.json.encode(QueryResponse(ok=True, data=data)))
             except Exception as error:
                 await msg.respond(msgspec.json.encode(QueryResponse(ok=False, error=str(error))))
+
+        async def on_sync_query(msg: nats.Msg) -> None:
+            """Each query in its own task.
+
+            The client runs one subscription's callbacks one after another, so awaiting
+            the handler here made every query to this agent wait behind the slowest —
+            a status check queued behind a database health scan until the orchestrator
+            gave up on both.
+            """
+            task = asyncio.create_task(answer_query(msg))
+            pending_jobs.add(task)
+            task.add_done_callback(pending_jobs.discard)
 
         agent_consumer = f"agent-{self.agent_id}"
 
@@ -128,6 +162,7 @@ class AgentTransport:
         disk_used_gb:   float | None = None,
         disk_total_gb:  float | None = None,
         usage:          list[EnvironmentUsage] | None = None,
+        capabilities:   list[str] | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -146,6 +181,7 @@ class AgentTransport:
                 disk_used_gb=disk_used_gb,
                 disk_total_gb=disk_total_gb,
                 usage=usage or [],
+                capabilities=capabilities or [],
             )),
         )
 
@@ -156,4 +192,5 @@ class AgentTransport:
         log.warning("Agent %s disconnected from NATS", self.agent_id)
 
     async def _on_reconnect(self) -> None:
+        self.remember_identity()
         log.info("Agent %s reconnected to NATS", self.agent_id)
