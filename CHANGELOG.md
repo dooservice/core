@@ -3,6 +3,52 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.28.0] — 2026-09-11
+
+### Added
+- **Consolas operator: terminal, Claude Code y opencode.** Además del shell dentro del
+  contenedor Odoo, una sesión puede abrir `shell`, `claude` u `opencode` en un
+  contenedor operator propio (`ghcr.io/dooservice/dooservice-operator:{versión}`), con
+  el código y la base del entorno y ninguno de sus privilegios: sin capacidades,
+  `no-new-privileges`, raíz de solo lectura, `/tmp` y home en memoria, límites de
+  memoria, CPU y procesos. Va en una red propia de la sesión con solo pgdog; Postgres
+  con su superusuario, el proxy y los Odoo de otros entornos quedan fuera. Se borra
+  con la sesión, red incluida.
+
+  El operator no tiene socket de Docker ni credenciales de git. Pide lo que no puede
+  hacer por un socket unix de la sesión, montado de solo lectura: `status`, `restart`,
+  `logs` y el turno de IA. Qué socket es decide qué entorno, así que no hay
+  identificador que falsificar. No hay push desde la consola.
+
+  Solo en desarrollo, y una sesión de IA por entorno. Las imágenes se descargan en
+  segundo plano por cada versión de Odoo con entornos de desarrollo, y el heartbeat
+  anuncia `operator/{versión}` cuando están.
+
+- **Copia de trabajo prestada y saneada.** La copia del entorno se presta a la primera
+  consola y se recupera cuando cierra la última, nunca con otra escribiendo. Al
+  recuperarla se cierra a cualquiera que no sea el agente, se reescribe cada config
+  de git con una lista blanca de claves, se quitan hooks, redirecciones y enlaces que
+  salgan de la copia; si no se puede sanear, `.git` se aparta y el siguiente deploy
+  falla en vez de ejecutar nada. Al arrancar, el agente limpia los operator que dejó
+  una ejecución anterior.
+
+- **Deploys retenidos mientras hay una consola.** `git.pull`, `env.rebuild`,
+  `env.rollback`, `submodule.sync`, `backup.restore` y los borrados se niegan mientras
+  una consola tiene el código del entorno, y una consola no abre durante un deploy.
+
+- `DockerClient.run_hardened`, `create_network`, `image_present`, `find_containers` y
+  `open_log_stream` (`LogStream`), y volúmenes de solo lectura con el sufijo `:ro`.
+
+### Security
+- **Los addons se montan de solo lectura** en el Odoo del entorno y en los contenedores
+  de un solo uso que ejecutan su código (clonado, neutralizado). El agente ejecuta git
+  en el host sobre esa copia, y un `.git/config` escrito desde dentro de un contenedor
+  le haría ejecutar lo que nombre. Aplica a los contenedores creados desde esta
+  versión: los existentes lo reciben al reconstruirse.
+- `git submodule update` corre con hooks, fsmonitor y los transportes `file` y `ext`
+  desactivados desde la línea de comandos, donde la config del repositorio no puede
+  cambiarlos.
+
 ## [1.27.0] — 2026-09-11
 
 ### Added
