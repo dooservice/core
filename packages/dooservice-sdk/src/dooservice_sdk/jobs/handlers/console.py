@@ -43,10 +43,6 @@ class ConsoleOpen:
         if environment.runtime_state != RuntimeState.RUNNING or not environment.container_id:
             raise EnvironmentNotRunningError(args.environment_id)
 
-        if not args.tool.needs_operator:
-            target = ctx.consoles.environment_target(args.session_id, environment.container_id)
-            return await ctx.consoles.open(args, target)
-
         if not ctx.consoles.serves_operators:
             raise ConsolesUnavailableError()
         if not ctx.consoles.images.has(environment.odoo_version):

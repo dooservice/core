@@ -121,7 +121,9 @@ OPERATOR_MEMORY_LIMIT = "1536m"
 OPERATOR_NANO_CPUS = 1_000_000_000
 OPERATOR_PIDS_LIMIT = 256
 OPERATOR_TMPFS = {
-    "/tmp": "size=256m,nosuid,nodev,mode=1777",
+    # `exec`, where Docker would mount it `noexec`: opencode unpacks a native library here
+    # and loads it. Nothing gains privileges by it — no setuid, no capabilities.
+    "/tmp": "size=256m,exec,nosuid,nodev,mode=1777",
     "/home/dooservice": "size=512m,nosuid,nodev,uid=1500,gid=1500,mode=0700",
 }
 OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60

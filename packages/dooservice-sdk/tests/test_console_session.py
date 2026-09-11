@@ -22,7 +22,6 @@ from dooservice_sdk.console import (
     ConsoleManager,
     ConsoleSession,
     EndReason,
-    EnvironmentTarget,
     session as session_module,
 )
 from dooservice_sdk.errors import ConsoleLimitReachedError, ConsoleNotAllowedError, EnvironmentNotRunningError
@@ -90,10 +89,25 @@ class FakeStream:
         self.closed = True
 
 
+class FakeTarget:
+    """Where the session runs, reduced to what the session asks of it."""
+
+    def __init__(self) -> None:
+        self.released = False
+
+    async def prepare(self) -> str:
+        return "operator_1"
+
+    def command(self) -> list[str]:
+        return ["bash", "-l"]
+
+    async def release(self) -> None:
+        self.released = True
+
+
 class FakeDocker:
     def __init__(self) -> None:
         self.stream = FakeStream()
-        self.commands: list[list[str]] = []
         self.resizes: list[tuple[int, int]] = []
 
     async def create_exec(self, container_id: str, command: list[str], environment: dict[str, str]) -> str:
@@ -105,9 +119,6 @@ class FakeDocker:
     async def resize_exec(self, exec_id: str, cols: int, rows: int) -> None:
         self.resizes.append((cols, rows))
 
-    async def run_command(self, container_id: str, command: list[str]) -> None:
-        self.commands.append(command)
-
     async def inspect_exec(self, exec_id: str) -> ExecStatus:
         return ExecStatus(running=False, exit_code=0)
 
@@ -116,9 +127,10 @@ def subject(kind: str, session_id: str = "s1") -> str:
     return f"console.{AGENT}.{session_id}.{kind}"
 
 
-async def started(bus: FakeBus, docker: FakeDocker) -> tuple[ConsoleSession, asyncio.Task]:
-    target = EnvironmentTarget(docker, "s1", "odoo_1")  # type: ignore[arg-type]
-    session = ConsoleSession("s1", AGENT, bus, docker, target, 80, 24)  # type: ignore[arg-type]
+async def started(
+    bus: FakeBus, docker: FakeDocker, target: FakeTarget | None = None,
+) -> tuple[ConsoleSession, asyncio.Task]:
+    session = ConsoleSession("s1", AGENT, bus, docker, target or FakeTarget(), 80, 24)  # type: ignore[arg-type]
     await session.listen()
     task = asyncio.create_task(session.run())
     await asyncio.sleep(0.01)
@@ -223,15 +235,14 @@ async def test_a_resize_reaches_the_terminal() -> None:
     await task
 
 
-async def test_closing_hangs_up_the_shell_and_reports_why() -> None:
-    """Docker has no call that ends an exec: without the hang-up, the shell stays."""
-    bus, docker = FakeBus(), FakeDocker()
-    _, task = await started(bus, docker)
+async def test_closing_cleans_up_and_reports_why() -> None:
+    bus, docker, target = FakeBus(), FakeDocker(), FakeTarget()
+    _, task = await started(bus, docker, target)
 
     await bus.send(subject("ctl"), b'{"type":"close"}')
     await task
 
-    assert any("kill -HUP" in " ".join(command) for command in docker.commands)
+    assert target.released
     assert docker.stream.closed
     assert bus.callbacks == {}
     assert bus.events()[-1] == ConsoleEvent(type=ConsoleEventType.EXIT, reason=EndReason.CLOSED, exit_code=0)
@@ -264,11 +275,11 @@ async def test_opening_is_answered_before_the_session_is_ready() -> None:
 
     args = ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4()))
 
-    result = await manager.open(args, manager.environment_target("s1", "odoo_1"))
+    result = await manager.open(args, FakeTarget())
 
     assert result == {"accepted": True}
     assert subject("in") in bus.callbacks
-    again = await manager.open(args, manager.environment_target("s1", "odoo_1"))
+    again = await manager.open(args, FakeTarget())
     assert again == {"accepted": True}
     await manager.shutdown()
 
@@ -278,10 +289,10 @@ async def test_a_server_holds_only_so_many_consoles(monkeypatch: pytest.MonkeyPa
     manager = ConsoleManager(AGENT, FakeBus(), FakeDocker())  # type: ignore[arg-type]
     first = ConsoleOpenArgs(session_id="s1", environment_id="e")
     second = ConsoleOpenArgs(session_id="s2", environment_id="e")
-    await manager.open(first, manager.environment_target("s1", "odoo_1"))
+    await manager.open(first, FakeTarget())
 
     with pytest.raises(ConsoleLimitReachedError):
-        await manager.open(second, manager.environment_target("s2", "odoo_1"))
+        await manager.open(second, FakeTarget())
     await manager.shutdown()
 
 

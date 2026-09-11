@@ -33,7 +33,7 @@ from .sidecar import (
     OperatorSidecar,
     OperatorWorkspace,
 )
-from .target import EnvironmentTarget, OperatorTarget
+from .target import OperatorTarget
 
 log = logging.getLogger(__name__)
 
@@ -68,9 +68,6 @@ class ConsoleManager:
             return [CAPABILITY]
         return [CAPABILITY, *self.images.capabilities()]
 
-    def environment_target(self, session_id: str, container_id: str) -> EnvironmentTarget:
-        return EnvironmentTarget(self.docker, session_id, container_id)
-
     def operator_target(
         self, args: ConsoleOpenArgs, workspace: OperatorWorkspace, remote_url: str | None,
     ) -> OperatorTarget:
@@ -86,7 +83,7 @@ class ConsoleManager:
             self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
         )
 
-    async def open(self, args: ConsoleOpenArgs, target: EnvironmentTarget | OperatorTarget) -> dict:
+    async def open(self, args: ConsoleOpenArgs, target: OperatorTarget) -> dict:
         """Accept a session and start it in the background.
 
         Asking again for a session that is already open is not an error: the first

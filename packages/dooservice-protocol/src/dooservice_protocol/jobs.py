@@ -281,22 +281,16 @@ class QueryDeploymentsArgs(msgspec.Struct):
 
 
 class ConsoleTool(StrEnum):
-    """What a console session runs.
+    """What a console session runs: a shell, Claude Code or opencode.
 
-    `odoo` is a shell inside the environment's own container. The other three run in an
-    operator: a separate container started for the session, next to the environment,
-    with the tools and none of the environment's privileges — a shell, Claude Code or
-    opencode.
+    All three run in an operator — a separate container started for the session, next
+    to the environment, with its code and database and none of its privileges. Nothing
+    runs inside the environment's own container, which is serving its users.
     """
 
-    ODOO     = "odoo"
     SHELL    = "shell"
     CLAUDE   = "claude"
     OPENCODE = "opencode"
-
-    @property
-    def needs_operator(self) -> bool:
-        return self is not ConsoleTool.ODOO
 
     @property
     def is_ai(self) -> bool:
@@ -317,7 +311,7 @@ class ConsoleOpenArgs(msgspec.Struct):
 
     session_id:     str
     environment_id: str
-    tool:           ConsoleTool = ConsoleTool.ODOO
+    tool:           ConsoleTool = ConsoleTool.SHELL
     cols:           int = 80
     rows:           int = 24
 

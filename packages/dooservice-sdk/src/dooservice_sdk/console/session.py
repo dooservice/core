@@ -37,7 +37,7 @@ from dooservice_models.constants import (
 )
 from dooservice_protocol import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 
-from .target import EnvironmentTarget, OperatorTarget
+from .target import OperatorTarget
 
 log = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ class ConsoleSession:
         agent_id:     str,
         nc:           NatsClient,
         docker:       DockerClient,
-        target:       EnvironmentTarget | OperatorTarget,
+        target:       OperatorTarget,
         cols:         int,
         rows:         int,
     ) -> None:
@@ -235,9 +235,9 @@ class ConsoleSession:
     async def tear_down(self) -> None:
         """Stop listening, end the process, say how the session ended, then clean up.
 
-        Every step is attempted whatever happened to the one before it: a session that
-        fails to hang up its shell must still stop listening and still report, or the
-        audit row stays open and the next tab talks to a ghost. The report goes before
+        Every step is attempted whatever happened to the one before it: a session whose
+        process cannot be read must still stop listening and still report, or the audit
+        row stays open and the next tab talks to a ghost. The report goes before
         the cleanup, which for an operator takes a few seconds nobody should wait on.
         """
         for subscription in self.subscriptions:
@@ -250,10 +250,9 @@ class ConsoleSession:
         exit_code: int | None = None
         if self.exec_id is not None:
             try:
-                await self.target.hang_up()
                 exit_code = (await self.docker.inspect_exec(self.exec_id)).exit_code
             except Exception:
-                log.warning("Console %s: could not hang up its process", self.session_id, exc_info=True)
+                log.warning("Console %s: could not read how its process ended", self.session_id, exc_info=True)
         if self.stream is not None:
             await self.stream.close()
 

@@ -1,9 +1,8 @@
 """Where a console session runs, and what it takes to set it up and take it down.
 
-A shell in the environment's own container needs nothing set up, and must be hung up by
-hand on the way out. A session in an operator needs its container, its socket and the
+A session runs in an operator of its own, which needs its container, its socket and the
 working copy lent to it first — and all of it given back after, in that order, whatever
-happened in between.
+happened in between. Nothing is left to hang up: the process goes with its container.
 """
 
 from __future__ import annotations
@@ -22,43 +21,6 @@ from .holds import EnvironmentHolds
 from .sidecar import OperatorSidecar, OperatorWorkspace
 
 log = logging.getLogger(__name__)
-
-
-class EnvironmentTarget:
-    """A shell inside the environment's running Odoo container."""
-
-    def __init__(self, docker: DockerClient, session_id: str, container_id: str) -> None:
-        self.docker = docker
-        self.session_id = session_id
-        self.container_id = container_id
-
-    @property
-    def pid_file(self) -> str:
-        return f"/tmp/dooservice-console-{self.session_id}.pid"
-
-    async def prepare(self) -> str:
-        return self.container_id
-
-    def command(self) -> list[str]:
-        """The shell, started so that it can be found again to be stopped.
-
-        Docker has no call that ends an exec, and closing the connection does not end
-        the process: a shell left behind by every closed tab would pile up inside the
-        environment's container. It records its own pid on the way in, which becomes
-        the process group the session hangs up on its way out.
-        """
-        return [
-            "sh", "-c",
-            f"echo $$ > {self.pid_file}; command -v bash >/dev/null && exec bash -l; exec sh -l",
-        ]
-
-    async def hang_up(self) -> None:
-        await self.docker.run_command(self.container_id, [
-            "sh", "-c", f"kill -HUP -- -$(cat {self.pid_file}) 2>/dev/null; rm -f {self.pid_file}",
-        ])
-
-    async def release(self) -> None:
-        """Nothing was set up for it."""
 
 
 class OperatorTarget:
@@ -103,9 +65,6 @@ class OperatorTarget:
                 return ["opencode"]
             case _:
                 return ["bash", "-l"]
-
-    async def hang_up(self) -> None:
-        """Nothing to find: the whole container goes with the session."""
 
     async def release(self) -> None:
         """Container first, so that nothing is left running in the copy, then the rest.

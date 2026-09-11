@@ -1,8 +1,8 @@
 """An operator console through a real NATS server, in a real operator container.
 
-Needs the operator image built locally:
+Needs the operator image on this machine:
 
-    docker build --build-arg ODOO_VERSION=19.0 -t dooservice-operator:19.0-local docker-images/operator
+    docker pull ghcr.io/dooservice/dooservice-operator:19.0
 
 It proves what only the real thing can: that the container is locked down, that the
 `dooservice` command inside reaches the agent and nothing else, that a commit made in
@@ -39,8 +39,8 @@ from dooservice_sdk.git import WorkingCopyGuard
 pytestmark = pytest.mark.docker
 
 AGENT = "agent-e2e"
-IMAGE = "dooservice-operator"
-VERSION = "19.0-local"
+IMAGE = "ghcr.io/dooservice/dooservice-operator"
+VERSION = "19.0"
 ENVIRONMENT = str(uuid.uuid4())
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
@@ -187,6 +187,7 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
         script = (
             "id -u; grep CapEff /proc/self/status; grep NoNewPrivs /proc/self/status; "
             "touch /usr/x 2>&1 | tail -1; ls /var/run/docker.sock 2>&1 | tail -1; "
+            "cp /bin/true /tmp/probe && /tmp/probe && echo TMP-EXEC-OK; "
             "dooservice status; "
             "git -c user.name=e2e -c user.email=e2e@t -C /mnt/extra-addons commit -q --allow-empty -m from-console; "
             "git -C /mnt/extra-addons push origin HEAD:main 2>&1 | tail -1; "
@@ -202,6 +203,7 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
         assert "NoNewPrivs:\t1" in text
         assert "Read-only file system" in text
         assert "No such file or directory" in text
+        assert "TMP-EXEC-OK" in text
         assert "dev: running" in text
 
         await browser.publish(subjects.console_ctl(AGENT, session_id), b'{"type":"close"}')
