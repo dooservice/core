@@ -69,3 +69,10 @@ class ContainerInfo(msgspec.Struct):
 class ExecResult(msgspec.Struct):
     exit_code: int
     output: str
+
+
+class ExecStatus(msgspec.Struct):
+    """Where an interactive process stands. `exit_code` is None while it runs."""
+
+    running: bool
+    exit_code: int | None = None

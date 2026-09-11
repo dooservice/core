@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 
 import msgspec
 
+from ..console import ConsoleManager
 from ..sdk import DooServiceSDK
 from .scheduler import BackupSchedulerProtocol
 
@@ -15,3 +16,4 @@ class JobContext(msgspec.Struct):
     sdk:       DooServiceSDK
     progress:  ProgressFn
     scheduler: BackupSchedulerProtocol | None = None
+    consoles:  ConsoleManager | None = None

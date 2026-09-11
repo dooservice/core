@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 import docker
 from docker.errors import NotFound
 from docker.models.containers import Container
+from docker.utils import parse_host
 
 from dooservice_models import (
     ContainerInfo,
     ContainerSpec,
     ContainerState,
     ExecResult,
+    ExecStatus,
 )
 
+from .errors import DockerSocketUnavailableError
 from .payload import container_spec_to_kwargs
+from .stream import ExecStream
+
+UNIX_SCHEME = "http+unix://"
 
 
 class DockerClient:
@@ -99,6 +106,37 @@ class DockerClient:
             )
         finally:
             await asyncio.to_thread(container.remove, force=True, v=True)
+
+    async def create_exec(self, container_id: str, command: list[str], environment: dict[str, str]) -> str:
+        """Prepare an interactive process with a terminal. Nothing runs until it is opened."""
+        created = await asyncio.to_thread(
+            self.docker.api.exec_create,
+            container_id,
+            command,
+            stdin=True,
+            tty=True,
+            environment=environment,
+        )
+        return created["Id"]
+
+    async def open_exec_stream(self, exec_id: str) -> ExecStream:
+        return await ExecStream.start(self.socket_path(), self.docker.api.api_version, exec_id)
+
+    async def resize_exec(self, exec_id: str, cols: int, rows: int) -> None:
+        """Only valid once the exec has started: before that there is no terminal to size."""
+        await asyncio.to_thread(self.docker.api.exec_resize, exec_id, height=rows, width=cols)
+
+    async def inspect_exec(self, exec_id: str) -> ExecStatus:
+        state = await asyncio.to_thread(self.docker.api.exec_inspect, exec_id)
+        return ExecStatus(running=bool(state.get("Running")), exit_code=state.get("ExitCode"))
+
+    @staticmethod
+    def socket_path() -> str:
+        """The daemon's unix socket, from the same `DOCKER_HOST` docker-py connects with."""
+        host = str(parse_host(os.environ.get("DOCKER_HOST", ""), False))
+        if not host.startswith(UNIX_SCHEME):
+            raise DockerSocketUnavailableError(host)
+        return host.removeprefix(UNIX_SCHEME)
 
     async def read_logs(self, container_id: str, tail: int = 100) -> str:
         container = await self.fetch_container(container_id)

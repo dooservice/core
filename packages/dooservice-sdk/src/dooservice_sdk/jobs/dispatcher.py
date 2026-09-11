@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 import logging
 import time
 
+from ..console import ConsoleManager
 from ..sdk import DooServiceSDK
 from .context import JobContext
 from .errors import UnknownJobKindError
@@ -22,15 +23,23 @@ async def noop_progress(stage: str, pct: int) -> None:
 
 
 class WorkflowDispatcher:
-    def __init__(self, sdk: DooServiceSDK, scheduler: BackupSchedulerProtocol | None = None) -> None:
+    def __init__(
+        self,
+        sdk:       DooServiceSDK,
+        scheduler: BackupSchedulerProtocol | None = None,
+        consoles:  ConsoleManager | None = None,
+    ) -> None:
         self.sdk       = sdk
         self.scheduler = scheduler
+        self.consoles  = consoles
 
     async def handle_sync(self, kind: str, args: dict) -> dict:
         handler_class = JOBS.get(kind)
         if handler_class is None:
             raise UnknownJobKindError(kind)
-        ctx = JobContext(args=args, sdk=self.sdk, progress=noop_progress, scheduler=self.scheduler)
+        ctx = JobContext(
+            args=args, sdk=self.sdk, progress=noop_progress, scheduler=self.scheduler, consoles=self.consoles,
+        )
         return await handler_class().run(ctx)
 
     async def run(
@@ -50,7 +59,9 @@ class WorkflowDispatcher:
 
         async def progress(stage: str, pct: int) -> None:
             await on_progress(job_id, stage, pct)
-        ctx        = JobContext(args=args, sdk=self.sdk, progress=progress, scheduler=self.scheduler)
+        ctx        = JobContext(
+            args=args, sdk=self.sdk, progress=progress, scheduler=self.scheduler, consoles=self.consoles,
+        )
         started_at = time.monotonic()
         try:
             result = await handler_class().run(ctx)

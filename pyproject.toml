@@ -43,4 +43,7 @@ typeCheckingMode = "standard"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["packages/*/tests"]
-addopts = ["--import-mode=importlib"]
+# Docker-backed tests are opt-in, as in the orchestrator: they start real containers.
+# Run them with `uv run pytest -m docker`.
+addopts = ["--import-mode=importlib", "-m", "not docker"]
+markers = ["docker: needs a working Docker daemon"]

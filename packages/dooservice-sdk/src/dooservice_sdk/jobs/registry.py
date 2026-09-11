@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
+from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
 from .handlers.domain import DomainRemove, DomainSet, DomainVerify
@@ -52,4 +53,6 @@ JOBS: dict[str, type] = {
     "query.deployments":          QueryDeployments,
     "nats_credentials.set":       NatsCredentialsSet,
     "proxy.configure":            ProxyConfigure,
+    "console.open":               ConsoleOpen,
+    "console.close":              ConsoleClose,
 }

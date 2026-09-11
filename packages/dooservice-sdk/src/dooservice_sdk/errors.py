@@ -53,3 +53,26 @@ class CommitNotFoundError(CoreError):
     def __init__(self, commit_sha: str) -> None:
         super().__init__(f"commit {commit_sha!r} not found in local repository")
 
+
+class ConsoleError(CoreError):
+    """Base class for failures to open or run a terminal session."""
+
+
+class ConsolesUnavailableError(ConsoleError):
+    def __init__(self) -> None:
+        super().__init__("this agent is not serving consoles")
+
+
+class ConsoleLimitReachedError(ConsoleError):
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"this server already has {limit} consoles open")
+
+
+class EnvironmentNotRunningError(ConsoleError):
+    def __init__(self, environment_id: str) -> None:
+        super().__init__(f"environment {environment_id} is not running")
+
+
+class ConsoleNotAllowedError(ConsoleError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"a console cannot be opened here: {reason}")

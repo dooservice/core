@@ -1,5 +1,7 @@
 """Docker daemon adapter (new architecture)."""
 
 from .client import DockerClient
+from .errors import DockerError, DockerSocketUnavailableError, ExecStartFailedError
+from .stream import ExecStream
 
-__all__ = ["DockerClient"]
+__all__ = ["DockerClient", "DockerError", "DockerSocketUnavailableError", "ExecStartFailedError", "ExecStream"]

@@ -1,3 +1,4 @@
+from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .errors import (
     AgentNotRegisteredError,
     AuthError,
@@ -89,6 +90,10 @@ __all__ = [
     "ChallengeMessage",
     "ChallengeResponseMessage",
     "ConsoleCloseArgs",
+    "ConsoleControl",
+    "ConsoleControlType",
+    "ConsoleEvent",
+    "ConsoleEventType",
     "ConsoleOpenArgs",
     "ConsoleTool",
     "DomainRemoveArgs",
