@@ -315,6 +315,10 @@ class ConsoleOpenArgs(msgspec.Struct):
 
     `cols` and `rows` are the browser's terminal at the moment it asked, so the first
     screen is drawn at the right size instead of being redrawn a moment later.
+
+    `language` is the one the person has the dashboard in, such as `es` or `en`: the AI
+    tools answer in it for the whole session, whatever language the files and logs they
+    read are in. Empty when unknown.
     """
 
     session_id:     str
@@ -322,6 +326,7 @@ class ConsoleOpenArgs(msgspec.Struct):
     tool:           ConsoleTool = ConsoleTool.SHELL
     cols:           int = 80
     rows:           int = 24
+    language:       str = ""
 
 
 class ConsoleCloseArgs(msgspec.Struct):

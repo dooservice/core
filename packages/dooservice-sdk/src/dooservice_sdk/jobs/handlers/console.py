@@ -28,6 +28,7 @@ from ...errors import (
 from ..context import JobContext
 
 SESSION_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+LANGUAGE = re.compile(r"^[a-z]{2,3}([_-][A-Za-z]{2})?$")
 
 
 class ConsoleOpen:
@@ -48,6 +49,7 @@ class ConsoleOpen:
         if not ctx.consoles.images.has(environment.odoo_version):
             raise OperatorImageMissingError(environment.odoo_version)
         workspace, remote_url = await self.workspace(ctx, environment)
+        workspace.language = args.language if LANGUAGE.match(args.language) else ""
         return await ctx.consoles.open(args, ctx.consoles.operator_target(args, workspace, remote_url))
 
     async def workspace(self, ctx: JobContext, environment: Environment) -> tuple[OperatorWorkspace, str | None]:

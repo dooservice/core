@@ -70,6 +70,7 @@ class OperatorWorkspace(msgspec.Struct):
     addons_dir: str | None
     filestore_volume: str
     environment_container: str
+    language: str = ""
 
     @property
     def has_repository(self) -> bool:
@@ -109,6 +110,7 @@ class OperatorSidecar:
             "PGPASSWORD": workspace.database_password,
             "PGDATABASE": workspace.database,
             "PGAPPNAME": "dooservice-console",
+            "DOOSERVICE_LANGUAGE": workspace.language,
         }
 
     def tmpfs(self, workspace: OperatorWorkspace) -> dict[str, str]:
