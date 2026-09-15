@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.32.0] — 2026-09-15
+
+### Added
+- **La IA de la consola responde en el idioma del usuario.** `ConsoleOpenArgs.language`
+  (el idioma del panel, como `es` o `en`) llega al operator como `DOOSERVICE_LANGUAGE`, y
+  la imagen se lo fija a Claude Code y opencode para toda la sesión: antes empezaban en el
+  idioma del usuario y se pasaban al inglés tras leer logs y código. Solo se acepta un
+  código de idioma, porque acaba en el mensaje de sistema del agente.
+
 ## [1.31.0] — 2026-09-15
 
 ### Changed
