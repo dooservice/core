@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.31.0] — 2026-09-15
+
+### Changed
+- **Claude Code y opencode abren también en entornos sin repositorio**, en modo
+  configuración: configuran Odoo (parámetros, usuarios, compañías, módulos estándar,
+  datos) pero no crean ni modifican módulos. La imagen operator elige el modo según haya
+  repositorio o no. El agente ya no lo exige.
+
+### Security
+- **Sin repositorio, `/mnt/extra-addons` del operator se monta vacío y de solo lectura.**
+  La imagen de Odoo declara ese directorio como volumen, y Docker lo daría con escritura
+  aun con la raíz de solo lectura; Odoo carga módulos de ahí, así que se podría instalar
+  código que el Odoo del entorno no tiene y dejarlo sin arrancar.
+
 ## [1.30.0] — 2026-09-15
 
 ### Changed
