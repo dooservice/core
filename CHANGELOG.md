@@ -3,6 +3,23 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.30.0] — 2026-09-15
+
+### Changed
+- **El límite de memoria de un Odoo va en megabytes exactos**, no redondeado hacia arriba
+  a gigabytes enteros: `(1024 + 512 × workers) × 1,25` MB. En un servidor pequeño ese
+  redondeo decidía si un entorno cabía o no. Se aplica a los contenedores que se creen
+  o reconstruyan desde esta versión.
+- **Un entorno sin workers pesa en CPU lo mismo que uno de un worker.** Docker lee
+  `cpu_shares=0` como su valor por defecto, que es más de lo que recibe un Odoo de
+  producción de un worker.
+
+### Fixed
+- **Clonar un entorno ya no copia los workers del origen.** Un clon de una producción de
+  cuatro workers era un entorno de desarrollo del tamaño de producción, mientras el
+  orchestrator había comprobado memoria para uno de desarrollo. `EnvCloneArgs` lleva
+  ahora `base_workers`, que decide quien comprobó que cabe.
+
 ## [1.29.0] — 2026-09-11
 
 ### Removed
