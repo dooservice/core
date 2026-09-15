@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.33.0] — 2026-09-15
+
+### Added
+- **Casos de IA de solo lectura.** Dos trabajos nuevos, `ai.case.turn` y `ai.case.stop`, y
+  los eventos de un caso en `ai.{agente}.{caso}.evt`. El agente arranca por cada pregunta un
+  contenedor `dooservice-case-runner` endurecido, sin addons ni filestore, que responde con
+  herramientas de negocio y publica un evento por paso. El turno lleva el proveedor
+  (Anthropic u OpenAI), la clave de la organización, el modelo, su precio y el presupuesto
+  que queda en micro-USD; viaja por request-reply y nunca por JetStream.
+- **Rol de Postgres de solo lectura por entorno** (`ro_<hex8>`), con su usuario en pgdog y
+  contraseña derivada de la del entorno. No puede escribir y no ve contraseñas, claves de
+  API, servidores de correo, proveedores de pago ni parámetros del sistema; de `res_users`
+  solo lee las columnas que dicen quién es cada uno. Se asegura antes de cada turno y se
+  borra con el entorno.
+- **Revelado de datos personales desde el servidor.** Los textos salen enmascarados
+  («CONTACTO_4»); la página pide los valores reales en `ai.{agente}.{caso}.reveal`, que
+  responde el agente con la tabla del caso y que el orchestrator no tiene concedido.
+- `AgentTransport.can_serve_cases()` y la capacidad `ai-case/1`.
+
+### Changed
+- `PgDogConfig.remove_database` quita también los usuarios de lectura de esa base.
+
 ## [1.32.0] — 2026-09-15
 
 ### Added
