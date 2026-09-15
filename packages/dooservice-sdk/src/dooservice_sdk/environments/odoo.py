@@ -36,19 +36,25 @@ ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
 class OdooResourceLimits:
     """Docker resource limits for an Odoo container based on worker count.
 
-    Valid worker values: 1, 2, 4, 8.
+    Zero workers is a development environment: Odoo runs as one threaded process.
+    Production runs with at least one.
 
-    Memory: hard cap — container is killed if it exceeds the limit.
+    Memory: hard cap — container is killed if it exceeds the limit. In megabytes, not
+            rounded up to a whole gigabyte: on a small server that rounding is the
+            difference between an environment fitting and not.
     Swap:   disabled (memswap = mem_limit) — prevents latency spikes from swap.
     CPU:    soft weight via cpu_shares — no hard cap, ensures fair scheduling
             across all instances on the VPS without blocking idle CPU capacity.
     """
 
     @staticmethod
+    def megabytes(workers: int) -> int:
+        """What the orchestrator reserves on the server for this container, to the megabyte."""
+        return math.ceil((ODOO_WORKER_BASE_MB + max(0, workers) * ODOO_WORKER_SIZE_MB) * ODOO_MEMORY_SAFETY)
+
+    @staticmethod
     def memory(workers: int) -> str:
-        raw_mb = (ODOO_WORKER_BASE_MB + workers * ODOO_WORKER_SIZE_MB) * ODOO_MEMORY_SAFETY
-        gb = math.ceil(raw_mb / 1024)
-        return f"{gb}g"
+        return f"{OdooResourceLimits.megabytes(workers)}m"
 
     @staticmethod
     def memswap(workers: int) -> str:
@@ -56,7 +62,9 @@ class OdooResourceLimits:
 
     @staticmethod
     def cpu_shares(workers: int) -> int:
-        return workers * ODOO_CPU_SHARES_PER_WORKER
+        """At least one worker's weight: Docker reads zero as its default, which is more
+        than a single-worker production instance gets."""
+        return max(1, workers) * ODOO_CPU_SHARES_PER_WORKER
 
 
 def build_spec(

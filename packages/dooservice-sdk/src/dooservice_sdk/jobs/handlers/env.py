@@ -112,6 +112,7 @@ class EnvClone:
             UUID(args.source_environment_id),
             EnvironmentMode(args.mode),
             environment_id=args.environment_id,
+            base_workers=args.base_workers,
         )
         pending: list[str] = []
         try:

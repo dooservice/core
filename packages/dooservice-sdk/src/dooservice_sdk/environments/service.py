@@ -232,6 +232,7 @@ class EnvironmentService:
         mode: EnvironmentMode,
         *,
         environment_id: UUID | None = None,
+        base_workers: int = 0,
     ) -> tuple[Environment, Environment]:
         source  = await EnvironmentRepository.get(source_id)
         project = await ProjectRepository.get_by_id(source.project_id)
@@ -239,7 +240,7 @@ class EnvironmentService:
             project, mode,
             environment_id=environment_id,
             has_repository=project.has_repository,
-            base_workers=source.config.base_workers,
+            base_workers=base_workers,
         )
         return target, source
 

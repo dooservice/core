@@ -85,12 +85,20 @@ class EnvDeleteArgs(msgspec.Struct):
 
 
 class EnvCloneArgs(msgspec.Struct):
+    """Copy an environment's data into a new one.
+
+    `base_workers` is the new environment's, decided by whoever checked that it fits:
+    a clone of a four-worker production is a development environment, not a second
+    production-sized one.
+    """
+
     source_environment_id: str
     mode:                  str              = "development"
     primary_domain:        str              = ""
     environment_id:        uuid.UUID | None = None
     branch:                str | None       = None
     neutralize:            bool             = True
+    base_workers:          int              = 0
 
 
 class BackupCreateArgs(msgspec.Struct):
