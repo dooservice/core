@@ -7,6 +7,8 @@ import uuid
 
 import msgspec
 
+from .ai import AiProvider, MaskRule, ModelPrice
+
 
 class JobKind(StrEnum):
     ENV_PROVISION       = "env.provision"
@@ -46,6 +48,8 @@ class JobKind(StrEnum):
     BACKUP_RETENTION     = "backup.retention"
     CONSOLE_OPEN         = "console.open"
     CONSOLE_CLOSE        = "console.close"
+    AI_CASE_TURN         = "ai.case.turn"
+    AI_CASE_STOP         = "ai.case.stop"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -332,3 +336,34 @@ class ConsoleOpenArgs(msgspec.Struct):
 class ConsoleCloseArgs(msgspec.Struct):
     session_id: str
     reason:     str = "closed"
+
+
+class AiCaseTurnArgs(msgspec.Struct):
+    """Ask one question in an AI case, starting the case if it is new.
+
+    Sent as a request-reply and never through JetStream: it carries the organisation's
+    API key, which must not be written to a stream. Answered once the turn is accepted;
+    the answer itself arrives as events on the case's `evt` subject.
+
+    The provider, key, model, prices, masking rules and remaining budget travel with every
+    turn because the runner does not outlive an idle case: whatever it needs is handed to
+    it again. The budget is money, in millionths of a dollar, and the runner prices what it
+    spends with `price` — providers do not weigh input and output alike, so a count of
+    tokens would mean something different for each.
+    """
+
+    case_id:          str
+    environment_id:   str
+    text:             str
+    provider:         AiProvider
+    api_key:          str
+    model:            str
+    price:            ModelPrice
+    budget_microusd:  int
+    masking:          list[MaskRule] = []
+    language:         str = ""
+
+
+class AiCaseStopArgs(msgspec.Struct):
+    case_id: str
+    reason:  str = "stopped"

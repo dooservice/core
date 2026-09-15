@@ -1,3 +1,4 @@
+from .ai import AiProvider, CaseEvent, CaseEventType, MaskRule, MaskStrategy, ModelPrice, RevealRequest, RevealResponse
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .errors import (
     AgentNotRegisteredError,
@@ -9,6 +10,8 @@ from .errors import (
     ReplayAttackError,
 )
 from .jobs import (
+    AiCaseStopArgs,
+    AiCaseTurnArgs,
     BackupCreateArgs,
     BackupDownloadUrlArgs,
     BackupMultipartCompleteArgs,
@@ -78,6 +81,9 @@ from .web_messages import (
 __all__ = [
     "AgentInitOuter",
     "AgentNotRegisteredError",
+    "AiCaseStopArgs",
+    "AiCaseTurnArgs",
+    "AiProvider",
     "AuthError",
     "AuthenticatedMessage",
     "BackupCreateArgs",
@@ -87,6 +93,8 @@ __all__ = [
     "BackupPolicyUpdateArgs",
     "BackupRestoreArgs",
     "BackupRetentionArgs",
+    "CaseEvent",
+    "CaseEventType",
     "ChallengeMessage",
     "ChallengeResponseMessage",
     "ConsoleCloseArgs",
@@ -120,7 +128,10 @@ __all__ = [
     "JobNotFoundError",
     "JobProgressPayload",
     "JobSubmitPayload",
+    "MaskRule",
+    "MaskStrategy",
     "MessageType",
+    "ModelPrice",
     "MultipartPart",
     "NatsCredentialsSetArgs",
     "ProjectCreateArgs",
@@ -132,6 +143,8 @@ __all__ = [
     "QueryDeploymentsArgs",
     "QueryEnvironmentsArgs",
     "ReplayAttackError",
+    "RevealRequest",
+    "RevealResponse",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",

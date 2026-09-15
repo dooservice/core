@@ -191,13 +191,39 @@ class PgDogConfig:
         kept_users = [
             item
             for item in self._aot(users, "users")
-            if not (item.get("name") == user and item.get("database") in (database, "postgres"))
+            if item.get("database") != database
+            and not (item.get("name") == user and item.get("database") == "postgres")
         ]
         users["users"] = aot()
         for item in kept_users:
             users["users"].append(item)
         self._save(self._users_toml, users)
         self._save(self._pgdog_toml, config)
+        await self._reload()
+
+    async def add_reader(self, database: str, user: str, password: str, pool_size: int) -> None:
+        """A second user on a database that already has its own, for reading only.
+
+        Nothing is written or reloaded when the entry is already there as asked: this runs
+        before every AI turn, and a reload is not free for the connections it touches.
+        """
+        users = self._load(self._users_toml)
+        user_entries = self._aot(users, "users")
+        for item in user_entries:
+            if item.get("name") == user and item.get("database") == database:
+                if item.get("password") == password and item.get("pool_size") == pool_size:
+                    return
+                item["password"] = password
+                item["pool_size"] = pool_size
+                break
+        else:
+            entry = table()
+            entry["name"]      = user
+            entry["database"]  = database
+            entry["password"]  = password
+            entry["pool_size"] = pool_size
+            user_entries.append(entry)
+        self._save(self._users_toml, users)
         await self._reload()
 
     async def update_pool_size(self, database: str, user: str, workers: int) -> None:

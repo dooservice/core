@@ -212,6 +212,11 @@ class Config:
         return self.data_dir / "consoles"
 
     @property
+    def cases_dir(self) -> Path:
+        """One directory per AI case: its conversation and placeholders, which never leave this server."""
+        return self.data_dir / "cases"
+
+    @property
     def nats_creds_path(self) -> Path:
         """This agent's own NATS identity, issued and refreshed by the orchestrator."""
         return self.data_dir / "nats.creds"

@@ -107,3 +107,32 @@ class TamperedWorkingCopyError(CoreError):
 class OperatorImageMissingError(ConsoleError):
     def __init__(self, odoo_version: str) -> None:
         super().__init__(f"the console image for Odoo {odoo_version} is not on this server yet; try again shortly")
+
+
+class CaseError(CoreError):
+    """Base class for failures to run an AI case."""
+
+
+class CasesUnavailableError(CaseError):
+    def __init__(self) -> None:
+        super().__init__("this agent is not serving AI cases")
+
+
+class CaseLimitReachedError(CaseError):
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"this server is already answering {limit} AI cases; try again shortly")
+
+
+class CaseBusyError(CaseError):
+    def __init__(self, case_id: str) -> None:
+        super().__init__(f"case {case_id} is still answering the previous question")
+
+
+class CaseNotAllowedError(CaseError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"this case cannot run here: {reason}")
+
+
+class CaseDatabaseError(CaseError):
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"could not prepare read-only access to the database: {detail}")

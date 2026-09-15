@@ -28,6 +28,7 @@ from dooservice_models import (
     RuntimeState,
 )
 
+from ..ai.readonly import ReadOnlyRole
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
@@ -399,6 +400,7 @@ class EnvironmentService:
 
     async def deprovision_postgres(self, environment: Environment) -> None:
         await self.pg.deprovision_environment(environment.config.pg_db_name, environment.config.pg_db_user)
+        await self.pg.drop_role(ReadOnlyRole.name_for(environment.config.pg_db_user))
 
     async def remove_pooler(self, environment: Environment) -> None:
         await self.pgdog.remove_database(environment.config.pg_db_name, environment.config.pg_db_user)
@@ -434,6 +436,7 @@ class EnvironmentService:
         await self.docker.remove_volume(f"odoo_data_{env.id.hex}")
         await self.pgdog.remove_database(env.config.pg_db_name, env.config.pg_db_user)
         await self.pg.deprovision_environment(env.config.pg_db_name, env.config.pg_db_user)
+        await self.pg.drop_role(ReadOnlyRole.name_for(env.config.pg_db_user))
         await EnvironmentRepository.delete(env.id)
         if self._projects_dir is not None:
             project = await ProjectRepository.get_by_id(env.project_id)

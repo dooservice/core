@@ -211,6 +211,12 @@ class DockerClient:
     async def fetch_container(self, container_id: str) -> Container:
         return await asyncio.to_thread(self.docker.containers.get, container_id)
 
+    async def wait_container(self, container_id: str) -> int:
+        """Block until the container's process exits, and return its exit code."""
+        container = await self.fetch_container(container_id)
+        result = await asyncio.to_thread(container.wait)
+        return int(result.get("StatusCode", -1))
+
     async def inspect_container(self, container_id: str) -> ContainerInfo:
         container = await self.fetch_container(container_id)
         return ContainerInfo(

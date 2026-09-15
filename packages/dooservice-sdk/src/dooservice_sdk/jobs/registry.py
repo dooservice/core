@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .handlers.ai import AiCaseStop, AiCaseTurn
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
@@ -55,4 +56,6 @@ JOBS: dict[str, type] = {
     "proxy.configure":            ProxyConfigure,
     "console.open":               ConsoleOpen,
     "console.close":              ConsoleClose,
+    "ai.case.turn":               AiCaseTurn,
+    "ai.case.stop":               AiCaseStop,
 }

@@ -125,6 +125,9 @@ class PostgresProvisioning:
         await self._sql(f"DROP DATABASE IF EXISTS {database}")
         await self._sql(f"DROP ROLE IF EXISTS {role}")
 
+    async def drop_role(self, role: str) -> None:
+        await self._sql(f"DROP ROLE IF EXISTS {role}")
+
     async def _sql(self, statement: str) -> None:
         result = await self._docker.run_command(
             POSTGRES_CONTAINER_NAME,
