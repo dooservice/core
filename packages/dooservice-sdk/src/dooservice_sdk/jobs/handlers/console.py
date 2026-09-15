@@ -48,8 +48,6 @@ class ConsoleOpen:
         if not ctx.consoles.images.has(environment.odoo_version):
             raise OperatorImageMissingError(environment.odoo_version)
         workspace, remote_url = await self.workspace(ctx, environment)
-        if args.tool.is_ai and not workspace.has_repository:
-            raise ConsoleNotAllowedError("an AI session needs the environment to have a repository")
         return await ctx.consoles.open(args, ctx.consoles.operator_target(args, workspace, remote_url))
 
     async def workspace(self, ctx: JobContext, environment: Environment) -> tuple[OperatorWorkspace, str | None]:

@@ -126,5 +126,9 @@ OPERATOR_TMPFS = {
     "/tmp": "size=256m,exec,nosuid,nodev,mode=1777",
     "/home/dooservice": "size=512m,nosuid,nodev,uid=1500,gid=1500,mode=0700",
 }
+# Where the environment has no repository. The Odoo image declares the addons directory a
+# volume, which Docker would otherwise hand the operator writable — and Odoo loads modules
+# from it. Empty and read only, nothing can be put there to install.
+OPERATOR_NO_ADDONS_TMPFS = "ro,size=1m,mode=0555"
 OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60
 OPERATOR_LOGS_DEFAULT_LINES = 200

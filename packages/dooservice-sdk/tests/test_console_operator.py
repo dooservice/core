@@ -18,6 +18,7 @@ import pytest
 from dooservice_models import ContainerInfo, ContainerState
 from dooservice_sdk.console import EnvironmentHolds, OperatorWorkspace
 from dooservice_sdk.console.control import ControlServer
+from dooservice_sdk.console.sidecar import OperatorSidecar
 from dooservice_sdk.errors import (
     AiSessionBusyError,
     EnvironmentBusyError,
@@ -285,3 +286,17 @@ class TestControlServer:
         server, *_ = control
 
         assert oct(server.socket_path.stat().st_mode & 0o777) == oct(0o660)
+
+
+class TestSidecarMounts:
+    def test_without_a_repository_the_addons_directory_is_empty_and_read_only(self, tmp_path: Path) -> None:
+        """The Odoo image makes the addons directory a volume, which Docker would hand the
+        operator writable — and Odoo loads modules from it."""
+        sidecar = OperatorSidecar(None, "s1", tmp_path)  # type: ignore[arg-type]
+
+        without = sidecar.tmpfs(workspace(None))
+        with_repository = sidecar.tmpfs(workspace(tmp_path))
+
+        assert without["/mnt/extra-addons"].startswith("ro,")
+        assert "/mnt/extra-addons" not in with_repository
+        assert "/mnt/extra-addons" not in sidecar.volumes(workspace(None)).values()

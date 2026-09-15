@@ -5,6 +5,9 @@ it runs `odoo-bin` against the same database with the same addons — and it is 
 with nothing a process inside could escalate with: no capabilities, no new privileges,
 a read-only root, its home and /tmp in memory, and limits on memory, CPU and processes.
 
+Without a repository it is a configuration console: the addons directory is mounted
+empty and read only, so no module can be put there to install.
+
 It gets a network of its own with pgdog on it and nothing else. The shared network also
 carries Postgres with its superuser, the proxy and every other environment's Odoo; none
 of that is reachable from here. The internet is, because Claude Code and opencode need it.
@@ -27,6 +30,7 @@ from dooservice_models.constants import (
     OPERATOR_IMAGE,
     OPERATOR_MEMORY_LIMIT,
     OPERATOR_NANO_CPUS,
+    OPERATOR_NO_ADDONS_TMPFS,
     OPERATOR_PIDS_LIMIT,
     OPERATOR_TMPFS,
     OPERATOR_USER,
@@ -107,6 +111,12 @@ class OperatorSidecar:
             "PGAPPNAME": "dooservice-console",
         }
 
+    def tmpfs(self, workspace: OperatorWorkspace) -> dict[str, str]:
+        """Without a repository, the addons directory is an empty read-only mount of its own."""
+        if workspace.has_repository:
+            return dict(OPERATOR_TMPFS)
+        return {**OPERATOR_TMPFS, ODOO_ADDONS_DIR: OPERATOR_NO_ADDONS_TMPFS}
+
     def volumes(self, workspace: OperatorWorkspace) -> dict[str, dict[str, str]]:
         volumes = {
             workspace.filestore_volume: {"bind": ODOO_DATA_DIR, "mode": "rw"},
@@ -138,7 +148,7 @@ class OperatorSidecar:
             volumes=self.volumes(workspace),
             network=self.network,
             labels=labels,
-            tmpfs=OPERATOR_TMPFS,
+            tmpfs=self.tmpfs(workspace),
             mem_limit=OPERATOR_MEMORY_LIMIT,
             nano_cpus=OPERATOR_NANO_CPUS,
             pids_limit=OPERATOR_PIDS_LIMIT,
