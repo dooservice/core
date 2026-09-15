@@ -136,3 +136,8 @@ class CaseNotAllowedError(CaseError):
 class CaseDatabaseError(CaseError):
     def __init__(self, detail: str) -> None:
         super().__init__(f"could not prepare read-only access to the database: {detail}")
+
+
+class ProfileNotReadError(CaseError):
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"the company profile could not be read: {detail}")

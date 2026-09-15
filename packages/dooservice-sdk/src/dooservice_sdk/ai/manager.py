@@ -29,6 +29,7 @@ from dooservice_protocol import AiCaseTurnArgs, RevealRequest, RevealResponse
 from ..console.sidecar import OperatorSidecar
 from ..errors import CaseBusyError, CaseLimitReachedError, CaseNotAllowedError
 from .directory import CaseDirectory
+from .profile import ProfileDiscovery
 from .readonly import ReadOnlyRole
 from .turn import LABEL_CASE, CaseTurn
 from .workspace import CaseWorkspace
@@ -80,6 +81,9 @@ class CaseManager:
         self.running[args.case_id] = turn
         task.add_done_callback(lambda _: self.forget(args.case_id))
         return {"accepted": True}
+
+    async def discover_profile(self, workspace: CaseWorkspace) -> dict:
+        return await ProfileDiscovery(self.docker, self.readonly, workspace).discover()
 
     def forget(self, case_id: str) -> None:
         self.turns.pop(case_id, None)

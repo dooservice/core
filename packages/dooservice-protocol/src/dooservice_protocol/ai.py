@@ -1,11 +1,12 @@
 """What an agent says about an AI case while it works on it.
 
-A case is a conversation about one environment's business data, answered by a runner the
-agent starts next to that environment. Everything the runner reads stays on that server;
-what leaves it is the text of the conversation with personal data already replaced by
-placeholders, which is all the orchestrator keeps. A browser that is allowed to see the
-case asks the agent itself to put the real values back, on a subject the orchestrator is
-not granted.
+A case is a piece of functional implementation work on one environment — setting up a
+company, a localization, a flow — worked by an agent such as the Implementer with a
+runner the agent starts next to that environment. Everything the runner reads stays on
+that server; what leaves it is the text of the case with personal data already replaced by
+placeholders, the configuration plan it proposes, and references to the records it rests
+on. A browser that is allowed to see the case asks the agent itself to put the real values
+back, on a subject the orchestrator is not granted.
 """
 
 from __future__ import annotations
@@ -13,6 +14,12 @@ from __future__ import annotations
 from enum import StrEnum
 
 import msgspec
+
+
+class AiAgent(StrEnum):
+    """Who works a case. Each agent is instructions, tools and a risk policy; more roles come later."""
+
+    IMPLEMENTER = "implementer"
 
 
 class AiProvider(StrEnum):
@@ -51,6 +58,7 @@ class CaseEventType(StrEnum):
     TEXT      = "text"
     TOOL_CALL = "tool_call"
     EVIDENCE  = "evidence"
+    PLAN      = "plan"
     USAGE     = "usage"
     AWAITING  = "awaiting"
     STOPPED   = "stopped"
@@ -63,7 +71,8 @@ class CaseEvent(msgspec.Struct, omit_defaults=True):
     `seq` grows for the life of the case, across turns and runner restarts, so the
     orchestrator can store each event once however many times it hears it. Text and
     arguments are always masked. `refs` point at records — model and id, or an xml_id —
-    never at their contents.
+    never at their contents. A `plan` carries the configuration the agent proposes in
+    `arguments`: a summary and its steps, each with where in Odoo, what to set and its risk.
     """
 
     type:               CaseEventType

@@ -1,4 +1,14 @@
-from .ai import AiProvider, CaseEvent, CaseEventType, MaskRule, MaskStrategy, ModelPrice, RevealRequest, RevealResponse
+from .ai import (
+    AiAgent,
+    AiProvider,
+    CaseEvent,
+    CaseEventType,
+    MaskRule,
+    MaskStrategy,
+    ModelPrice,
+    RevealRequest,
+    RevealResponse,
+)
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .errors import (
     AgentNotRegisteredError,
@@ -12,6 +22,7 @@ from .errors import (
 from .jobs import (
     AiCaseStopArgs,
     AiCaseTurnArgs,
+    AiProfileDiscoverArgs,
     BackupCreateArgs,
     BackupDownloadUrlArgs,
     BackupMultipartCompleteArgs,
@@ -81,8 +92,10 @@ from .web_messages import (
 __all__ = [
     "AgentInitOuter",
     "AgentNotRegisteredError",
+    "AiAgent",
     "AiCaseStopArgs",
     "AiCaseTurnArgs",
+    "AiProfileDiscoverArgs",
     "AiProvider",
     "AuthError",
     "AuthenticatedMessage",

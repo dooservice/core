@@ -144,6 +144,7 @@ CASE_PIDS_LIMIT = 64
 CASE_TMPFS = {"/tmp": "size=64m,nosuid,nodev,noexec,mode=1777"}
 CASE_MAX_TURNS = 4
 CASE_TURN_MAX_SECONDS = 30 * 60
+CASE_PROFILE_MAX_SECONDS = 150
 CASE_READ_ONLY_ROLE_PREFIX = "ro_"
 CASE_READ_ONLY_POOL_SIZE = 3
 # The read-only role reads every table except these: secrets, password hashes, API keys

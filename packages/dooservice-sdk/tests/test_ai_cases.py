@@ -29,8 +29,14 @@ from dooservice_protocol import (
     RevealResponse,
 )
 from dooservice_sdk.ai import CaseDirectory, CaseManager, CaseWorkspace, ReadOnlyRole
-from dooservice_sdk.errors import CaseBusyError, CaseDatabaseError, CaseNotAllowedError, EnvironmentNotRunningError
-from dooservice_sdk.jobs.handlers.ai import AiCaseTurn
+from dooservice_sdk.errors import (
+    CaseBusyError,
+    CaseDatabaseError,
+    CaseNotAllowedError,
+    EnvironmentNotRunningError,
+    ProfileNotReadError,
+)
+from dooservice_sdk.jobs.handlers.ai import AiCaseTurn, AiProfileDiscover
 
 AGENT = "agent-7"
 
@@ -367,3 +373,46 @@ class TestTurnHandler:
 
         with pytest.raises(EnvironmentNotRunningError):
             await AiCaseTurn().run(self.context(cases, RuntimeState.STOPPED, EnvironmentMode.DEVELOPMENT))  # type: ignore[arg-type]
+
+
+class TestCompanyProfile:
+    async def test_the_profile_is_read_by_the_runner_in_profile_mode_and_nothing_is_left(self, tmp_path: Path) -> None:
+        profile = {"localization": ["l10n_pe"], "currencies": ["PEN"]}
+        docker = FakeDocker(["arrancando", json.dumps({"type": "profile", "profile": profile})])
+        docker.run_hardened = docker_without_turn(docker)  # type: ignore[method-assign]
+
+        found = await manager(tmp_path, docker, FakeBus()).discover_profile(workspace())
+
+        started = docker.started[0]
+        assert found == profile
+        assert started["environment"]["DOOSERVICE_RUNNER_MODE"] == "profile"
+        assert started["environment"]["PGUSER"] == "ro_1a2b3c4d"
+        assert started["volumes"] == {}
+        assert docker.removed == ["runner-1"]
+        assert docker.networks == []
+
+    async def test_a_runner_that_prints_no_profile_is_an_error(self, tmp_path: Path) -> None:
+        docker = FakeDocker([json.dumps({"type": "error", "text": "could not connect to the database"})])
+        docker.run_hardened = docker_without_turn(docker)  # type: ignore[method-assign]
+
+        with pytest.raises(ProfileNotReadError, match="could not connect"):
+            await manager(tmp_path, docker, FakeBus()).discover_profile(workspace())
+
+        assert docker.removed == ["runner-1"]
+
+    async def test_the_handler_answers_with_the_profile(self, tmp_path: Path) -> None:
+        docker = FakeDocker([json.dumps({"type": "profile", "profile": {"modules": 42}})])
+        docker.run_hardened = docker_without_turn(docker)  # type: ignore[method-assign]
+        cases = manager(tmp_path, docker, FakeBus())
+        context = TestTurnHandler().context(cases, RuntimeState.RUNNING, EnvironmentMode.PRODUCTION)
+        context.args = {"environment_id": str(uuid.uuid4())}
+
+        assert await AiProfileDiscover().run(context) == {"profile": {"modules": 42}}  # type: ignore[arg-type]
+
+
+def docker_without_turn(docker: FakeDocker):
+    async def run_hardened(image: str, name: str, **options: Any) -> str:
+        docker.started.append({"image": image, "name": name, **options})
+        return "runner-1"
+
+    return run_hardened

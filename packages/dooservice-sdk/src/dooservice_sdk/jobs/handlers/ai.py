@@ -1,4 +1,4 @@
-"""Asking a question in an AI case, and stopping one.
+"""Asking in an AI case, stopping one, and reading an environment's company profile.
 
 Unlike a console, a case may read production. What makes that acceptable is decided here,
 on the server, and not by whoever asked: the runner reads with a database user that cannot
@@ -12,8 +12,8 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_models import RuntimeState
-from dooservice_protocol import AiCaseStopArgs, AiCaseTurnArgs
+from dooservice_models import Environment, RuntimeState
+from dooservice_protocol import AiCaseStopArgs, AiCaseTurnArgs, AiProfileDiscoverArgs
 
 from ...ai import CaseWorkspace
 from ...errors import CasesUnavailableError, EnvironmentNotRunningError
@@ -30,8 +30,13 @@ class AiCaseTurn:
         environment = await ctx.sdk.environments.get(UUID(args.environment_id))
         if environment.runtime_state != RuntimeState.RUNNING:
             raise EnvironmentNotRunningError(args.environment_id)
+        workspace = await self.workspace(ctx, environment, args.language)
+        return await ctx.cases.turn(args, workspace)
+
+    @staticmethod
+    async def workspace(ctx: JobContext, environment: Environment, language: str) -> CaseWorkspace:
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
-        workspace = CaseWorkspace(
+        return CaseWorkspace(
             environment_id=str(environment.id),
             environment_name=environment.name,
             project_name=project.name,
@@ -42,9 +47,22 @@ class AiCaseTurn:
             owner_password=environment.config.pg_db_password,
             database_host=environment.config.pg_db_host,
             database_port=environment.config.pg_db_port,
-            language=args.language if LANGUAGE.match(args.language) else "",
+            language=language if LANGUAGE.match(language) else "",
         )
-        return await ctx.cases.turn(args, workspace)
+
+
+class AiProfileDiscover:
+    """Answered with the profile itself; the orchestrator waits longer for this than for a query."""
+
+    async def run(self, ctx: JobContext) -> dict:
+        if ctx.cases is None:
+            raise CasesUnavailableError()
+        args = msgspec.convert(ctx.args, AiProfileDiscoverArgs)
+        environment = await ctx.sdk.environments.get(UUID(args.environment_id))
+        if environment.runtime_state != RuntimeState.RUNNING:
+            raise EnvironmentNotRunningError(args.environment_id)
+        workspace = await AiCaseTurn.workspace(ctx, environment, "")
+        return {"profile": await ctx.cases.discover_profile(workspace)}
 
 
 class AiCaseStop:

@@ -7,7 +7,7 @@ import uuid
 
 import msgspec
 
-from .ai import AiProvider, MaskRule, ModelPrice
+from .ai import AiAgent, AiProvider, MaskRule, ModelPrice
 
 
 class JobKind(StrEnum):
@@ -50,6 +50,7 @@ class JobKind(StrEnum):
     CONSOLE_CLOSE        = "console.close"
     AI_CASE_TURN         = "ai.case.turn"
     AI_CASE_STOP         = "ai.case.stop"
+    AI_PROFILE_DISCOVER  = "ai.profile.discover"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -362,6 +363,20 @@ class AiCaseTurnArgs(msgspec.Struct):
     budget_microusd:  int
     masking:          list[MaskRule] = []
     language:         str = ""
+    agent:            AiAgent = AiAgent.IMPLEMENTER
+    profile:          str = ""
+
+
+class AiProfileDiscoverArgs(msgspec.Struct):
+    """Read how one environment's Odoo is set up: the company profile every agent starts from.
+
+    Configuration only — localization, modules, chart of accounts, taxes, journals,
+    warehouses, price lists, user groups, automations and data volumes — read with the
+    environment's read-only database user. No model is called and no key is needed, so it
+    runs at night on its own. Answered with the profile when it is read.
+    """
+
+    environment_id: str
 
 
 class AiCaseStopArgs(msgspec.Struct):

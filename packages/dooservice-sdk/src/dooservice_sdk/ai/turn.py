@@ -108,6 +108,8 @@ class CaseTurn:
             "budget_microusd": self.args.budget_microusd,
             "masking": msgspec.to_builtins(self.args.masking),
             "language": self.args.language,
+            "agent": self.args.agent.value,
+            "profile": self.args.profile,
         })
         await self.docker.create_network(self.network, {LABEL_CASE: self.args.case_id})
         self.network_created = True
