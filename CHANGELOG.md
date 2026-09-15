@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.34.0] — 2026-09-15
+
+### Added
+- **El Implementer.** `AiAgent.IMPLEMENTER` (`implementer`) nombra al agente del caso y
+  `ai.case.turn` lo lleva junto con el perfil de empresa ya redactado. El runner audita la
+  configuración área por área, para cualquier país y de Odoo 16 a 19, con hallazgos de
+  código y severidad fijos, y termina con un evento `plan`: pasos con área, operación, qué,
+  valor, dónde, motivo y riesgo, y qué verificar después. En esta fase no aplica nada.
+- **Perfil de empresa.** Trabajo nuevo `ai.profile.discover`: el agente arranca el runner
+  endurecido en modo perfil, con el rol de solo lectura del entorno, y devuelve los hechos de
+  cada área y los hallazgos vigentes, sin datos personales. `ProfileNotReadError` si no se pudo leer.
+
 ## [1.33.0] — 2026-09-15
 
 ### Added
