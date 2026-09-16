@@ -45,6 +45,8 @@ class JobKind(StrEnum):
     GIT_PULL             = "git.pull"
     NATS_CREDENTIALS_SET = "nats_credentials.set"
     PROXY_CONFIGURE      = "proxy.configure"
+    PROXY_CERTIFICATE_REQUEST = "proxy.certificate_request"
+    PROXY_CERTIFICATE         = "proxy.certificate"
     BACKUP_RETENTION     = "backup.retention"
     CONSOLE_OPEN         = "console.open"
     CONSOLE_CLOSE        = "console.close"
@@ -243,6 +245,30 @@ class ProxyConfigureArgs(msgspec.Struct):
     dashboard_enabled: bool      = False
     dashboard_domain:  str       = ""
     server_ip:         str       = ""
+    tls_mode:          str       = "acme_http"
+
+
+TLS_MODES = ("acme_http", "supplied", "none")
+
+
+class ProxyCertificateRequestArgs(msgspec.Struct):
+    """Ask a server for a signing request for the names it serves.
+
+    The private key is made on that server and never leaves it, so a certificate can
+    be issued for a machine nobody can reach from the internet without any secret
+    travelling: what comes back is a CSR, and what goes down is the signed
+    certificate. Both are public documents.
+    """
+
+    domains: list[str]
+
+
+class ProxyCertificateArgs(msgspec.Struct):
+    """The certificate a server is to serve, signed against the CSR it produced."""
+
+    domains:     list[str]
+    certificate: str
+    expires_at:  str = ""
 
 
 

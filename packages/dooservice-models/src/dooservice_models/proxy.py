@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from enum import StrEnum
 
 import msgspec
 
@@ -12,6 +13,20 @@ from .constants import (
     TRAEFIK_HTTP_PORT,
     TRAEFIK_HTTPS_PORT,
 )
+
+
+class TlsMode(StrEnum):
+    """Where this server's certificates come from.
+
+    `acme_http` is a server the internet can reach: Traefik answers the HTTP-01
+    challenge itself. `supplied` is a server on a private network: it makes a key and
+    a signing request, the orchestrator has the certificate issued by validating over
+    DNS, and Traefik serves what comes back from a file. `none` is HTTP only.
+    """
+
+    ACME_HTTP = "acme_http"
+    SUPPLIED  = "supplied"
+    NONE      = "none"
 
 
 class ProxyTlsConfig(msgspec.Struct):
@@ -30,6 +45,15 @@ class ProxyTlsConfig(msgspec.Struct):
     enabled:    bool = msgspec.field(default=False)
     acme_email: str  = msgspec.field(default="")
     staging:    bool = msgspec.field(default=False)
+    mode:       str  = msgspec.field(default=TlsMode.ACME_HTTP)
+
+    @property
+    def from_acme(self) -> bool:
+        return self.enabled and self.mode == TlsMode.ACME_HTTP
+
+    @property
+    def from_file(self) -> bool:
+        return self.enabled and self.mode == TlsMode.SUPPLIED
 
 
 class ProxyConfig(msgspec.Struct):

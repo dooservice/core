@@ -14,6 +14,10 @@ Routing modes — switched by `tls_enabled`:
     middleware is needed. Primary domain → ACME_RESOLVER; custom
     domains → ACME_HTTP_RESOLVER (HTTP-01 only — wildcard certs
     cannot cover arbitrary third-party domains).
+
+On a server the internet cannot reach, `certificates_from_file=True`: the
+certificate was issued elsewhere and Traefik reads it from the watched
+directory, so the routers ask for TLS and name no resolver at all.
 """
 
 from __future__ import annotations
@@ -54,10 +58,12 @@ class OdooRoutingLabels:
         proxy_network: str,
         *,
         tls_enabled: bool = False,
+        certificates_from_file: bool = False,
     ) -> None:
         self.environment = environment
         self.proxy_network = proxy_network
         self.tls_enabled = tls_enabled
+        self.certificates_from_file = certificates_from_file
         self.name = environment.name
         self.multi_worker = (environment.config.base_workers + environment.config.extra_workers) >= 1
         self.main_service = f"{self.name}-svc"
@@ -109,10 +115,11 @@ class OdooRoutingLabels:
             f"traefik.http.routers.{prefix}.rule": host,
             f"traefik.http.routers.{prefix}.entrypoints": "websecure",
             f"traefik.http.routers.{prefix}.tls": "true",
-            f"traefik.http.routers.{prefix}.tls.certresolver": certresolver,
             f"traefik.http.routers.{prefix}.service": self.main_service,
             f"traefik.http.routers.{prefix}.middlewares": self.main_middlewares,
         }
+        if not self.certificates_from_file:
+            labels[f"traefik.http.routers.{prefix}.tls.certresolver"] = certresolver
         if self.longpolling_service:
             longpolling_prefix = f"{prefix}-lp"
             labels.update(
@@ -149,15 +156,17 @@ class OdooRoutingLabels:
     def static_router(self, prefix: str, domain: str, certresolver: str) -> dict[str, str]:
         host_rule = f"Host(`{domain}`) && (PathPrefix(`/web/static`) || PathPrefix(`/web/assets`))"
         if self.tls_enabled:
-            return {
+            labels = {
                 f"traefik.http.routers.{prefix}.rule": host_rule,
                 f"traefik.http.routers.{prefix}.entrypoints": "websecure",
                 f"traefik.http.routers.{prefix}.tls": "true",
-                f"traefik.http.routers.{prefix}.tls.certresolver": certresolver,
                 f"traefik.http.routers.{prefix}.service": self.main_service,
                 f"traefik.http.routers.{prefix}.middlewares": self.static_middlewares,
                 f"traefik.http.routers.{prefix}.priority": "150",
             }
+            if not self.certificates_from_file:
+                labels[f"traefik.http.routers.{prefix}.tls.certresolver"] = certresolver
+            return labels
         return {
             f"traefik.http.routers.{prefix}.rule": host_rule,
             f"traefik.http.routers.{prefix}.entrypoints": "web",

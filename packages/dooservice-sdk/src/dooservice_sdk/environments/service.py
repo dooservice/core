@@ -193,6 +193,7 @@ class EnvironmentService:
         spec = odoo.build_spec(
             environment,
             tls_enabled=proxy_config.tls.enabled,
+            certificates_from_file=proxy_config.tls.from_file,
             addons_dir=addons_dir,
             config_dir=config_dir,
         )
@@ -203,6 +204,13 @@ class EnvironmentService:
         await self.docker.start_container(environment.container_id)
 
     async def wait_for_ssl(self, environment: Environment, proxy_config: ProxyConfig) -> None:
+        """Wait for the instance to answer over HTTPS.
+
+        Skipped on a private network: the name resolves inside the customer's own DNS
+        and this server is not it, so waiting here would only ever time out.
+        """
+        if proxy_config.tls.from_file:
+            return
         if not proxy_config.tls.enabled or not environment.config.primary_domain:
             return
         domain = environment.config.primary_domain

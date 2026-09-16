@@ -18,6 +18,7 @@ from dooservice_models import (
     RestartPolicy,
 )
 
+from ..proxy.certificates import MOUNT as CERTIFICATES_MOUNT
 from ..proxy.labels import ACME_HTTP_RESOLVER, ACME_RESOLVER
 
 
@@ -27,10 +28,12 @@ class TraefikProxyService:
         docker: DockerClient,
         proxy_config: ProxyConfig,
         letsencrypt_dir: Path,
+        certificates_dir: Path | None = None,
     ) -> None:
         self.docker = docker
         self.proxy_config = proxy_config
         self.letsencrypt_dir = letsencrypt_dir
+        self.certificates_dir = certificates_dir or letsencrypt_dir.parent / "certs"
 
     def build_spec(self) -> ContainerSpec:
         config = self.proxy_config
@@ -42,6 +45,7 @@ class TraefikProxyService:
             volumes={
                 "/var/run/docker.sock": "/var/run/docker.sock",
                 str(self.letsencrypt_dir): "/letsencrypt",
+                str(self.certificates_dir): CERTIFICATES_MOUNT,
             },
             labels=self.build_labels(),
             network=config.network_name,
@@ -65,7 +69,18 @@ class TraefikProxyService:
             "--log.level=INFO",
         ]
         tls = config.tls
-        if tls.enabled:
+        if tls.from_file:
+            # A server on a private network: the certificate is issued elsewhere and
+            # dropped in the watched directory, so there is no challenge to answer and
+            # no resolver to configure.
+            command += [
+                "--entrypoints.web.http.redirections.entryPoint.to=websecure",
+                "--entrypoints.web.http.redirections.entryPoint.scheme=https",
+                "--entrypoints.web.http.redirections.entryPoint.permanent=true",
+                f"--providers.file.directory={CERTIFICATES_MOUNT}",
+                "--providers.file.watch=true",
+            ]
+        elif tls.from_acme:
             command += [
                 "--entrypoints.web.http.redirections.entryPoint.to=websecure",
                 "--entrypoints.web.http.redirections.entryPoint.scheme=https",
@@ -113,6 +128,7 @@ class TraefikProxyService:
         return labels
 
     def ensure_acme_storage(self) -> None:
+        self.certificates_dir.mkdir(parents=True, exist_ok=True)
         self.letsencrypt_dir.mkdir(parents=True, exist_ok=True)
         for filename in ("acme.json", "acme-http.json"):
             path = self.letsencrypt_dir / filename

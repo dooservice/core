@@ -10,5 +10,11 @@ class NoopDnsManager:
     async def remove_record(self, fqdn: str) -> None:
         pass
 
+    async def add_text_record(self, fqdn: str, value: str) -> None:
+        pass
+
+    async def remove_text_record(self, fqdn: str, value: str) -> None:
+        pass
+
     async def close(self) -> None:
         pass

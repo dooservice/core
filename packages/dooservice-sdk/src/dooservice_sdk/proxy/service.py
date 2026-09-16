@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dooservice_db_agent import ProxyConfigRepository
-from dooservice_models import ProxyConfig, ProxyTlsConfig
+from dooservice_models import ProxyConfig, ProxyTlsConfig, TlsMode
 
 
 class ProxyService:
@@ -24,6 +24,7 @@ class ProxyService:
         dashboard_enabled: bool = False,
         dashboard_domain: str = "",
         server_ip: str = "",
+        tls_mode: str = TlsMode.ACME_HTTP,
     ) -> ProxyConfig:
         proxy_config = await ProxyConfigRepository.get_or_default()
         proxy_config.base_domain = base_domain.strip().lower().rstrip(".")
@@ -32,9 +33,10 @@ class ProxyService:
         proxy_config.dashboard_domain = dashboard_domain
         proxy_config.server_ip = server_ip or None
         proxy_config.tls = ProxyTlsConfig(
-            enabled=bool(acme_email),
+            enabled=tls_mode != TlsMode.NONE and bool(acme_email or tls_mode == TlsMode.SUPPLIED),
             acme_email=acme_email,
             staging=staging,
+            mode=tls_mode,
         )
         await ProxyConfigRepository.save(proxy_config)
         return proxy_config

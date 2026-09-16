@@ -40,6 +40,10 @@ class DooServiceSDK:
         await self._close()
 
     @property
+    def config(self) -> Config:
+        return self._config
+
+    @property
     def bootstrap(self) -> Bootstrap:
         return self._bootstrap
 
@@ -96,10 +100,6 @@ class DooServiceSDK:
     @property
     def pgdog(self) -> PgDogConfig:
         return self._pgdog
-
-    @property
-    def config(self) -> Config:
-        return self._config
 
     async def _open(self) -> None:
         self._config.db_path.parent.mkdir(parents=True, exist_ok=True)

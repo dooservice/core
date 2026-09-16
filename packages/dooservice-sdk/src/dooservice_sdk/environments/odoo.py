@@ -71,6 +71,7 @@ def build_spec(
     environment: Environment,
     *,
     tls_enabled: bool = False,
+    certificates_from_file: bool = False,
     addons_dir: Path | None = None,
     config_dir: Path | None = None,
 ) -> ContainerSpec:
@@ -81,7 +82,9 @@ def build_spec(
         LABEL_TYPE: "odoo",
     }
     proxy_network = environment.config.proxy_network_name or DOOSERVICE_NETWORK_NAME
-    labels.update(OdooRoutingLabels(environment, proxy_network, tls_enabled=tls_enabled).build())
+    labels.update(OdooRoutingLabels(
+        environment, proxy_network, tls_enabled=tls_enabled, certificates_from_file=certificates_from_file,
+    ).build())
 
     volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
     if addons_dir is not None:

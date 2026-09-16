@@ -9,6 +9,7 @@ from dooservice_models import (
     ProxyConfig,
     ProxyStatus,
     ProxyTlsConfig,
+    TlsMode,
 )
 
 from ..config import Config
@@ -41,7 +42,7 @@ class Bootstrap:
         self.network_name = network_name
         self.postgres = SharedPostgresService(docker, config.postgres, network_name)
         self.pgdog    = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name)
-        self.proxy    = TraefikProxyService(docker, proxy_config, config.letsencrypt_dir)
+        self.proxy    = TraefikProxyService(docker, proxy_config, config.letsencrypt_dir, config.certificates_dir)
         self.capture  = CaptureService(
             docker,
             network_name=network_name,
@@ -50,6 +51,7 @@ class Bootstrap:
             api_secret=config.capture_api_secret,
             hostname=config.capture_hostname,
             tls_enabled=proxy_config.tls.enabled,
+            certificates_from_file=proxy_config.tls.from_file,
         )
 
     async def configure(
@@ -62,6 +64,7 @@ class Bootstrap:
         dashboard_enabled: bool = False,
         dashboard_domain:  str  = "",
         server_ip:         str  = "",
+        tls_mode:          str  = TlsMode.ACME_HTTP,
     ) -> ProxyConfig:
         """Record what the orchestrator decided this server serves, and persist it.
 
@@ -77,13 +80,16 @@ class Bootstrap:
         proxy_config.dashboard_domain  = dashboard_domain
         proxy_config.server_ip         = server_ip or None
         proxy_config.tls = ProxyTlsConfig(
-            enabled=bool(acme_email),
+            enabled=tls_mode != TlsMode.NONE and bool(acme_email or tls_mode == TlsMode.SUPPLIED),
             acme_email=acme_email,
             staging=staging,
+            mode=tls_mode,
         )
         await ProxyConfigRepository.save(proxy_config)
         self.proxy_config = proxy_config
-        self.proxy = TraefikProxyService(self.docker, proxy_config, self.config.letsencrypt_dir)
+        self.proxy = TraefikProxyService(
+            self.docker, proxy_config, self.config.letsencrypt_dir, self.config.certificates_dir,
+        )
         return proxy_config
 
 

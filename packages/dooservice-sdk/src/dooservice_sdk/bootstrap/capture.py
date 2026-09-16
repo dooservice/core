@@ -31,6 +31,7 @@ class CaptureService:
         *,
         hostname: str = "",
         tls_enabled: bool = False,
+        certificates_from_file: bool = False,
     ) -> None:
         self.docker             = docker
         self.network_name       = network_name
@@ -38,6 +39,7 @@ class CaptureService:
         self.base_domain        = base_domain
         self.api_secret         = api_secret
         self.tls_enabled        = tls_enabled
+        self.certificates_from_file = certificates_from_file
         self._hostname          = hostname
 
     @property
@@ -75,9 +77,10 @@ class CaptureService:
                 "traefik.http.routers.capture.rule": f"Host(`{domain}`)",
                 "traefik.http.routers.capture.entrypoints": "websecure",
                 "traefik.http.routers.capture.tls": "true",
-                "traefik.http.routers.capture.tls.certresolver": ACME_RESOLVER,
                 "traefik.http.routers.capture.service": "capture-svc",
             })
+            if not self.certificates_from_file:
+                labels["traefik.http.routers.capture.tls.certresolver"] = ACME_RESOLVER
         else:
             labels.update({
                 "traefik.http.routers.capture.rule": f"Host(`{domain}`)",

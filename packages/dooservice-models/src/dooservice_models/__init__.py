@@ -104,7 +104,7 @@ from .errors import (
     ProxyConfigNotFoundError,
 )
 from .project import Project, ProjectId
-from .proxy import ProxyConfig, ProxyStatus, ProxyTlsConfig
+from .proxy import ProxyConfig, ProxyStatus, ProxyTlsConfig, TlsMode
 
 __all__ = [
     "CAPTURE_CONTAINER_NAME",
@@ -213,4 +213,5 @@ __all__ = [
     "Route53",
     "RuntimeState",
     "StorageType",
+    "TlsMode",
 ]

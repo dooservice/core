@@ -71,6 +71,22 @@ class CloudflareDnsManager:
                 await self.request("DELETE", f"/zones/{zone_id}/dns_records/{existing['id']}")
                 return
 
+    async def add_text_record(self, fqdn: str, value: str) -> None:
+        """One more TXT value under this name, without touching the ones already there."""
+        zone_id = await self.get_zone_id(fqdn)
+        for record in await self.find_records(zone_id, fqdn, "TXT"):
+            if record["content"].strip('"') == value:
+                return
+        payload = {"type": "TXT", "name": fqdn, "content": value, "ttl": 60}
+        await self.request("POST", f"/zones/{zone_id}/dns_records", json=payload)
+
+    async def remove_text_record(self, fqdn: str, value: str) -> None:
+        zone_id = await self.get_zone_id(fqdn)
+        for record in await self.find_records(zone_id, fqdn, "TXT"):
+            if record["content"].strip('"') == value:
+                await self.request("DELETE", f"/zones/{zone_id}/dns_records/{record['id']}")
+                return
+
     async def get_zone_id(self, fqdn: str) -> str:
         parts = fqdn.split(".")
         for index in range(len(parts) - 1):
@@ -82,9 +98,12 @@ class CloudflareDnsManager:
         raise ZoneNotFoundError(fqdn)
 
     async def find_record(self, zone_id: str, fqdn: str, record_type: str) -> dict[str, Any] | None:
-        data = await self.request("GET", f"/zones/{zone_id}/dns_records", params={"type": record_type, "name": fqdn})
-        records = data.get("result", [])
+        records = await self.find_records(zone_id, fqdn, record_type)
         return records[0] if records else None
+
+    async def find_records(self, zone_id: str, fqdn: str, record_type: str) -> list[dict[str, Any]]:
+        data = await self.request("GET", f"/zones/{zone_id}/dns_records", params={"type": record_type, "name": fqdn})
+        return data.get("result", [])
 
     async def request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         try:

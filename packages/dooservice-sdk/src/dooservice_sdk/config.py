@@ -203,6 +203,11 @@ class Config:
         return self.data_dir / "letsencrypt"
 
     @property
+    def certificates_dir(self) -> Path:
+        """Where a certificate issued elsewhere lives, with the key that never left."""
+        return self.data_dir / "certs"
+
+    @property
     def projects_dir(self) -> Path:
         return self.data_dir / "projects"
 
