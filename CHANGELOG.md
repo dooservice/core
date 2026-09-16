@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.36.1] — 2026-09-16
+
+### Fixed
+- **Un paso que actualiza sin valores falla en vez de dar un éxito vacío.** Escribir nada
+  en Odoo funciona, así que un plan sin payload se ensayaba como correcto sin cambiar nada.
+  Crear un registro solo con su clave sigue siendo válido.
+
 ## [1.36.0] — 2026-09-16
 
 ### Added

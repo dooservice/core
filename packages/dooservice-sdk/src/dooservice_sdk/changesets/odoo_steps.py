@@ -62,7 +62,13 @@ class Records:
         return found
 
     def values(self, model_name: str, values: dict) -> dict:
-        """Turn references written as keys into the ids this database uses."""
+        """Turn references written as keys into the ids this database uses.
+
+        An empty set of values is refused: writing nothing succeeds, and a step that
+        reports success while changing nothing is worse than one that fails.
+        """
+        if not values:
+            raise StepError(f"there are no values to write on {model_name}: the step says what to change, not how")
         model = self.model(model_name)
         resolved = {}
         for field_name, value in values.items():
@@ -258,7 +264,8 @@ class StepRunner:
     def create_record(self, payload: dict) -> tuple[dict, dict, str]:
         model_name, key = payload.get("model", ""), payload.get("key", {})
         existing = self.records.find(model_name, key)
-        values = self.records.values(model_name, payload.get("values", {}))
+        raw = payload.get("values", {})
+        values = self.records.values(model_name, raw) if raw else {}
         if existing:
             return {"exists": True}, Records.read(existing[:1], list(values)), "already existed: nothing created"
         if "xml_id" in key:
