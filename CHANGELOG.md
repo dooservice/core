@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.35.0] — 2026-09-16
+
+### Added
+- **Servidores en redes privadas.** `ProxyConfigureArgs` lleva `tls_mode`: un servidor al
+  que no se llega desde internet no contesta ningún desafío y Traefik sirve su certificado
+  desde un directorio vigilado, sin resolutor ACME y sin reiniciarse al renovar. Dos
+  trabajos nuevos, `proxy.certificate_request` y `proxy.certificate`: el servidor genera su
+  clave y devuelve una CSR, y recibe la cadena firmada. La clave privada no viaja nunca.
+- `DnsManager` sabe añadir y quitar registros TXT, que es con lo que se responde un
+  desafío DNS-01; en Cloudflare se añaden sin pisar los valores que ya estaban.
+
 ## [1.34.0] — 2026-09-15
 
 ### Added
