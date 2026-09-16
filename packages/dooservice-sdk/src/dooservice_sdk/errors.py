@@ -141,3 +141,23 @@ class CaseDatabaseError(CaseError):
 class ProfileNotReadError(CaseError):
     def __init__(self, detail: str) -> None:
         super().__init__(f"the company profile could not be read: {detail}")
+
+
+class ChangeSetError(CoreError):
+    """Base for everything that stops a change set from being carried out."""
+
+
+class ChangeSetOnProductionError(ChangeSetError):
+    """A rehearsal is the place where being wrong costs nothing, which production is not."""
+
+    def __init__(self) -> None:
+        super().__init__("a change set is never rehearsed on production: pick a development environment")
+
+
+class ChangeSetNotRunError(ChangeSetError):
+    """Odoo did not get as far as saying what happened to any step."""
+
+    def __init__(self, exit_code: int, output: str) -> None:
+        self.exit_code = exit_code
+        self.output = output
+        super().__init__(f"the steps could not be run in Odoo (exit {exit_code}): {output[-500:]}")

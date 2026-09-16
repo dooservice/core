@@ -53,6 +53,8 @@ class JobKind(StrEnum):
     AI_CASE_TURN         = "ai.case.turn"
     AI_CASE_STOP         = "ai.case.stop"
     AI_PROFILE_DISCOVER  = "ai.profile.discover"
+    AI_CHANGESET_REHEARSE = "ai.changeset.rehearse"
+    AI_CHANGESET_APPLY    = "ai.changeset.apply"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -403,6 +405,54 @@ class AiProfileDiscoverArgs(msgspec.Struct):
     """
 
     environment_id: str
+
+
+class ChangeStepArgs(msgspec.Struct):
+    """One configuration change, in the vocabulary the plan already speaks.
+
+    The same struct travels for a rehearsal and for the real thing: what differs is the
+    environment it is carried out on, never the step, because a step that had to be
+    rewritten to reach production would no longer be the one that was approved.
+    """
+
+    area:      str
+    operation: str
+    target:    str
+    value:     str = ""
+    location:  str = ""
+    reason:    str = ""
+    risk:      str = "low"
+    payload:   dict = {}
+
+
+class AiChangeSetRehearseArgs(msgspec.Struct):
+    """Carry a change set out on an environment that can be thrown away.
+
+    Answered with what each step did — the state before and after — which is what the
+    person reviews. Sent as a request-reply with a long timeout: installing modules is
+    minutes of work, and nothing about it belongs in a stream.
+    """
+
+    change_set_id:  str
+    environment_id: str
+    steps:          list[ChangeStepArgs] = []
+    checks:         list[str] = []
+
+
+class AiChangeSetApplyArgs(msgspec.Struct):
+    """Carry an approved change set out on production.
+
+    The only path that writes to a customer's live database, and it is answered for:
+    back up first, verify that production still looks like the rehearsal found it, repeat
+    the same steps, and check the result. `rehearsal` travels so the agent can make that
+    comparison without asking this side for it again.
+    """
+
+    change_set_id:  str
+    environment_id: str
+    steps:          list[ChangeStepArgs] = []
+    checks:         list[str] = []
+    rehearsal:      dict = {}
 
 
 class AiCaseStopArgs(msgspec.Struct):

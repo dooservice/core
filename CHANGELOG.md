@@ -3,6 +3,24 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.36.0] — 2026-09-16
+
+### Added
+- **Conjuntos de cambios.** Dos trabajos nuevos, `ai.changeset.rehearse` y
+  `ai.changeset.apply`, con `ChangeStepArgs`: cada paso lleva, además de lo que lee una
+  persona, un `payload` que localiza los registros por claves naturales (código, referencia,
+  XML id), nunca por id, para que el paso ensayado sea el mismo que llega a producción.
+- El agente ejecuta los pasos en un Odoo de un solo uso junto al entorno, con el ORM de
+  Odoo y no con SQL: instalar módulos, actualizar la compañía, cambiar ajustes, crear,
+  actualizar y archivar registros. Cada paso devuelve su estado antes y después, y repetirlo
+  no duplica nada.
+- **Ensayar** nunca corre en producción, lo pida quien lo pida. **Aplicar** hace copia de
+  seguridad, comprueba que producción sigue como la encontró el ensayo —si no, para sin
+  escribir—, ejecuta los pasos y restaura la copia si alguno falla. Un entorno al que se le
+  instalaron módulos se reinicia para que el servidor cargue el registro nuevo.
+- `EnvironmentService.odoo_volumes`: lo que necesita un Odoo de un solo uso para actuar
+  sobre un entorno, compartido con la neutralización.
+
 ## [1.35.0] — 2026-09-16
 
 ### Added

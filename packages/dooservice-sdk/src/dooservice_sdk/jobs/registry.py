@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .handlers.ai import AiCaseStop, AiCaseTurn, AiProfileDiscover
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
+from .handlers.changeset import ChangeSetApply, ChangeSetRehearse
 from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
@@ -58,6 +59,8 @@ JOBS: dict[str, type] = {
     "proxy.certificate":          ProxyCertificate,
     "console.open":               ConsoleOpen,
     "console.close":              ConsoleClose,
+    "ai.changeset.rehearse":      ChangeSetRehearse,
+    "ai.changeset.apply":         ChangeSetApply,
     "ai.case.turn":               AiCaseTurn,
     "ai.case.stop":               AiCaseStop,
     "ai.profile.discover":        AiProfileDiscover,

@@ -325,7 +325,13 @@ class EnvironmentService:
             return None, []
         return addons_dir, addons.scan(addons_dir)
 
-    async def neutralize_database(self, environment: Environment) -> None:
+    async def odoo_volumes(self, environment: Environment) -> tuple[dict[str, str], list[str]]:
+        """What a one-shot Odoo container needs to act on this environment as its server would.
+
+        Its data, its config — which carries the database connection — and its addons,
+        so the models loaded are the ones the running server has. Shared by everything
+        that runs Odoo beside an environment rather than inside it.
+        """
         config_dir: str | None = None
         if self._projects_dir is not None:
             project = await ProjectRepository.get_by_id(environment.project_id)
@@ -338,6 +344,10 @@ class EnvironmentService:
             volumes[config_dir] = odoo.ODOO_CONFIG_DIR
         if addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
+        return volumes, addons_paths
+
+    async def neutralize_database(self, environment: Environment) -> None:
+        volumes, addons_paths = await self.odoo_volumes(environment)
 
         result = await self.docker.run_ephemeral(
             image=f"{ODOO_IMAGE}:{environment.odoo_version}",
