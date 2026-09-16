@@ -133,33 +133,4 @@ OPERATOR_NO_ADDONS_TMPFS = "ro,size=1m,mode=0555"
 OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60
 OPERATOR_LOGS_DEFAULT_LINES = 200
 
-CASE_RUNNER_IMAGE = "ghcr.io/dooservice/dooservice-case-runner:1"
-CASE_DIR = "/case"
-CASE_TURN_FILE = "turn.json"
-CASE_MASK_FILE = "mask.json"
-CASE_STATE_FILE = "state.json"
-CASE_MEMORY_LIMIT = "512m"
-CASE_NANO_CPUS = 1_000_000_000
-CASE_PIDS_LIMIT = 64
-CASE_TMPFS = {"/tmp": "size=64m,nosuid,nodev,noexec,mode=1777"}
-CASE_MAX_TURNS = 4
-CASE_TURN_MAX_SECONDS = 30 * 60
-CASE_PROFILE_MAX_SECONDS = 150
 CASE_READ_ONLY_ROLE_PREFIX = "ro_"
-CASE_READ_ONLY_POOL_SIZE = 3
-# The read-only role reads every table except these: secrets, password hashes, API keys
-# and tokens. Of `res_users` it gets back only the columns that say who someone is.
-CASE_WITHHELD_TABLES = (
-    "ir_config_parameter",
-    "res_users_apikeys",
-    "auth_totp_device",
-    "ir_mail_server",
-    "fetchmail_server",
-    "payment_provider",
-    "payment_token",
-    "auth_oauth_provider",
-    "res_users",
-)
-CASE_VISIBLE_USER_COLUMNS = (
-    "id", "login", "partner_id", "company_id", "active", "share", "create_date", "write_date",
-)

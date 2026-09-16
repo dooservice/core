@@ -9,8 +9,6 @@ from dooservice_docker import DockerClient
 
 from .backup import BackupService, OrchestratorStorage
 from .bootstrap import Bootstrap, PgDogConfig, PostgresProvisioning
-from .changesets.executor import ChangeSetExecutor
-from .changesets.service import ChangeSetService
 from .config import Config
 from .domains import DomainService
 from .environments import EnvironmentService
@@ -67,14 +65,6 @@ class DooServiceSDK:
         """
         storage = OrchestratorStorage(self._config.orchestrator_url, self._config.nats_creds_path)
         return BackupService(self._docker, self._config.projects_dir, storage)
-
-    @property
-    def changesets(self) -> ChangeSetService:
-        """Rehearsing and applying change sets, in one-shot Odoo containers beside an environment."""
-        environments = self.environments
-        return ChangeSetService(
-            ChangeSetExecutor(self._docker, environments), environments, self.projects, self.backups,
-        )
 
     @property
     def health(self) -> DatabaseHealth:

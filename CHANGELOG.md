@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.37.0] — 2026-09-16
+
+### Removed
+- **El agente implementador de IA.** Fuera del SDK los casos (`ai/`) y los conjuntos de
+  cambios (`changesets/`), sus trabajos `ai.case.turn`, `ai.case.stop`,
+  `ai.profile.discover`, `ai.changeset.rehearse` y `ai.changeset.apply`, y del protocolo
+  sus argumentos, `CaseEvent`, `RevealRequest`, `AiProvider`, `MaskRule` y `ModelPrice`.
+- `AgentTransport.can_serve_cases`, `Config.cases_dir` y las constantes de los casos.
+- La consola con Claude Code y opencode no cambia.
+
+### Changed
+- Al borrar un entorno se sigue eliminando el rol de solo lectura que crearon los casos,
+  para que ninguno quede con acceso a la base.
+- Los temas NATS de los casos siguen en `dooservice_transport.subjects`: el orchestrator
+  los necesita para los permisos de los agentes que aún no se han actualizado.
+
 ## [1.36.1] — 2026-09-16
 
 ### Fixed

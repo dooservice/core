@@ -27,8 +27,8 @@ from dooservice_models import (
     ProxyConfig,
     RuntimeState,
 )
+from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
 
-from ..ai.readonly import ReadOnlyRole
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
@@ -416,9 +416,19 @@ class EnvironmentService:
         await self.start_container(target)
         return await self.save_environment(target)
 
+    @staticmethod
+    def former_case_role(owner: str) -> str:
+        """The read-only role the AI cases created for an environment, if they ever did.
+
+        Cases are gone, but a role they left behind can still log in and read the
+        database, so an environment being removed takes it with it. Dropping a role
+        that never existed does nothing.
+        """
+        return CASE_READ_ONLY_ROLE_PREFIX + owner.split("_", 1)[-1]
+
     async def deprovision_postgres(self, environment: Environment) -> None:
         await self.pg.deprovision_environment(environment.config.pg_db_name, environment.config.pg_db_user)
-        await self.pg.drop_role(ReadOnlyRole.name_for(environment.config.pg_db_user))
+        await self.pg.drop_role(self.former_case_role(environment.config.pg_db_user))
 
     async def remove_pooler(self, environment: Environment) -> None:
         await self.pgdog.remove_database(environment.config.pg_db_name, environment.config.pg_db_user)
@@ -454,7 +464,7 @@ class EnvironmentService:
         await self.docker.remove_volume(f"odoo_data_{env.id.hex}")
         await self.pgdog.remove_database(env.config.pg_db_name, env.config.pg_db_user)
         await self.pg.deprovision_environment(env.config.pg_db_name, env.config.pg_db_user)
-        await self.pg.drop_role(ReadOnlyRole.name_for(env.config.pg_db_user))
+        await self.pg.drop_role(self.former_case_role(env.config.pg_db_user))
         await EnvironmentRepository.delete(env.id)
         if self._projects_dir is not None:
             project = await ProjectRepository.get_by_id(env.project_id)

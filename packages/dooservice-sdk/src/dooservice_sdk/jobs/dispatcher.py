@@ -4,7 +4,6 @@ from collections.abc import Awaitable, Callable
 import logging
 import time
 
-from ..ai import CaseManager
 from ..console import ConsoleManager
 from ..sdk import DooServiceSDK
 from .context import JobContext
@@ -29,12 +28,10 @@ class WorkflowDispatcher:
         sdk:       DooServiceSDK,
         scheduler: BackupSchedulerProtocol | None = None,
         consoles:  ConsoleManager | None = None,
-        cases:     CaseManager | None = None,
     ) -> None:
         self.sdk       = sdk
         self.scheduler = scheduler
         self.consoles  = consoles
-        self.cases     = cases
 
     async def handle_sync(self, kind: str, args: dict) -> dict:
         handler_class = JOBS.get(kind)
@@ -42,7 +39,6 @@ class WorkflowDispatcher:
             raise UnknownJobKindError(kind)
         ctx = JobContext(
             args=args, sdk=self.sdk, progress=noop_progress, scheduler=self.scheduler, consoles=self.consoles,
-            cases=self.cases,
         )
         return await handler_class().run(ctx)
 
@@ -65,7 +61,6 @@ class WorkflowDispatcher:
             await on_progress(job_id, stage, pct)
         ctx        = JobContext(
             args=args, sdk=self.sdk, progress=progress, scheduler=self.scheduler, consoles=self.consoles,
-            cases=self.cases,
         )
         started_at = time.monotonic()
         try:

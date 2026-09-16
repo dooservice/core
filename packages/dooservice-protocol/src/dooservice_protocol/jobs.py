@@ -7,8 +7,6 @@ import uuid
 
 import msgspec
 
-from .ai import AiAgent, AiProvider, MaskRule, ModelPrice
-
 
 class JobKind(StrEnum):
     ENV_PROVISION       = "env.provision"
@@ -50,11 +48,6 @@ class JobKind(StrEnum):
     BACKUP_RETENTION     = "backup.retention"
     CONSOLE_OPEN         = "console.open"
     CONSOLE_CLOSE        = "console.close"
-    AI_CASE_TURN         = "ai.case.turn"
-    AI_CASE_STOP         = "ai.case.stop"
-    AI_PROFILE_DISCOVER  = "ai.profile.discover"
-    AI_CHANGESET_REHEARSE = "ai.changeset.rehearse"
-    AI_CHANGESET_APPLY    = "ai.changeset.apply"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────
@@ -365,96 +358,3 @@ class ConsoleOpenArgs(msgspec.Struct):
 class ConsoleCloseArgs(msgspec.Struct):
     session_id: str
     reason:     str = "closed"
-
-
-class AiCaseTurnArgs(msgspec.Struct):
-    """Ask one question in an AI case, starting the case if it is new.
-
-    Sent as a request-reply and never through JetStream: it carries the organisation's
-    API key, which must not be written to a stream. Answered once the turn is accepted;
-    the answer itself arrives as events on the case's `evt` subject.
-
-    The provider, key, model, prices, masking rules and remaining budget travel with every
-    turn because the runner does not outlive an idle case: whatever it needs is handed to
-    it again. The budget is money, in millionths of a dollar, and the runner prices what it
-    spends with `price` — providers do not weigh input and output alike, so a count of
-    tokens would mean something different for each.
-    """
-
-    case_id:          str
-    environment_id:   str
-    text:             str
-    provider:         AiProvider
-    api_key:          str
-    model:            str
-    price:            ModelPrice
-    budget_microusd:  int
-    masking:          list[MaskRule] = []
-    language:         str = ""
-    agent:            AiAgent = AiAgent.IMPLEMENTER
-    profile:          str = ""
-
-
-class AiProfileDiscoverArgs(msgspec.Struct):
-    """Read how one environment's Odoo is set up: the company profile every agent starts from.
-
-    Configuration only — localization, modules, chart of accounts, taxes, journals,
-    warehouses, price lists, user groups, automations and data volumes — read with the
-    environment's read-only database user. No model is called and no key is needed, so it
-    runs at night on its own. Answered with the profile when it is read.
-    """
-
-    environment_id: str
-
-
-class ChangeStepArgs(msgspec.Struct):
-    """One configuration change, in the vocabulary the plan already speaks.
-
-    The same struct travels for a rehearsal and for the real thing: what differs is the
-    environment it is carried out on, never the step, because a step that had to be
-    rewritten to reach production would no longer be the one that was approved.
-    """
-
-    area:      str
-    operation: str
-    target:    str
-    value:     str = ""
-    location:  str = ""
-    reason:    str = ""
-    risk:      str = "low"
-    payload:   dict = {}
-
-
-class AiChangeSetRehearseArgs(msgspec.Struct):
-    """Carry a change set out on an environment that can be thrown away.
-
-    Answered with what each step did — the state before and after — which is what the
-    person reviews. Sent as a request-reply with a long timeout: installing modules is
-    minutes of work, and nothing about it belongs in a stream.
-    """
-
-    change_set_id:  str
-    environment_id: str
-    steps:          list[ChangeStepArgs] = []
-    checks:         list[str] = []
-
-
-class AiChangeSetApplyArgs(msgspec.Struct):
-    """Carry an approved change set out on production.
-
-    The only path that writes to a customer's live database, and it is answered for:
-    back up first, verify that production still looks like the rehearsal found it, repeat
-    the same steps, and check the result. `rehearsal` travels so the agent can make that
-    comparison without asking this side for it again.
-    """
-
-    change_set_id:  str
-    environment_id: str
-    steps:          list[ChangeStepArgs] = []
-    checks:         list[str] = []
-    rehearsal:      dict = {}
-
-
-class AiCaseStopArgs(msgspec.Struct):
-    case_id: str
-    reason:  str = "stopped"

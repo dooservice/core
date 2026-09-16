@@ -87,14 +87,6 @@ class AgentTransport:
             and set(subjects.console_agent_inputs(self.agent_id)) <= subscribe
         )
 
-    def can_serve_cases(self) -> bool:
-        """Whether this connection is allowed to carry AI cases."""
-        publish, subscribe = credentials.grants(self.connected_jwt)
-        return (
-            set(subjects.case_agent_outputs(self.agent_id)) <= publish
-            and set(subjects.case_agent_inputs(self.agent_id)) <= subscribe
-        )
-
     async def close(self) -> None:
         if self.nc:
             await self.nc.drain()
