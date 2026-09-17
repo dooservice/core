@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.38.1] — 2026-09-17
+
+### Fixed
+- **Los entornos de Odoo 20 respondían 502.** La 20 cambió el valor por defecto de
+  `http_interface` de `0.0.0.0` a `127.0.0.1`, así que Odoo escuchaba solo dentro de su
+  contenedor y Traefik no lo alcanzaba, ni en HTTP ni en websockets. El `odoo.conf` lo
+  escribe ahora explícitamente para todas las versiones: en la 18 y la 19 es lo que ya
+  hacían y además silencia su aviso de obsolescencia.
+- **El healthcheck preguntaba a `localhost`**, dentro del propio contenedor, así que daba
+  `healthy` aunque el entorno fuera inalcanzable desde fuera: por eso un entorno que
+  devolvía 502 se veía sano y la vigilancia no lo detectó. Ahora pregunta a la dirección
+  del contenedor, la misma que usa el proxy.
+
 ## [1.38.0] — 2026-09-17
 
 ### Fixed

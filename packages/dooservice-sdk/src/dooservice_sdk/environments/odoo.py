@@ -103,7 +103,7 @@ def build_spec(
         volumes=volumes,
         network=DOOSERVICE_NETWORK_NAME,
         healthcheck=Healthcheck(
-            test=["CMD", "curl", "-f", "http://localhost:8069/web/health"],
+            test=["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"],
             interval_seconds=10,
             timeout_seconds=5,
             retries=5,

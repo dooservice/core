@@ -1,5 +1,10 @@
 """Generate and update odoo.conf — the single source of truth for Odoo runtime.
 
+`http_interface` is written out rather than left to Odoo: 20.0 changed its default from
+`0.0.0.0` to `127.0.0.1`, so an environment that did not say it served only itself and the
+proxy in front of it got a connection refused. Written for every version — in 18 and 19 it
+is what they default to anyway, and it silences their deprecation warning.
+
 The option is `dbfilter`, not `db_filter`. Odoo keeps an unknown option in the file
 and warns instead of failing, so for a long time every environment was written a filter
 that Odoo never applied: it only served one database because `db_name` says so, not
@@ -31,6 +36,7 @@ def render(env: Environment, addons_paths: list[str]) -> str:
         "addons_path":  ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
         "limit_time_cpu":   "600",
         "limit_time_real":  "600",
+        "http_interface":   "0.0.0.0",
         "proxy_mode":       "True",
         "unaccent":         "True",
         "data_dir":         ODOO_DATA_DIR,
