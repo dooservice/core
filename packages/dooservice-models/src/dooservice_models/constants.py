@@ -40,10 +40,9 @@ TRAEFIK_CONTAINER_NAME = "dooservice-traefik"
 TRAEFIK_HTTP_PORT = 80
 TRAEFIK_HTTPS_PORT = 443
 
-# ── Capture service ──────────────────────────────────────────────────────────
-CAPTURE_IMAGE = "ghcr.io/bluewave-labs/capture:latest"
+# El servicio de capturas que llevaban los servidores. Ya no se instala; el nombre
+# se queda para poder quitarlo de las máquinas que aún lo tienen.
 CAPTURE_CONTAINER_NAME = "dooservice-capture"
-CAPTURE_PORT = 59232
 
 # ── Odoo container ───────────────────────────────────────────────────────────
 ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"

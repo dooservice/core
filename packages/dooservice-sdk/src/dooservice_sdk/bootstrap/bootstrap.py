@@ -5,6 +5,7 @@ from __future__ import annotations
 from dooservice_db_agent import ProxyConfigRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
+    CAPTURE_CONTAINER_NAME,
     DOOSERVICE_NETWORK_NAME,
     ProxyConfig,
     ProxyStatus,
@@ -13,7 +14,6 @@ from dooservice_models import (
 )
 
 from ..config import Config
-from .capture import CaptureService
 from .pgdog import PgDogService
 from .postgres import SharedPostgresService
 from .service_status import ServiceStatus
@@ -43,16 +43,6 @@ class Bootstrap:
         self.postgres = SharedPostgresService(docker, config.postgres, network_name)
         self.pgdog    = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name)
         self.proxy    = TraefikProxyService(docker, proxy_config, config.letsencrypt_dir, config.certificates_dir)
-        self.capture  = CaptureService(
-            docker,
-            network_name=network_name,
-            proxy_network_name=proxy_config.network_name,
-            base_domain=proxy_config.base_domain,
-            api_secret=config.capture_api_secret,
-            hostname=config.capture_hostname,
-            tls_enabled=proxy_config.tls.enabled,
-            certificates_from_file=proxy_config.tls.from_file,
-        )
 
     async def configure(
         self,
@@ -98,23 +88,36 @@ class Bootstrap:
         await self.postgres.ensure_running()
         await self.pgdog.ensure_running()
         await self.proxy.ensure_running()
-        await self.capture.ensure_running()
+        await self.forget_capture()
+
+    async def forget_capture(self) -> None:
+        """Takes the screenshot service off a machine that still carries it.
+
+        It ran on every server, answered on the server's own subdomain and held a
+        certificate for it, and nothing in the platform ever asked it for a
+        screenshot. Removing it here rather than leaving it to whoever remembers: a
+        server updates its agent and the container goes, along with the reason that
+        subdomain existed.
+        """
+        try:
+            await self.docker.stop_container(CAPTURE_CONTAINER_NAME)
+            await self.docker.remove_container(CAPTURE_CONTAINER_NAME, force=True)
+        except Exception:
+            return
 
     async def stop(self) -> None:
-        await self.capture.stop()
         await self.proxy.stop()
         await self.pgdog.stop()
         await self.postgres.stop()
 
     async def destroy(self) -> None:
-        await self.capture.destroy()
+        await self.forget_capture()
         await self.proxy.destroy()
         await self.pgdog.destroy()
         await self.postgres.destroy()
 
-    async def status(self) -> tuple[ServiceStatus, ServiceStatus, ProxyStatus, ServiceStatus]:
-        pg_status      = await self.postgres.status()
-        pgdog_status   = await self.pgdog.status()
-        proxy_status   = await self.proxy.status()
-        capture_status = await self.capture.status()
-        return pg_status, pgdog_status, proxy_status, capture_status
+    async def status(self) -> tuple[ServiceStatus, ServiceStatus, ProxyStatus]:
+        pg_status    = await self.postgres.status()
+        pgdog_status = await self.pgdog.status()
+        proxy_status = await self.proxy.status()
+        return pg_status, pgdog_status, proxy_status

@@ -174,8 +174,6 @@ class Config:
 
     data_dir:           Path = DEFAULT_DATA_DIR
     debug:              bool = False
-    capture_api_secret: str  = ""
-    capture_hostname:   str  = ""
     #: Where this server asks for somewhere to put a backup. Empty means it has
     #: nobody to ask, and every backup stays on this disk.
     #:
@@ -227,8 +225,6 @@ class Config:
         return cls(
             data_dir=Path(os.environ.get("DOOSERVICE_DATA_DIR", DEFAULT_DATA_DIR)),
             debug=bool(os.environ.get("DOOSERVICE_DEBUG")),
-            capture_api_secret=os.environ.get("DOOSERVICE_CAPTURE_API_SECRET", ""),
-            capture_hostname=os.environ.get("DOOSERVICE_CAPTURE_HOSTNAME", ""),
             postgres=PostgresSettings.from_env(),
             pgdog=PgDogSettings.from_env(),
             proxy=ProxyDefaults.from_env(),
@@ -239,8 +235,6 @@ class Config:
         return cls(
             data_dir=Path(data.get("data_dir", DEFAULT_DATA_DIR)),
             debug=data.get("debug", False),
-            capture_api_secret=data.get("capture_api_secret", ""),
-            capture_hostname=data.get("capture_hostname", ""),
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),
             proxy=ProxyDefaults.from_dict(data.get("proxy", {})),

@@ -3,8 +3,6 @@
 from .backup import Backup, BackupSource, BackupStatus, BackupType, StorageType
 from .constants import (
     CAPTURE_CONTAINER_NAME,
-    CAPTURE_IMAGE,
-    CAPTURE_PORT,
     CLOUDFLARE_API,
     CONTAINER_STOP_TIMEOUT_SECONDS,
     DAILY_BACKUPS_KEPT,
@@ -108,8 +106,6 @@ from .proxy import ProxyConfig, ProxyStatus, ProxyTlsConfig, TlsMode
 
 __all__ = [
     "CAPTURE_CONTAINER_NAME",
-    "CAPTURE_IMAGE",
-    "CAPTURE_PORT",
     "CLOUDFLARE_API",
     "CONTAINER_STOP_TIMEOUT_SECONDS",
     "DAILY_BACKUPS_KEPT",

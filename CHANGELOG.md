@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.39.0] — 2026-09-18
+
+### Removed
+- **El servicio de capturas.** Corría en todos los servidores, respondía en el subdominio
+  de la propia máquina y sostenía un certificado para él, y nada de la plataforma le pidió
+  nunca una captura: un nombre público y un contenedor de terceros en la máquina de cada
+  cliente, para nadie. Se van `CaptureService`, sus constantes y los ajustes
+  `capture_api_secret` y `capture_hostname`; el arranque del agente retira el contenedor de
+  las máquinas que todavía lo tienen, así que se limpia solo al actualizar.
+- `Bootstrap.status()` devuelve tres servicios en vez de cuatro.
+
 ## [1.38.1] — 2026-09-17
 
 ### Fixed
