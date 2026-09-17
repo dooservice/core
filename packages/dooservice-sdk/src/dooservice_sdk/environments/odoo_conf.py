@@ -1,4 +1,10 @@
-"""Generate and update odoo.conf — the single source of truth for Odoo runtime."""
+"""Generate and update odoo.conf — the single source of truth for Odoo runtime.
+
+The option is `dbfilter`, not `db_filter`. Odoo keeps an unknown option in the file
+and warns instead of failing, so for a long time every environment was written a filter
+that Odoo never applied: it only served one database because `db_name` says so, not
+because the filter said it.
+"""
 
 from __future__ import annotations
 
@@ -20,7 +26,7 @@ def render(env: Environment, addons_paths: list[str]) -> str:
         "db_user":      env.config.pg_db_user,
         "db_password":  env.config.pg_db_password,
         "db_name":      env.config.pg_db_name,
-        "db_filter":    f"^{env.config.pg_db_name}$",
+        "dbfilter":     f"^{env.config.pg_db_name}$",
         "list_db":      "False",
         "addons_path":  ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
         "limit_time_cpu":   "600",

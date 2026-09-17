@@ -96,34 +96,3 @@ def console_agent_outputs(agent_id: str) -> list[str]:
 
 
 CONSOLE_EVENTS = "console.*.*.evt"
-
-
-def case_evt(agent_id: str, case_id: str) -> str:
-    """Each step of an AI case, agent to browser and orchestrator. JSON, masked."""
-    return f"ai.{agent_id}.{case_id}.evt"
-
-
-def case_reveal(agent_id: str, case_id: str) -> str:
-    """Browser to agent, request-reply: masked texts back with their real values.
-
-    The orchestrator is never granted this subject, which is what keeps the values off it.
-    """
-    return f"ai.{agent_id}.{case_id}.reveal"
-
-
-def case_agent_inputs(agent_id: str) -> list[str]:
-    """What an agent answers across all of its cases."""
-    return [f"ai.{agent_id}.*.reveal"]
-
-
-def case_agent_outputs(agent_id: str) -> list[str]:
-    """What an agent speaks on across all of its cases."""
-    return [f"ai.{agent_id}.*.evt"]
-
-
-def case_viewer_inbox_prefix(case_id: str) -> str:
-    """Where a browser watching one case receives the agent's replies to it."""
-    return f"_INBOX_case_{case_id}"
-
-
-CASE_EVENTS = "ai.*.*.evt"

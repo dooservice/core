@@ -3,6 +3,23 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.38.0] — 2026-09-17
+
+### Fixed
+- **El filtro de base de datos de un entorno nunca se aplicó.** El `odoo.conf` escribía
+  `db_filter` y la opción se llama `dbfilter`: Odoo guardaba la línea, avisaba una vez en
+  el arranque y seguía sin filtro. Cada entorno servía una sola base porque `db_name` lo
+  decía, no porque el filtro lo impusiera. Se corrige al regenerar la configuración, es
+  decir al crear, reconstruir o cambiar el enrutado de un entorno.
+
+### Removed
+- Los temas NATS de los casos de IA, que ya no usa nadie desde que el orchestrator dejó de
+  concederlos.
+
+### Added
+- Tests del `odoo.conf`: el nombre del filtro, que solo se escriben opciones que Odoo
+  conoce, y que el puerto de eventos solo aparece cuando hay workers.
+
 ## [1.37.0] — 2026-09-16
 
 ### Removed
