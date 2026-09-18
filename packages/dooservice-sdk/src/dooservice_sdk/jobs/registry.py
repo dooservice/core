@@ -20,6 +20,7 @@ from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
+from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
 
 JOBS: dict[str, type] = {
     "project.create":      ProjectCreate,
@@ -57,4 +58,8 @@ JOBS: dict[str, type] = {
     "proxy.certificate":          ProxyCertificate,
     "console.open":               ConsoleOpen,
     "console.close":              ConsoleClose,
+    "tunnel.key":                 TunnelKey,
+    "tunnel.connect":             TunnelConnect,
+    "tunnel.disconnect":          TunnelDisconnect,
+    "query.tunnel":               QueryTunnel,
 }

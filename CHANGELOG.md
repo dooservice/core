@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.43.0] — 2026-09-18
+
+### Added
+- **El túnel de salida de un servidor privado.** `TunnelService` en el SDK levanta una
+  interfaz WireGuard con un solo par —el relé— y la mantiene viva con un saludo cada
+  25 segundos, que es lo que impide que el router del cliente cierre el camino de
+  vuelta. `allowed-ips` se limita a la dirección del relé: ni el servidor manda nada
+  más por ahí, ni acepta nada que venga de otro sitio, así que un relé comprometido no
+  alcanza el resto de la red de la oficina. La clave privada se genera en el servidor,
+  se guarda en `0600` y nunca viaja ni aparece en una línea de comandos.
+- **Siete trabajos nuevos en el protocolo**: `tunnel.key`, `tunnel.connect`,
+  `tunnel.disconnect` y `query.tunnel` los atiende el servidor; `relay.identity`,
+  `tunnel.configure`, `tunnel.forget` y `tunnel.status`, el relé.
+
 ## [1.42.0] — 2026-09-18
 
 ### Fixed

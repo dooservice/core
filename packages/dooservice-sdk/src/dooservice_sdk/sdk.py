@@ -16,6 +16,7 @@ from .git import GitService
 from .health import DatabaseHealth
 from .projects import ProjectService
 from .proxy import ProxyService
+from .tunnel import TunnelService
 from .usage import UsageCollector
 
 
@@ -46,6 +47,15 @@ class DooServiceSDK:
     @property
     def bootstrap(self) -> Bootstrap:
         return self._bootstrap
+
+    @property
+    def tunnel(self) -> TunnelService:
+        """The way out to a relay, for a server nobody can reach from outside.
+
+        Built per call like the other stateless services: it owns a file and a
+        network interface, and holding one would only mean holding a path.
+        """
+        return TunnelService(self._config.data_dir)
 
     @property
     def projects(self) -> ProjectService:

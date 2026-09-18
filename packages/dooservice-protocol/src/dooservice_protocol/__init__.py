@@ -46,6 +46,9 @@ from .jobs import (
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
+    TunnelConfigureArgs,
+    TunnelConnectArgs,
+    TunnelForgetArgs,
     WorkersUpdateArgs,
 )
 from .messages import (
@@ -139,6 +142,9 @@ __all__ = [
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",
+    "TunnelConfigureArgs",
+    "TunnelConnectArgs",
+    "TunnelForgetArgs",
     "WebAuthenticatedMessage",
     "WebChallengeMessage",
     "WebChallengeResponseMessage",
