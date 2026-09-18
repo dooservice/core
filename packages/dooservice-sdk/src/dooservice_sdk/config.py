@@ -69,7 +69,11 @@ class PostgresSettings:
     tcp_keepalives_interval:               int = 10
     tcp_keepalives_count:                  int = 6
     idle_in_transaction_session_timeout:   str = "300s"
-    idle_session_timeout:                  str = "600s"
+    # Disabled on purpose: every client reaches this server through PgDog, and a
+    # pooled connection sitting idle is the pool doing its job. Postgres killing it
+    # after ten minutes does not free anything worth freeing —the pooler opens
+    # another— and the error surfaces to whoever asks next, which is Odoo.
+    idle_session_timeout:                  str = "0"
     statement_timeout:                     str = "300s"
 
     @classmethod
@@ -96,7 +100,7 @@ class PostgresSettings:
             idle_in_transaction_session_timeout=os.environ.get(
                 "DOOSERVICE_PG_IDLE_IN_TRANSACTION_SESSION_TIMEOUT", "300s"
             ),
-            idle_session_timeout=os.environ.get("DOOSERVICE_PG_IDLE_SESSION_TIMEOUT", "600s"),
+            idle_session_timeout=os.environ.get("DOOSERVICE_PG_IDLE_SESSION_TIMEOUT", "0"),
             statement_timeout=os.environ.get("DOOSERVICE_PG_STATEMENT_TIMEOUT", "300s"),
         )
 
@@ -122,7 +126,7 @@ class PostgresSettings:
             tcp_keepalives_interval=int(data.get("tcp_keepalives_interval", 10)),
             tcp_keepalives_count=int(data.get("tcp_keepalives_count", 6)),
             idle_in_transaction_session_timeout=data.get("idle_in_transaction_session_timeout", "300s"),
-            idle_session_timeout=data.get("idle_session_timeout", "600s"),
+            idle_session_timeout=data.get("idle_session_timeout", "0"),
             statement_timeout=data.get("statement_timeout", "300s"),
         )
 

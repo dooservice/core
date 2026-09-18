@@ -48,7 +48,10 @@ class PgDogService:
             network=self.network_name,
             working_dir=PGDOG_CONFIG_DIR,
             healthcheck=Healthcheck(
-                test=["CMD-SHELL", f"nc -z 127.0.0.1 {PGDOG_PORT}"],
+                # Bash opening the port, not netcat: the pgdog image does not carry
+                # netcat, so that check failed every time and left a pooler that works
+                # marked unhealthy for as long as it ran.
+                test=["CMD-SHELL", f"timeout 1 bash -c '</dev/tcp/127.0.0.1/{PGDOG_PORT}'"],
                 interval_seconds=2,
                 timeout_seconds=2,
                 retries=15,

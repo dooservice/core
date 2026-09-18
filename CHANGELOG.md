@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.41.0] — 2026-09-18
+
+### Fixed
+- **PgDog salía siempre como «unhealthy» estando sano.** Su comprobación de salud usaba
+  `nc`, que su imagen no trae, así que fallaba cada dos segundos desde el primer arranque.
+  Ahora abre el puerto con bash, que sí está.
+- **Postgres mataba las conexiones del pool.** Tenía `idle_session_timeout` en diez
+  minutos, y como todo el mundo llega a través de PgDog, lo que cerraba eran conexiones
+  agrupadas que estaban haciendo su trabajo —con el error saliendo por donde no debe: a
+  quien pregunte después, que es Odoo (`FATAL 57P05 terminating connection due to
+  idle-session timeout`)—. Queda desactivado; el pooler es quien decide la vida de sus
+  conexiones. `idle_in_transaction_session_timeout` y `statement_timeout` no cambian.
+
 ## [1.40.0] — 2026-09-18
 
 ### Fixed
