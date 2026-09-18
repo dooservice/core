@@ -18,7 +18,7 @@ from dooservice_models import (
     ExecStatus,
 )
 
-from .errors import DockerSocketUnavailableError
+from .errors import DockerSocketUnavailableError, ImagePullFailedError
 from .payload import container_spec_to_kwargs, volumes_to_payload
 from .stream import ExecStream, LogStream
 
@@ -30,7 +30,20 @@ class DockerClient:
         self.docker = docker_client or docker.from_env()
 
     async def pull_image(self, image: str) -> None:
-        await asyncio.to_thread(self.docker.images.pull, image)
+        """Downloads an image, and says why when it cannot.
+
+        The progress stream is read rather than ignored: that is where the daemon puts
+        the reason —no route to the registry, a name that does not resolve, a tag that
+        is not there— before answering, unhelpfully, that the image does not exist.
+        """
+        await asyncio.to_thread(self.pull_and_report, image)
+
+    def pull_and_report(self, image: str) -> None:
+        repository, _, tag = image.rpartition(":")
+        for line in self.docker.api.pull(repository or image, tag=tag or "latest", stream=True, decode=True):
+            reason = line.get("error")
+            if reason:
+                raise ImagePullFailedError(image, str(reason))
 
     async def create_container(self, spec: ContainerSpec) -> str:
         kwargs = container_spec_to_kwargs(spec)

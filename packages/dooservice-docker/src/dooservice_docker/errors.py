@@ -17,3 +17,16 @@ class DockerSocketUnavailableError(DockerError):
 
     def __init__(self, host: str) -> None:
         super().__init__(f"interactive exec needs a local unix socket, and Docker is at {host}")
+
+
+class ImagePullFailedError(DockerError):
+    """What the registry or the network actually said.
+
+    Docker reports a failed pull inside the progress stream and then answers that the
+    image is not there, so the error that reaches somebody installing a server reads
+    «No such image» when the truth was a name that does not resolve, a daemon with no
+    route out or a registry that refused. This carries the real sentence.
+    """
+
+    def __init__(self, image: str, reason: str) -> None:
+        super().__init__(f"could not pull {image}: {reason}")

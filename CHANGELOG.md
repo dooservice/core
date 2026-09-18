@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.40.0] — 2026-09-18
+
+### Fixed
+- **Una descarga de imagen fallida decía «No such image».** La librería de Docker se comía
+  los errores del proceso de descarga y después preguntaba por la imagen: como no había
+  traído nada, respondía que no existe. Quien instalaba un servidor leía que falta una
+  imagen que sí está publicada, en lugar del motivo real —un DNS que el demonio no puede
+  usar, una VPN por delante, un registro que rechaza—. Ahora se lee ese flujo y el error
+  lleva la frase literal del demonio.
+
 ## [1.39.0] — 2026-09-18
 
 ### Removed
