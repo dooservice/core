@@ -127,11 +127,12 @@ class OdooRoutingLabels:
                     f"traefik.http.routers.{longpolling_prefix}.rule": f"{host} && (PathPrefix(`/websocket`) || PathPrefix(`/longpolling`))",
                     f"traefik.http.routers.{longpolling_prefix}.entrypoints": "websecure",
                     f"traefik.http.routers.{longpolling_prefix}.tls": "true",
-                    f"traefik.http.routers.{longpolling_prefix}.tls.certresolver": certresolver,
                     f"traefik.http.routers.{longpolling_prefix}.service": self.longpolling_service,
                     f"traefik.http.routers.{longpolling_prefix}.priority": "200",
                 }
             )
+            if not self.certificates_from_file:
+                labels[f"traefik.http.routers.{longpolling_prefix}.tls.certresolver"] = certresolver
         return labels
 
     def http_only_router(self, prefix: str, host: str) -> dict[str, str]:

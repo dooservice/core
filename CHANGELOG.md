@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.42.0] — 2026-09-18
+
+### Fixed
+- **Un entorno con workers no respondía en un servidor privado.** Las etiquetas del
+  contenedor omitían el `certresolver` en sus routers salvo en el de long polling, que
+  seguía nombrando `letsencrypt` —un resolver que en modo privado no existe, porque el
+  certificado llega por fichero—. Traefik descarta sin ruido un router que nombra un
+  resolver que no tiene, así que el entorno se quedaba sin ruta y la petición HTTPS
+  moría por tiempo de espera. El test que cubría esto usaba un entorno sin workers, que
+  es justo el caso en el que ese router no se genera.
+
 ## [1.41.0] — 2026-09-18
 
 ### Fixed

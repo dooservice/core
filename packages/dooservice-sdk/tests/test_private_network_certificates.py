@@ -141,16 +141,20 @@ class TestRoutingLabels:
             name="northwind",
             project_id="p1",
             mode=EnvironmentMode.PRODUCTION,
-            config=EnvironmentConfig(primary_domain="northwind.interno.dooservice.sh"),
+            config=EnvironmentConfig(primary_domain="northwind.interno.dooservice.sh", base_workers=2),
         )
         return OdooRoutingLabels(
             environment, "dooservice", tls_enabled=True, certificates_from_file=from_file,
         ).build()
 
     def test_a_private_server_names_no_resolver(self) -> None:
+        """Every router, including the one for long polling: Traefik drops a router that
+        names a resolver it does not have, and drops it quietly, so an environment with
+        workers answered nothing at all while its neighbours worked."""
         labels = self.labels(from_file=True)
 
         assert labels["traefik.http.routers.northwind.tls"] == "true"
+        assert labels["traefik.http.routers.northwind-lp.tls"] == "true"
         assert not [key for key in labels if key.endswith(".tls.certresolver")]
 
     def test_a_reachable_server_still_names_one(self) -> None:
