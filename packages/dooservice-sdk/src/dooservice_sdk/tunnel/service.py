@@ -97,8 +97,23 @@ class TunnelService:
             "persistent-keepalive", str(HANDSHAKE_EVERY_SECONDS),
         )
         await self.run("ip", "link", "set", "up", "dev", self.interface)
+        await self.route_to_relay(tunnel_ip)
         log.info("Tunnel up: %s answers at %s through %s", tunnel_ip, endpoint, self.interface)
         return {"tunnel_ip": tunnel_ip, "endpoint": endpoint, "interface": self.interface}
+
+    async def route_to_relay(self, tunnel_ip: str) -> None:
+        """Send replies to the relay back through the tunnel.
+
+        `wg set` configures a peer and nothing else — unlike `wg-quick`, it adds
+        no routes — and the address on this interface is a `/32`, so it creates
+        none either. Without this the server answers the relay through its
+        default gateway, which on somebody's office network means the reply
+        walks into their router and is never seen again: the handshake works,
+        the tunnel looks up, and every connection through it times out.
+        """
+        await self.run(
+            "ip", "route", "replace", f"{self.relay_address(tunnel_ip)}/32", "dev", self.interface,
+        )
 
     async def disconnect(self) -> dict:
         """Take the interface down and keep the key.

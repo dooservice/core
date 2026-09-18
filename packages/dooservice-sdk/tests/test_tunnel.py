@@ -114,6 +114,17 @@ class TestDialling:
         assert service.ran("wg", "set", service.interface, "peer", "olderKey=", "remove")
         assert service.ran("wg", "set", service.interface, "peer", "newRelayKey=")
 
+    async def test_replies_go_back_through_the_tunnel(self, tmp_path: Path) -> None:
+        """`wg set` adds no routes and a /32 address creates none, so without an
+        explicit route the server answers the relay through its default gateway:
+        the handshake works, the tunnel looks up, and every connection through it
+        times out somewhere inside the customer's network."""
+        service = Recorder(tmp_path)
+
+        await service.connect("relayKey=", "203.0.113.9:51820", "10.80.0.7")
+
+        assert service.ran("ip", "route", "replace", "10.80.0.1/32", "dev", service.interface)
+
     async def test_the_interface_is_made_when_it_is_not_there(self, tmp_path: Path) -> None:
         service = Recorder(tmp_path, exists=False)
 

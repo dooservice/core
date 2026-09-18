@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.44.0] — 2026-09-18
+
+### Fixed
+- **El túnel se levantaba y no pasaba nada por él.** `wg set` no crea rutas —a diferencia
+  de `wg-quick`— y la dirección de la interfaz es una `/32`, que tampoco crea ninguna, así
+  que el servidor respondía al relé por su puerta de enlace por defecto: el saludo
+  funcionaba, el túnel parecía sano y toda conexión a través de él agotaba el tiempo
+  dentro de la red del cliente. Ahora se añade la ruta hacia el relé por la interfaz del
+  túnel.
+
 ## [1.43.0] — 2026-09-18
 
 ### Added
