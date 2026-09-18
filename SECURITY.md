@@ -4,7 +4,7 @@
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Please report security issues via email to **dev@contoso.com**.
+Please report security issues via email to **soporte@contoso.com**.
 
 Include:
 - Description of the vulnerability
