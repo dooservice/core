@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
+from .handlers.cases import CaseTurnJob
 from .handlers.configuration import ConfigDiffJob, ConfigSnapshotJob, ScriptRunJob
 from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
@@ -40,6 +41,7 @@ JOBS: dict[str, type] = {
     "env.rebuild":         EnvRebuild,
     "env.rollback":        EnvRollback,
     "env.logs":            EnvLogs,
+    "case.turn":           CaseTurnJob,
     "config.snapshot":     ConfigSnapshotJob,
     "config.diff":         ConfigDiffJob,
     "tests.run":           ScriptRunJob,

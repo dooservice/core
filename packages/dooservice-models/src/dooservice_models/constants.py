@@ -174,3 +174,11 @@ BRIDGE_CALLABLE_METHODS = (
     "button_draft",
     "button_cancel",
 )
+
+CASE_RUNNER_IMAGE = "ghcr.io/dooservice/dooservice-case-runner:1"
+CASE_RUNNER_MEMORY_LIMIT = "768m"
+CASE_RUNNER_NANO_CPUS = 1_000_000_000
+CASE_RUNNER_PIDS_LIMIT = 64
+CASE_RUNNER_TMPFS = {"/tmp": "size=64m,nosuid,nodev,mode=1777"}
+CASE_TURN_MAX_SECONDS = 15 * 60
+CASE_EVENT_SUBJECT = "dooservice.case.{case_id}.evt"

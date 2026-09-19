@@ -1,3 +1,12 @@
+from .cases import (
+    AiCaseTurnArgs,
+    CaseContext,
+    CaseEvent,
+    CaseEventType,
+    RuleBundle,
+    ToolAnswer,
+    ToolRequest,
+)
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .errors import (
     AgentNotRegisteredError,
@@ -87,6 +96,7 @@ from .web_messages import (
 __all__ = [
     "AgentInitOuter",
     "AgentNotRegisteredError",
+    "AiCaseTurnArgs",
     "AuthError",
     "AuthenticatedMessage",
     "BackupCreateArgs",
@@ -96,6 +106,9 @@ __all__ = [
     "BackupPolicyUpdateArgs",
     "BackupRestoreArgs",
     "BackupRetentionArgs",
+    "CaseContext",
+    "CaseEvent",
+    "CaseEventType",
     "ChallengeMessage",
     "ChallengeResponseMessage",
     "ConfigDiffArgs",
@@ -145,11 +158,14 @@ __all__ = [
     "QueryDeploymentsArgs",
     "QueryEnvironmentsArgs",
     "ReplayAttackError",
+    "RuleBundle",
     "SnapshotRef",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",
     "TestsRunArgs",
+    "ToolAnswer",
+    "ToolRequest",
     "TunnelConfigureArgs",
     "TunnelConnectArgs",
     "TunnelForgetArgs",

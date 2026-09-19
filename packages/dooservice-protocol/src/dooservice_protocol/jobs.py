@@ -36,6 +36,7 @@ class JobKind(StrEnum):
     QUERY_DB_HEALTH      = "query.db_health"
 
 
+    CASE_TURN            = "case.turn"
     CONFIG_SNAPSHOT      = "config.snapshot"
     CONFIG_DIFF          = "config.diff"
     TESTS_RUN            = "tests.run"
