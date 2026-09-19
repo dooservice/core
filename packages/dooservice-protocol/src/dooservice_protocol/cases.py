@@ -71,6 +71,21 @@ class AiCaseTurnArgs(msgspec.Struct):
     context: CaseContext = msgspec.field(default_factory=CaseContext)
 
 
+class ScriptDraftArgs(msgspec.Struct):
+    """Ask the model to write the test script of a pass, and nothing else.
+
+    No tools and no database: the operations and what they were for are enough to write
+    what would prove them, and the runner is still the only process that talks to a
+    provider.
+    """
+
+    provider:   str = "anthropic"
+    model:      str = ""
+    api_key:    str = ""
+    criteria:   str = ""
+    operations: list[dict] = msgspec.field(default_factory=list)
+
+
 class CaseEvent(msgspec.Struct, omit_defaults=True):
     """One line of what happened, as the browser and the thread both read it."""
 

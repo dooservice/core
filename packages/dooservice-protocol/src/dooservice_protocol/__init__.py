@@ -4,6 +4,7 @@ from .cases import (
     CaseEvent,
     CaseEventType,
     RuleBundle,
+    ScriptDraftArgs,
     ToolAnswer,
     ToolRequest,
 )
@@ -163,6 +164,7 @@ __all__ = [
     "QueryEnvironmentsArgs",
     "ReplayAttackError",
     "RuleBundle",
+    "ScriptDraftArgs",
     "SnapshotRef",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",

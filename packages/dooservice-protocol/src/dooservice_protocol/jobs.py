@@ -37,6 +37,7 @@ class JobKind(StrEnum):
 
 
     CASE_TURN            = "case.turn"
+    SCRIPT_DRAFT         = "script.draft"
     CONFIG_SNAPSHOT      = "config.snapshot"
     CONFIG_DIFF          = "config.diff"
     CONFIG_SWEEP         = "config.sweep"
