@@ -10,6 +10,7 @@ from dooservice_docker import DockerClient
 from .backup import BackupService, OrchestratorStorage
 from .bootstrap import Bootstrap, PgDogConfig, PostgresProvisioning
 from .config import Config
+from .configuration import ConfigurationService
 from .domains import DomainService
 from .environments import EnvironmentService
 from .git import GitService
@@ -75,6 +76,15 @@ class DooServiceSDK:
         """
         storage = OrchestratorStorage(self._config.orchestrator_url, self._config.nats_creds_path)
         return BackupService(self._docker, self._config.projects_dir, storage)
+
+    @property
+    def configuration(self) -> ConfigurationService:
+        """Photographs of an environment's configuration, and what lies between two of them.
+
+        Built per call like the other stateless services: what it holds is a directory,
+        and the bridges it opens live only as long as the job that asked for one.
+        """
+        return ConfigurationService.rooted_at(self._docker, self.environments, self._config.data_dir)
 
     @property
     def health(self) -> DatabaseHealth:

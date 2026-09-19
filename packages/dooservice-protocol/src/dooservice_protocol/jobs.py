@@ -36,6 +36,9 @@ class JobKind(StrEnum):
     QUERY_DB_HEALTH      = "query.db_health"
 
 
+    CONFIG_SNAPSHOT      = "config.snapshot"
+    CONFIG_DIFF          = "config.diff"
+    TESTS_RUN            = "tests.run"
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
     DOMAIN_REMOVE        = "domain.remove"
@@ -206,6 +209,37 @@ class DomainVerifyArgs(msgspec.Struct):
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
+
+
+class ConfigSnapshotArgs(msgspec.Struct):
+    """Photograph one environment's configuration and keep it on its own server.
+
+    What comes back is what the orchestrator may hold: how big the photograph is, what it
+    could not look at and a digest that says whether anything moved. The rows themselves
+    stay where the data is.
+    """
+
+    environment_id: str
+    purpose:        str = ""
+
+
+class ConfigDiffArgs(msgspec.Struct):
+    """Two photographs of the same environment, by the identifiers the server gave them."""
+
+    environment_id: str
+    before:         str
+    after:          str
+
+
+class TestsRunArgs(msgspec.Struct):
+    """Run a test script against an environment, inside a transaction that is rolled back.
+
+    `production` is not a place, it is a promise: the same script runs the same way in
+    both, and neither is left with a record it did not have before.
+    """
+
+    environment_id: str
+    script:         dict = msgspec.field(default_factory=dict)
 
 
 class NatsCredentialsSetArgs(msgspec.Struct):

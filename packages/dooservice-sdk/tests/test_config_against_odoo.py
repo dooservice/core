@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from dooservice_sdk.bridge import BridgeMode, BridgeSession
-from dooservice_sdk.configuration import ConfigCatalog, ConfigSnapshotReader, DiffBuilder
+from dooservice_sdk.configuration import ConfigCatalog, ConfigSnapshotReader, DiffBuilder, ScriptRunner
 
 from .conftest import Odoo19
 
@@ -143,3 +143,50 @@ async def test_archiving_in_odoo_comes_out_as_archiving_and_not_as_a_deletion(od
     archived = [operation for operation in diff.operations if operation.model == "account.journal"]
     assert [operation.operation for operation in archived] == ["archive"]
     assert archived[0].key["code"] == "TMPJ"
+
+
+async def test_a_script_written_as_steps_runs_and_leaves_nothing_behind(odoo: Odoo19) -> None:
+    """The acceptance test of the test language: a consultant writes steps, not code, and
+    what those steps make disappears when the script ends."""
+    bridge = await BridgeSession.start(odoo.docker, odoo.spec(BridgeMode.TEST))
+    try:
+        report = await ScriptRunner(bridge).run(
+            {
+                "name": "A customer and the journal it pays into",
+                "steps": [
+                    {"given": {"model": "res.partner", "as": "customer", "values": {"name": "Scripted customer"}}},
+                    {"do": {"model": "res.partner", "write": {"ref": "SCRIPTED"}, "on": "customer"}},
+                    {"expect": {"model": "res.partner", "of": "customer", "field": "ref", "equals": "SCRIPTED"}},
+                    {"expect_count": {"model": "res.partner", "domain": [["ref", "=", "SCRIPTED"]], "equals": 1}},
+                ],
+            }
+        )
+        assert report.passed is True
+        assert [step.kind for step in report.steps] == ["given", "do", "expect", "expect_count"]
+
+        left = await bridge.call("expect_count", model="res.partner", domain=[["ref", "=", "SCRIPTED"]], equals=0)
+        assert left["ok"] is True
+    finally:
+        await bridge.close()
+
+
+async def test_a_script_that_asks_for_the_wrong_number_fails_where_it_failed(odoo: Odoo19) -> None:
+    bridge = await BridgeSession.start(odoo.docker, odoo.spec(BridgeMode.TEST))
+    try:
+        report = await ScriptRunner(bridge).run(
+            {
+                "name": "A company that is not called this",
+                "steps": [
+                    {"expect": {"model": "res.company", "key": {"xml_id": "base.main_company"}, "field": "name",
+                                "equals": "Not this company"}},
+                    {"expect_count": {"model": "res.company", "equals": 1}},
+                ],
+            }
+        )
+    finally:
+        await bridge.close()
+
+    assert report.passed is False
+    assert report.failed_at == 1
+    assert len(report.steps) == 1
+    assert report.steps[0].actual

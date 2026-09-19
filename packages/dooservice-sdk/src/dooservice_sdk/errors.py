@@ -144,3 +144,16 @@ class BridgeVerbNotAvailableError(BridgeError):
         self.verb = verb
         self.mode = mode
         super().__init__(f"{verb} is not a verb of a bridge opened in {mode} mode")
+
+
+class SnapshotNotFoundError(CoreError):
+    def __init__(self, environment_id: str, snapshot_id: str) -> None:
+        self.environment_id = environment_id
+        self.snapshot_id = snapshot_id
+        super().__init__(f"environment {environment_id} has no snapshot {snapshot_id}")
+
+
+class ScriptStepError(CoreError):
+    def __init__(self, position: int, detail: str) -> None:
+        self.position = position
+        super().__init__(f"step {position} of the script is not one this bridge can run: {detail}")
