@@ -20,7 +20,7 @@ from .handlers.env import (
 from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup, SubmoduleSync
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
-from .handlers.passes import ConfigSweepJob, PassRehearseJob
+from .handlers.passes import ConfigSweepJob, PassApplyJob, PassRehearseJob
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
@@ -48,6 +48,7 @@ JOBS: dict[str, type] = {
     "config.diff":         ConfigDiffJob,
     "config.sweep":        ConfigSweepJob,
     "pass.rehearse":       PassRehearseJob,
+    "pass.apply":          PassApplyJob,
     "tests.run":           ScriptRunJob,
     "project_key.setup":    ProjectKeySetup,
     "submodule_key.setup":  SubmoduleKeySetup,

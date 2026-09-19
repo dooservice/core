@@ -124,3 +124,43 @@ async def test_a_natural_key_that_matches_two_records_refuses_on_a_real_database
         await session.close()
 
     assert "ambiguous" in str(raised.value)
+
+
+async def test_an_archived_record_is_found_again_and_restored(odoo: Odoo19) -> None:
+    """The rollback of an archive, against a database where archiving really hides a row.
+
+    An ordinary search stops seeing the record the moment it is archived, so a rollback
+    that looked for it the usual way would report that the thing it just archived does
+    not exist.
+    """
+    session = await BridgeSession.start(odoo.docker, odoo.spec(BridgeMode.APPLY))
+    try:
+        await session.call("create", model="res.partner", values={"name": "Bridge Archive"})
+        await session.call("archive", model="res.partner", key={"name": "Bridge Archive"})
+
+        peeked = await session.call("peek", model="res.partner", key={"name": "Bridge Archive"}, fields=["ref"])
+        assert peeked["found"] is True
+        assert peeked["values"]["active"] is False
+
+        restored = await session.call("restore", model="res.partner", key={"name": "Bridge Archive"})
+        assert restored["restored"] is True
+
+        again = await session.call("peek", model="res.partner", key={"name": "Bridge Archive"}, fields=["ref"])
+        assert again["values"]["active"] is True
+    finally:
+        await session.close()
+
+
+async def test_a_peek_reports_the_value_that_is_there_now(odoo: Odoo19) -> None:
+    """What a drift check asks of production before writing a single row."""
+    session = await BridgeSession.start(odoo.docker, odoo.spec(BridgeMode.APPLY))
+    try:
+        await session.call("create", model="res.partner", values={"name": "Bridge Peek", "ref": "ONE"})
+
+        peeked = await session.call("peek", model="res.partner", key={"name": "Bridge Peek"}, fields=["ref"])
+        assert peeked["values"]["ref"] == "ONE"
+
+        missing = await session.call("peek", model="res.partner", key={"name": "Nobody Here"}, fields=["ref"])
+        assert missing == {"found": False, "reason": "not_found", "values": {}}
+    finally:
+        await session.close()

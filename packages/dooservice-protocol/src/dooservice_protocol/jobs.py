@@ -42,6 +42,7 @@ class JobKind(StrEnum):
     CONFIG_DIFF          = "config.diff"
     CONFIG_SWEEP         = "config.sweep"
     PASS_REHEARSE        = "pass.rehearse"  # noqa: S105
+    PASS_APPLY           = "pass.apply"  # noqa: S105
     TESTS_RUN            = "tests.run"
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
@@ -269,6 +270,23 @@ class PassRehearseArgs(msgspec.Struct):
     environment_id: str
     operations:     list[dict] = msgspec.field(default_factory=list)
     script:         dict = msgspec.field(default_factory=dict)
+
+
+class PassApplyArgs(msgspec.Struct):
+    """Carry a signed pass into an environment that matters.
+
+    `rehearsal` is what the same operations did on the clone, and it is sent so the agent
+    can compare rather than be told the comparison already happened. `force` is the only
+    way past a record that moved since the capture, and it exists because the person who
+    signs is sometimes the person who made that change themselves.
+    """
+
+    environment_id: str
+    operations:     list[dict] = msgspec.field(default_factory=list)
+    script:         dict = msgspec.field(default_factory=dict)
+    rehearsal:      dict = msgspec.field(default_factory=dict)
+    backup:         bool = True
+    force:          bool = False
 
 
 class TestsRunArgs(msgspec.Struct):

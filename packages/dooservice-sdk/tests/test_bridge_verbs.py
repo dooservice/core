@@ -66,6 +66,9 @@ class FakeModel:
     def fields_get(self) -> dict:
         return self.fields
 
+    def with_context(self, **context) -> FakeModel:
+        return self
+
     def search_read(self, domain, fields, offset: int = 0, limit: int = 0, order: str = "") -> list:
         self.asked.append({"domain": domain, "fields": list(fields), "limit": limit, "offset": offset, "order": order})
         rows = [{name: row.get(name) for name in fields} for row in self.rows]
@@ -260,6 +263,57 @@ def test_archiving_a_model_without_an_active_field_is_refused() -> None:
         verbs.archive("account.tax", key={"name": "IGV 10%"})
 
     assert raised.value.kind == "not_archivable"
+
+
+def journals() -> FakeModel:
+    return FakeModel(
+        "account.journal",
+        {
+            "id": {"type": "integer", "store": True, "string": "ID"},
+            "code": {"type": "char", "store": True, "string": "Code"},
+            "name": {"type": "char", "store": True, "string": "Name"},
+            "active": {"type": "boolean", "store": True, "string": "Active"},
+        },
+        [{"id": 1, "code": "PTTY", "name": "Petty cash", "active": True}],
+    )
+
+
+def test_a_peek_says_what_a_record_holds_without_changing_it() -> None:
+    """What production is asked before it is written to, and the whole of the drift check."""
+    model = journals()
+    verbs, _ = bridge("apply", {"account.journal": model})
+
+    answer = verbs.peek("account.journal", key={"code": "PTTY"}, fields=["name"])
+
+    assert answer == {"found": True, "id": 1, "values": {"name": "Petty cash", "active": True}}
+    assert model.written == []
+
+
+def test_a_peek_at_a_record_that_is_not_there_is_an_answer_rather_than_an_error() -> None:
+    verbs, _ = bridge("apply", {"account.journal": journals()})
+
+    answer = verbs.peek("account.journal", key={"code": "BANK"}, fields=["name"])
+
+    assert answer == {"found": False, "reason": "not_found", "values": {}}
+
+
+def test_an_archive_is_undone_by_a_restore() -> None:
+    """A rollback has to reach a record that archiving made invisible to an ordinary search."""
+    model = journals()
+    verbs, _ = bridge("apply", {"account.journal": model})
+
+    verbs.archive("account.journal", key={"code": "PTTY"})
+    answer = verbs.restore("account.journal", key={"code": "PTTY"})
+
+    assert answer == {"id": 1, "restored": True}
+    assert model.by_id[1]["active"] is True
+
+
+def test_a_read_bridge_can_neither_peek_nor_restore() -> None:
+    _, table = bridge("read", {"account.journal": journals()})
+
+    assert "peek" not in table
+    assert "restore" not in table
 
 
 def test_an_expectation_compares_with_the_tolerance_it_was_given() -> None:

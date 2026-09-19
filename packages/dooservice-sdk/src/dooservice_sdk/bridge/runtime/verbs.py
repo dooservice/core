@@ -272,16 +272,18 @@ class WriteVerbs(ReadVerbs):
         table.update(
             {
                 "resolve_key": self.resolve_key,
+                "peek": self.peek,
                 "create": self.create,
                 "write": self.write,
                 "archive": self.archive,
+                "restore": self.restore,
                 "install_modules": self.install_modules,
             }
         )
         return table
 
-    def resolve_key(self, model: str, key: dict) -> dict:
-        records = self.records(model)
+    def resolve_key(self, model: str, key: dict, archived: bool = False) -> dict:
+        records = self.records(model, {"active_test": False} if archived else None)
         if "xml_id" in key:
             found = self.xmlid(xml_id=key["xml_id"])
             if found["model"] != model:
@@ -324,13 +326,35 @@ class WriteVerbs(ReadVerbs):
         read.pop("id", None)
         return Plain.value(read)
 
-    def locate(self, model: str, key: dict | None = None, record_id: int = 0):
+    def locate(self, model: str, key: dict | None = None, record_id: int = 0, archived: bool = False):
+        if archived:
+            return self.records(model, {"active_test": False}).browse(
+                self.resolve_key(model, key or {}, archived=True)["id"]
+            )
         if record_id:
             record = self.records(model).browse(record_id)
             if not record.exists():
                 raise VerbError("not_found", f"{model} {record_id} does not exist")
             return record
         return self.records(model).browse(self.resolve_key(model, key or {})["id"])
+
+    def peek(self, model: str, key: dict | None = None, fields: list | None = None) -> dict:
+        """What a record holds right now, or that it is not there.
+
+        Asked before production is written to, of every record a pass is about to touch:
+        a value that already moved since the pass was captured is somebody else's work,
+        and stepping on it silently is the one thing this whole path exists to prevent.
+        """
+        try:
+            record = self.locate(model, key, archived=True)
+        except VerbError as error:
+            if error.kind in ("not_found", "ambiguous"):
+                return {"found": False, "reason": error.kind, "values": {}}
+            raise
+        values = self.snapshot(record, model, fields or [])
+        if "active" in record.fields_get():
+            values["active"] = bool(record.active)
+        return {"found": True, "id": record.id, "values": values}
 
     def create(self, model: str, values: dict) -> dict:
         record = self.records(model).create(self.resolved(values))
@@ -353,6 +377,14 @@ class WriteVerbs(ReadVerbs):
             raise VerbError("not_archivable", f"{model} has no active field, so it cannot be archived")
         record.write({"active": False})
         return {"id": record.id, "archived": True}
+
+    def restore(self, model: str, key: dict | None = None) -> dict:
+        """An archive, undone. What a rollback needs and nothing else uses."""
+        record = self.locate(model, key, archived=True)
+        if "active" not in record.fields_get():
+            raise VerbError("not_archivable", f"{model} has no active field, so it cannot be restored")
+        record.write({"active": True})
+        return {"id": record.id, "restored": True}
 
     def install_modules(self, names: list) -> dict:
         modules = self.env["ir.module.module"].search([("name", "in", list(names))])

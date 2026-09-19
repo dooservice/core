@@ -19,6 +19,7 @@ INSTALL_MODULES = "install_modules"
 CREATE = "create"
 UPDATE = "update"
 ARCHIVE = "archive"
+RESTORE = "restore"
 
 
 class StepOutcome(msgspec.Struct):
@@ -68,9 +69,7 @@ class Replay:
         try:
             answer = await self.run(kind, model, key, operation.get("values") or {})
         except BridgeVerbFailedError as error:
-            return StepOutcome(
-                position=position, operation=kind, model=model, ok=False, key=key, detail=str(error)
-            )
+            return StepOutcome(position=position, operation=kind, model=model, ok=False, key=key, detail=str(error))
         return StepOutcome(
             position=position,
             operation=kind,
@@ -92,5 +91,7 @@ class Replay:
                 return await self.bridge.call("write", model=model, key=key, values=values)
             case "archive":
                 return await self.bridge.call("archive", model=model, key=key)
+            case "restore":
+                return await self.bridge.call("restore", model=model, key=key)
             case _:
                 raise BridgeVerbFailedError(kind, "unknown_operation", f"{kind} is not an operation of a pass")
