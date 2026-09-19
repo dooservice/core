@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 from dooservice_models import ODOO_ADDONS_DIR, ODOO_IMAGE
+from dooservice_protocol import SnapshotRef
 
 from ..bridge import BridgeMode, BridgeSession, BridgeSpec
 from ..environments import odoo
@@ -63,14 +64,17 @@ class ConfigurationService:
             await bridge.close()
         return self.store.keep(environment_id, snapshot, purpose)
 
-    def difference(self, environment_id: str, before: str, after: str) -> ConfigDiff:
+    def difference(self, before: SnapshotRef, after: SnapshotRef) -> ConfigDiff:
         """The operations between two photographs, worked out where they are kept.
 
         No bridge and no Odoo: two files and a catalogue are enough, which is why a diff
-        can be asked for again long after the environment it describes has changed.
+        can be asked for again long after the environment it describes has changed — and
+        why the two photographs do not have to be of the same environment. What separates
+        a space from production is the same question as what separates an environment
+        from itself an hour ago.
         """
-        start = self.store.load(environment_id, before)
-        end = self.store.load(environment_id, after)
+        start = self.store.load(before.environment_id, before.snapshot_id)
+        end = self.store.load(after.environment_id, after.snapshot_id)
         return DiffBuilder(ConfigCatalog.for_version(end.odoo_version)).between(start, end)
 
     async def check(self, environment_id: str, script: dict) -> ScriptReport:

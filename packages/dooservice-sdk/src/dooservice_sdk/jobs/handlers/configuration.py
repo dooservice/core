@@ -25,7 +25,7 @@ class ConfigSnapshotJob:
 class ConfigDiffJob:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, ConfigDiffArgs)
-        diff = ctx.sdk.configuration.difference(args.environment_id, args.before, args.after)
+        diff = ctx.sdk.configuration.difference(args.before, args.after)
         return msgspec.to_builtins(diff)
 
 

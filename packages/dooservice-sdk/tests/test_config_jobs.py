@@ -38,8 +38,8 @@ class FakeConfiguration:
             purpose=purpose,
         )
 
-    def difference(self, environment_id: str, before: str, after: str) -> ConfigDiff:
-        self.asked.append({"difference": environment_id, "before": before, "after": after})
+    def difference(self, before, after) -> ConfigDiff:
+        self.asked.append({"difference": before.environment_id, "before": before, "after": after})
         return ConfigDiff(
             operations=[
                 ConfigOperation(
@@ -91,14 +91,20 @@ async def test_a_snapshot_answers_with_its_name_and_its_size_and_nothing_else() 
 
 
 async def test_a_diff_answers_with_operations_a_person_can_read() -> None:
-    ctx, sdk = context({"environment_id": ENVIRONMENT, "before": "one", "after": "two"})
+    ctx, sdk = context(
+        {
+            "before": {"environment_id": ENVIRONMENT, "snapshot_id": "one"},
+            "after": {"environment_id": "other", "snapshot_id": "two"},
+        }
+    )
 
     answer = await JOBS["config.diff"]().run(ctx)
 
     assert answer["risk"] == "high"
     assert answer["operations"][0]["model"] == "account.journal"
     assert answer["operations"][0]["key"] == {"code": "PTTY"}
-    assert sdk.configuration.asked[0]["before"] == "one"
+    assert sdk.configuration.asked[0]["before"].snapshot_id == "one"
+    assert sdk.configuration.asked[0]["after"].environment_id == "other"
 
 
 async def test_a_test_run_answers_with_the_report_step_by_step() -> None:
@@ -118,7 +124,13 @@ async def test_the_dispatcher_knows_the_three_kinds_by_name() -> None:
     dispatcher = WorkflowDispatcher(sdk)
 
     taken = await dispatcher.handle_sync("config.snapshot", {"environment_id": ENVIRONMENT})
-    compared = await dispatcher.handle_sync("config.diff", {"environment_id": ENVIRONMENT, "before": "a", "after": "b"})
+    compared = await dispatcher.handle_sync(
+        "config.diff",
+        {
+            "before": {"environment_id": ENVIRONMENT, "snapshot_id": "a"},
+            "after": {"environment_id": ENVIRONMENT, "snapshot_id": "b"},
+        },
+    )
     checked = await dispatcher.handle_sync("tests.run", {"environment_id": ENVIRONMENT, "script": {"steps": []}})
 
     assert taken["digest"] == "deadbeef"

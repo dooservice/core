@@ -223,12 +223,23 @@ class ConfigSnapshotArgs(msgspec.Struct):
     purpose:        str = ""
 
 
-class ConfigDiffArgs(msgspec.Struct):
-    """Two photographs of the same environment, by the identifiers the server gave them."""
+class SnapshotRef(msgspec.Struct):
+    """One photograph, named by where it was taken and which one it is."""
 
     environment_id: str
-    before:         str
-    after:          str
+    snapshot_id:    str
+
+
+class ConfigDiffArgs(msgspec.Struct):
+    """Two photographs, which need not be of the same environment.
+
+    Comparing a space's environment with production is the same operation as comparing
+    an environment with itself an hour ago, and it is the one a consultant asks for
+    first: what is different between where I am working and what the customer is running.
+    """
+
+    before: SnapshotRef
+    after:  SnapshotRef
 
 
 class TestsRunArgs(msgspec.Struct):
