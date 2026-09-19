@@ -39,6 +39,8 @@ class JobKind(StrEnum):
     CASE_TURN            = "case.turn"
     CONFIG_SNAPSHOT      = "config.snapshot"
     CONFIG_DIFF          = "config.diff"
+    CONFIG_SWEEP         = "config.sweep"
+    PASS_REHEARSE        = "pass.rehearse"  # noqa: S105
     TESTS_RUN            = "tests.run"
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
@@ -241,6 +243,31 @@ class ConfigDiffArgs(msgspec.Struct):
 
     before: SnapshotRef
     after:  SnapshotRef
+
+
+class ConfigSweepArgs(msgspec.Struct):
+    """Ask a database what changed since a moment, model by model.
+
+    The photograph only looks at the catalogue. This looks at everything, so a session
+    that touched something the catalogue cannot repeat says so instead of producing a
+    pass that quietly leaves it out.
+    """
+
+    environment_id: str
+    since:          str
+
+
+class PassRehearseArgs(msgspec.Struct):
+    """Apply a pass to an environment and then prove it did what it was meant to.
+
+    The environment is the one to rehearse on — a clone of the day, made and thrown away
+    by whoever asked — and the script runs afterwards in a transaction that is rolled
+    back, so the rehearsal leaves the clone exactly as the pass left it.
+    """
+
+    environment_id: str
+    operations:     list[dict] = msgspec.field(default_factory=list)
+    script:         dict = msgspec.field(default_factory=dict)
 
 
 class TestsRunArgs(msgspec.Struct):
