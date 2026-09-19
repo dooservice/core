@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import logging
 
+from dooservice_transport import subjects
 import msgspec
 
-from dooservice_models import CASE_EVENT_SUBJECT
 from dooservice_protocol import AiCaseTurnArgs, CaseEvent
 
 from .masking import MaskRule
@@ -42,6 +42,6 @@ class CaseManager:
     async def announce(self, case_id: str, event: CaseEvent) -> None:
         """A browser that is not listening is not a failure: the thread keeps everything."""
         try:
-            await self.nc.publish(CASE_EVENT_SUBJECT.format(case_id=case_id), self.encoder.encode(event))
+            await self.nc.publish(subjects.case_evt(self.agent_id, case_id), self.encoder.encode(event))
         except Exception:
             log.warning("could not publish an event of case %s", case_id, exc_info=True)
