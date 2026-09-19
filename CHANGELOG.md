@@ -3,6 +3,39 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.45.0] — 2026-09-19
+
+### Added
+- **Un puente contra el ORM de Odoo.** Un contenedor por trabajo, construido con la imagen
+  del propio entorno y con su `odoo.conf` montado de solo lectura, que atiende órdenes JSON
+  por entrada y salida. Lo que puede hacer se decide al abrirlo: en modo lectura los verbos
+  que escriben no existen en el proceso, y cada llamada va dentro de un `SET TRANSACTION
+  READ ONLY`, así que una equivocación en el código tampoco alcanza la base.
+- **Fotografías de la configuración y su diferencia.** Un catálogo de 20 modelos, una foto
+  que se guarda en el servidor del cliente y una comparación que se calcula sobre dos
+  ficheros —sin Odoo y sin red—, de modo que dos entornos distintos pueden compararse
+  entre sí. Lo que sale son operaciones con claves naturales, que es lo único que viaja
+  entre bases de datos.
+- **Ensayo y aplicación de un pase.** El ensayo aplica las operaciones sobre un clon y
+  luego prueba el guion dentro de una transacción que se deshace. La aplicación copia la
+  base antes de nada, lee cada registro que va a tocar y se detiene si algo se movió desde
+  la captura, repite las operaciones, compara lo que hizo producción con lo que hizo el
+  ensayo y, si algo no cuadra, deshace paso a paso al revés con los valores que devolvió
+  cada escritura.
+- **Verbos `peek` y `restore` en el puente**: leer un registro sin tocarlo —incluido uno
+  archivado— y deshacer un archivado, que es lo que una reversión necesita y nada más usa.
+- **El turno de un caso y el borrador de un guion**, atendidos por el corredor de casos:
+  el modelo habla con el agente, el agente con el puente, y lo que sale de ahí son
+  referencias a registros, nunca sus filas.
+- **Barrido de lo no capturado**: qué se movió mientras la sesión estaba abierta en tablas
+  que el catálogo no mira, preguntado por SQL, porque una foto no puede contar lo que nunca
+  miró.
+
+### Fixed
+- **Un proceso sin terminal se abría con terminal.** `ExecStream` fijaba `Tty: True` al
+  arrancar, así que la salida enmarcada de Docker no llegaba entera y quien abría un
+  proceso no interactivo no recibía nada. Ahora `tty` viaja de punta a punta.
+
 ## [1.44.0] — 2026-09-18
 
 ### Fixed

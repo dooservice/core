@@ -120,20 +120,28 @@ class DockerClient:
         finally:
             await asyncio.to_thread(container.remove, force=True, v=True)
 
-    async def create_exec(self, container_id: str, command: list[str], environment: dict[str, str]) -> str:
-        """Prepare an interactive process with a terminal. Nothing runs until it is opened."""
+    async def create_exec(
+        self, container_id: str, command: list[str], environment: dict[str, str], tty: bool = True
+    ) -> str:
+        """Prepare an interactive process. Nothing runs until it is opened.
+
+        A terminal is what a person needs and what a protocol cannot use: with `tty`
+        Docker merges the two output streams and rewrites what passes through them, so a
+        process answering in lines of JSON asks for `tty=False` and gets them framed and
+        apart from whatever it wrote to stderr.
+        """
         created = await asyncio.to_thread(
             self.docker.api.exec_create,
             container_id,
             command,
             stdin=True,
-            tty=True,
+            tty=tty,
             environment=environment,
         )
         return created["Id"]
 
-    async def open_exec_stream(self, exec_id: str) -> ExecStream:
-        return await ExecStream.start(self.socket_path(), self.docker.api.api_version, exec_id)
+    async def open_exec_stream(self, exec_id: str, tty: bool = True) -> ExecStream:
+        return await ExecStream.start(self.socket_path(), self.docker.api.api_version, exec_id, tty)
 
     async def resize_exec(self, exec_id: str, cols: int, rows: int) -> None:
         """Only valid once the exec has started: before that there is no terminal to size."""
@@ -180,6 +188,7 @@ class DockerClient:
         nano_cpus: int,
         pids_limit: int,
         working_dir: str,
+        command: list[str] | None = None,
     ) -> str:
         """A long-lived container with nothing a process inside could escalate with.
 
@@ -190,6 +199,7 @@ class DockerClient:
         container = await asyncio.to_thread(
             self.docker.containers.run,
             image,
+            command=command,
             name=name,
             detach=True,
             user=user,

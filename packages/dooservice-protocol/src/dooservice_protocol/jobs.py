@@ -36,6 +36,14 @@ class JobKind(StrEnum):
     QUERY_DB_HEALTH      = "query.db_health"
 
 
+    CASE_TURN            = "case.turn"
+    SCRIPT_DRAFT         = "script.draft"
+    CONFIG_SNAPSHOT      = "config.snapshot"
+    CONFIG_DIFF          = "config.diff"
+    CONFIG_SWEEP         = "config.sweep"
+    PASS_REHEARSE        = "pass.rehearse"  # noqa: S105
+    PASS_APPLY           = "pass.apply"  # noqa: S105
+    TESTS_RUN            = "tests.run"
     ENV_LOGS             = "env.logs"
     DOMAIN_SET           = "domain.set"
     DOMAIN_REMOVE        = "domain.remove"
@@ -206,6 +214,90 @@ class DomainVerifyArgs(msgspec.Struct):
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
+
+
+class ConfigSnapshotArgs(msgspec.Struct):
+    """Photograph one environment's configuration and keep it on its own server.
+
+    What comes back is what the orchestrator may hold: how big the photograph is, what it
+    could not look at and a digest that says whether anything moved. The rows themselves
+    stay where the data is.
+    """
+
+    environment_id: str
+    purpose:        str = ""
+
+
+class SnapshotRef(msgspec.Struct):
+    """One photograph, named by where it was taken and which one it is."""
+
+    environment_id: str
+    snapshot_id:    str
+
+
+class ConfigDiffArgs(msgspec.Struct):
+    """Two photographs, which need not be of the same environment.
+
+    Comparing a space's environment with production is the same operation as comparing
+    an environment with itself an hour ago, and it is the one a consultant asks for
+    first: what is different between where I am working and what the customer is running.
+    """
+
+    before: SnapshotRef
+    after:  SnapshotRef
+
+
+class ConfigSweepArgs(msgspec.Struct):
+    """Ask a database what changed since a moment, model by model.
+
+    The photograph only looks at the catalogue. This looks at everything, so a session
+    that touched something the catalogue cannot repeat says so instead of producing a
+    pass that quietly leaves it out.
+    """
+
+    environment_id: str
+    since:          str
+
+
+class PassRehearseArgs(msgspec.Struct):
+    """Apply a pass to an environment and then prove it did what it was meant to.
+
+    The environment is the one to rehearse on — a clone of the day, made and thrown away
+    by whoever asked — and the script runs afterwards in a transaction that is rolled
+    back, so the rehearsal leaves the clone exactly as the pass left it.
+    """
+
+    environment_id: str
+    operations:     list[dict] = msgspec.field(default_factory=list)
+    script:         dict = msgspec.field(default_factory=dict)
+
+
+class PassApplyArgs(msgspec.Struct):
+    """Carry a signed pass into an environment that matters.
+
+    `rehearsal` is what the same operations did on the clone, and it is sent so the agent
+    can compare rather than be told the comparison already happened. `force` is the only
+    way past a record that moved since the capture, and it exists because the person who
+    signs is sometimes the person who made that change themselves.
+    """
+
+    environment_id: str
+    operations:     list[dict] = msgspec.field(default_factory=list)
+    script:         dict = msgspec.field(default_factory=dict)
+    rehearsal:      dict = msgspec.field(default_factory=dict)
+    backup:         bool = True
+    force:          bool = False
+
+
+class TestsRunArgs(msgspec.Struct):
+    """Run a test script against an environment, inside a transaction that is rolled back.
+
+    `production` is not a place, it is a promise: the same script runs the same way in
+    both, and neither is left with a record it did not have before.
+    """
+
+    environment_id: str
+    script:         dict = msgspec.field(default_factory=dict)
 
 
 class NatsCredentialsSetArgs(msgspec.Struct):

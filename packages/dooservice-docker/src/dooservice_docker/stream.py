@@ -28,9 +28,15 @@ class ExecStream:
         self.writer = writer
 
     @classmethod
-    async def start(cls, socket_path: str, api_version: str, exec_id: str) -> ExecStream:
+    async def start(cls, socket_path: str, api_version: str, exec_id: str, tty: bool = True) -> ExecStream:
+        """Open the process and keep both ends of it.
+
+        `tty` has to say the same thing it said when the process was created: Docker
+        decides how to hand the output over from this flag, and a stream that was framed
+        because the process has no terminal, opened as if it had one, delivers nothing.
+        """
         reader, writer = await asyncio.open_unix_connection(socket_path)
-        body = json.dumps({"Detach": False, "Tty": True}).encode()
+        body = json.dumps({"Detach": False, "Tty": tty}).encode()
         request = (
             f"POST /v{api_version}/exec/{exec_id}/start HTTP/1.1\r\n"
             "Host: docker\r\n"
