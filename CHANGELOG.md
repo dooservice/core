@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.50.0] — 2026-09-20
+
+### Changed
+- **La clave de un submódulo lleva el nombre del proyecto**, como la del repositorio
+  principal: `dooservice-<proyecto>`. Es lo que se lee en la lista de claves de despliegue
+  de GitHub, y "dooservice-submodule" no decía de quién era ni distinguía una de otra.
+
 ## [1.49.3] — 2026-09-20
 
 ### Fixed

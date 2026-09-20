@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pygit2
 import pytest
 
+from dooservice_sdk.git import GitService
 from dooservice_sdk.git.addons import module_names
 from dooservice_sdk.git.repos import (
     RepoAccess,
@@ -143,3 +144,15 @@ async def test_an_ssh_address_is_answered_by_the_key(tmp_path: Path) -> None:
     answer = await probe("git@github.com:OCA/web.git", key=key)
 
     assert answer.access is RepoAccess.REACHABLE
+
+
+def test_a_key_says_which_project_it_belongs_to(tmp_path: Path) -> None:
+    """Es lo que se lee en la lista de claves de despliegue de GitHub. Con varias
+    instaladas, "dooservice-submodule" no distinguía una de otra."""
+    service = GitService(tmp_path)
+
+    project = service.setup_project_key("acme")
+    submodule = service.setup_submodule_key("acme", "git@github.com:acme/mine.git")
+
+    assert project["public_key"].endswith("dooservice-acme")
+    assert submodule["public_key"].endswith("dooservice-acme")

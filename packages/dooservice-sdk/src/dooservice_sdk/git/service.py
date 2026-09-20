@@ -94,8 +94,14 @@ class GitService:
         )
 
     def setup_submodule_key(self, project_name: str, repo_url: str) -> dict[str, str]:
+        """La clave con la que este proyecto lee un repositorio suyo.
+
+        Lleva el nombre del proyecto, como la del repositorio principal: es lo que se ve
+        en la lista de claves de despliegue de GitHub, y "dooservice-submodule" no decía
+        de quién era ni servía para reconocerla entre varias.
+        """
         key_dir = self.submodule_key_dir(project_name, repo_url)
-        result  = self.generate_key(key_dir, "dooservice-submodule")
+        result  = self.generate_key(key_dir, f"dooservice-{project_name}")
         (key_dir / "url.txt").write_text(repo_url)
         return result
 
