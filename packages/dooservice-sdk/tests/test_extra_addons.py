@@ -168,5 +168,7 @@ def test_a_repository_is_described_the_way_the_job_describes_one() -> None:
     servidor del cliente, donde nadie lo vio hasta que pulsó el botón."""
     addon = ExtraAddon("https://github.com/OCA/web", "17.0", "oca-web-1234abcd")
 
-    assert addon.key_path is None
+    assert (addon.url, addon.branch, addon.slug) == (
+        "https://github.com/OCA/web", "17.0", "oca-web-1234abcd",
+    )
     assert addon.directory == "oca-web-1234abcd"

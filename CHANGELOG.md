@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.54.0] — 2026-09-20
+
+### Changed
+- **Cada lista de addons tiene un transporte y una credencial, y solo una.** Un submódulo
+  del repositorio del cliente se lee por SSH con su clave de despliegue; un repositorio
+  que añade la plataforma se lee por HTTPS, con nada si es público y con la cuenta del
+  proyecto si no. Mezclarlos era lo que hacía falta explicar, y ya no hay nada que
+  explicar: desaparecen el token de los submódulos, las claves de los añadidos y el
+  `key_path` que los ponía en el mismo saco.
+
 ## [1.53.0] — 2026-09-20
 
 ### Fixed

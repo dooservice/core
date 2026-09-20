@@ -30,14 +30,12 @@ log = logging.getLogger(__name__)
 class ExtraAddon(msgspec.Struct):
     """A repository to check out, exactly as the job that asked for it describes one.
 
-    The fields and their order are the job's —`url`, `branch`, `slug`— because that is
-    how it arrives; a `key_path` is only ever set here, by whoever already has the key.
+    The fields and their order are the job's: `url`, `branch`, `slug`.
     """
 
     url: str
     branch: str = ""
     slug: str = ""
-    key_path: Path | None = None
 
     @property
     def directory(self) -> str:
@@ -78,23 +76,23 @@ class ExtraAddons:
             if entry.is_dir() and entry.name not in keep:
                 shutil.rmtree(entry, ignore_errors=True)
 
-        keys = self.git.load_submodule_keys(project_name)
         return [
-            await asyncio.to_thread(self.checkout, root / addon.directory, addon, keys, token)
+            await asyncio.to_thread(self.checkout, root / addon.directory, addon, token)
             for addon in wanted
         ]
 
-    def checkout(
-        self, target: Path, addon: ExtraAddon, keys: dict[str, Path], token: str = ""
-    ) -> ExtraAddonResult:
+    def checkout(self, target: Path, addon: ExtraAddon, token: str = "") -> ExtraAddonResult:
         """Cloned when it is not there, reset onto the remote when it is.
+
+        Read over HTTPS with nothing when it is public and with the project's account when
+        it is not, which is all these can be: a deploy key belongs to a submodule of the
+        customer's own repository, and it could not authenticate here anyway.
 
         Nobody edits this working copy, so there is nothing to merge.
         """
         if not self.git.may_fetch(addon.url):
             return ExtraAddonResult(addon.url, ok=False, detail=repos.UNREADABLE_ADDRESS)
-        key = addon.key_path or keys.get(addon.url)
-        callbacks = repos.credentials(key, "" if key else token, addon.url)
+        callbacks = repos.credentials(token=token, url=addon.url)
         try:
             repository = self.bring_in(target, addon, callbacks)
         except (pygit2.GitError, KeyError, TypeError, ValueError) as error:

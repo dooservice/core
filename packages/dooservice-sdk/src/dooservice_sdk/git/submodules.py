@@ -29,8 +29,14 @@ class Submodules:
     def __init__(self, git: GitService) -> None:
         self.git = git
 
-    async def update(self, repo: pygit2.Repository, project_name: str, token: str = "") -> list[str]:
-        """Check out every submodule. What comes back is the ones nobody could read."""
+    async def update(self, repo: pygit2.Repository, project_name: str) -> list[str]:
+        """Check out every submodule. What comes back is the ones nobody could read.
+
+        A submodule is read over SSH with a deploy key — its own or the project's — and
+        with nothing at all when it is public. An account token is not among the options
+        because a token cannot authenticate over SSH: offering one raised
+        `invalid credential type` and took the whole checkout down with it.
+        """
         keys = self.git.load_submodule_keys(project_name)
         pending: list[str] = []
 
@@ -42,28 +48,21 @@ class Submodules:
                 log.warning("submodule %s of %s is not an address we accept", url, project_name)
                 pending.append(url)
                 continue
-            if not await self.checked_out(repo, submodule.path, self.ways_in(url, keys, project_name, token), url):
+            if not await self.checked_out(repo, submodule.path, self.ways_in(url, keys, project_name), url):
                 pending.append(url)
         return pending
 
-    def ways_in(
-        self, url: str, keys: dict[str, Path], project_name: str, token: str
-    ) -> list[tuple[Path | None, str]]:
+    def ways_in(self, url: str, keys: dict[str, Path], project_name: str) -> list[Path | None]:
         """What to try for this submodule, from the least privileged to the most.
 
         Nothing at all, because a public submodule needs no credential. Then the key of
-        that submodule and the key of the project, each of which opens one repository.
-        The account token comes last and only if it was sent: it opens everything that
-        account sees, and that is not a thing to reach for first.
+        that submodule and the key of the project, each of which opens one repository and
+        nothing else.
         """
-        ways: list[tuple[Path | None, str]] = [(None, ""), (keys.get(url), "")]
-        ways.append((self.git.project_key_path(project_name), ""))
-        if token:
-            ways.append((None, token))
-        return ways
+        return [None, keys.get(url), self.git.project_key_path(project_name)]
 
     async def checked_out(
-        self, repo: pygit2.Repository, path: str, ways: list[tuple[Path | None, str]], url: str = ""
+        self, repo: pygit2.Repository, path: str, ways: list[Path | None], url: str = ""
     ) -> bool:
         """Try each credential and stop at the first that brings the submodule in.
 
@@ -72,13 +71,13 @@ class Submodules:
         environment starts from.
         """
         Path(repo.workdir, path).mkdir(parents=True, exist_ok=True)
-        for key, token in dict.fromkeys(ways):
+        for key in dict.fromkeys(ways):
             try:
                 await asyncio.to_thread(
                     repo.submodules.update,
                     [path],
                     True,
-                    repos.credentials(key, token, url),
+                    repos.credentials(key, url=url),
                     self.git.depth,
                 )
             except (pygit2.GitError, KeyError, TypeError, ValueError) as error:

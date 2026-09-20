@@ -66,7 +66,7 @@ class SubmoduleSync:
 
         await ctx.progress("Synchronizing submodules", 0)
         addons_tree = pygit2.Repository(str(ctx.sdk.git.addons_dir(project.name, env.name)))
-        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, token)
+        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name)
 
         await ctx.progress("Checking out the addons added here", 40)
         extra = await ctx.sdk.git.extra.sync(
@@ -141,8 +141,10 @@ class RepoProbeJob:
         and still be read with the project's — which is the case whenever the project's is
         the one that was pasted into GitHub. Asking with only the first one reported
         "denied" for repositories that clone every day.
+
+        Only for an SSH address: over HTTPS a key is not a credential at all.
         """
-        if not project_name:
+        if not project_name or not url.startswith(repos.SSH_PREFIX):
             return []
         return [
             ctx.sdk.git.submodule_key_dir(project_name, url) / "id_ed25519",
