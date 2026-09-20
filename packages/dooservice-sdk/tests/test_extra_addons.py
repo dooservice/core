@@ -16,7 +16,7 @@ import subprocess
 
 import pytest
 
-from dooservice_sdk.git import ExtraAddon, GitService
+from dooservice_sdk.git import ExtraAddon, GitService, addons
 
 
 @pytest.fixture(autouse=True)
@@ -132,8 +132,6 @@ def test_the_two_trees_are_told_to_odoo_as_two_paths(tmp_path: Path) -> None:
     Theirs comes first: an addon the platform added should never quietly replace a module
     of the customer's own.
     """
-    from dooservice_sdk.git import addons
-
     (tmp_path / "addons" / "mi_modulo").mkdir(parents=True)
     (tmp_path / "addons" / "mi_modulo" / "__manifest__.py").write_text("{}")
     (tmp_path / "addons" / "vendor" / "otro").mkdir(parents=True)
@@ -149,8 +147,6 @@ def test_the_two_trees_are_told_to_odoo_as_two_paths(tmp_path: Path) -> None:
 
 
 def test_an_environment_with_nothing_added_says_only_what_is_theirs(tmp_path: Path) -> None:
-    from dooservice_sdk.git import addons
-
     (tmp_path / "addons" / "mi_modulo").mkdir(parents=True)
     (tmp_path / "addons" / "mi_modulo" / "__manifest__.py").write_text("{}")
 
@@ -160,8 +156,6 @@ def test_an_environment_with_nothing_added_says_only_what_is_theirs(tmp_path: Pa
 def test_two_repositories_called_the_same_do_not_share_a_folder() -> None:
     """`OCA/web` y `acme/web` son dos repositorios. Con el nombre a secas eran una sola
     carpeta, y el segundo checkout borraba el primero."""
-    from dooservice_sdk.git import ExtraAddon
-
     oca = ExtraAddon("https://github.com/OCA/web", "17.0", "oca-web-1234abcd")
     acme = ExtraAddon("https://github.com/acme/web", "17.0", "acme-web-5678efgh")
 
@@ -172,8 +166,6 @@ def test_a_repository_is_described_the_way_the_job_describes_one() -> None:
     """El trabajo manda `url`, `branch` y `slug` en ese orden. Cuando el tercer campo era
     otra cosa, sincronizar moría con `'str' object has no attribute 'exists'` — dentro del
     servidor del cliente, donde nadie lo vio hasta que pulsó el botón."""
-    from dooservice_sdk.git import ExtraAddon
-
     addon = ExtraAddon("https://github.com/OCA/web", "17.0", "oca-web-1234abcd")
 
     assert addon.key_path is None
