@@ -71,6 +71,9 @@ class BridgeSpec(msgspec.Struct):
     config_file: str
     mode: BridgeMode = BridgeMode.READ
     addons_dir: str = ""
+    #: Where the payload and its verbs live on this host, ready to be mounted. Left empty
+    #: they are read from the source tree, which only exists when running from a checkout.
+    runtime_dir: str = ""
     network: str = DOOSERVICE_NETWORK_NAME
     user: str = ""
     owner: str = ""
@@ -155,7 +158,8 @@ class BridgeSession:
         }
 
     @staticmethod
-    def runtime_dir() -> str:
+    def source_runtime_dir() -> str:
+        """The runtime as it sits in the source tree. Only exists when running from a checkout."""
         return str(Path(__file__).parent / "runtime")
 
     @classmethod
@@ -178,7 +182,7 @@ class BridgeSession:
     @classmethod
     def mounts(cls, spec: BridgeSpec) -> dict[str, dict[str, str]]:
         volumes = {
-            cls.runtime_dir(): {"bind": BRIDGE_DIR, "mode": "ro"},
+            (spec.runtime_dir or cls.source_runtime_dir()): {"bind": BRIDGE_DIR, "mode": "ro"},
             spec.config_dir: {"bind": str(Path(spec.config_file).parent), "mode": "ro"},
         }
         if spec.addons_dir:

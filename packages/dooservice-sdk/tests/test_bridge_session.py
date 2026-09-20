@@ -123,7 +123,7 @@ async def test_the_container_gets_the_runtime_and_the_environment_s_own_configur
     _, docker, _ = await opened()
 
     volumes = docker.started["volumes"]
-    assert volumes[BridgeSession.runtime_dir()] == {"bind": BRIDGE_DIR, "mode": "ro"}
+    assert volumes[BridgeSession.source_runtime_dir()] == {"bind": BRIDGE_DIR, "mode": "ro"}
     assert volumes["/srv/projects/acme/prod/config"] == {"bind": "/etc/odoo", "mode": "ro"}
     assert volumes["/srv/projects/acme/prod/addons"]["mode"] == "ro"
     assert docker.started["command"][0] == "sleep"

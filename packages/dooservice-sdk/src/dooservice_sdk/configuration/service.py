@@ -14,6 +14,7 @@ from dooservice_models import ODOO_ADDONS_DIR, ODOO_IMAGE
 from dooservice_protocol import SnapshotRef
 
 from ..bridge import BridgeMode, BridgeSession, BridgeSpec
+from ..bridge.materialize import materialize
 from ..environments import odoo
 from .catalog import ConfigCatalog
 from .diff import ConfigDiff, DiffBuilder
@@ -23,10 +24,11 @@ from .store import SnapshotRecord, SnapshotStore
 
 
 class ConfigurationService:
-    def __init__(self, docker, environments, store: SnapshotStore) -> None:
+    def __init__(self, docker, environments, store: SnapshotStore, runtime_dir: Path | None = None) -> None:
         self.docker = docker
         self.environments = environments
         self.store = store
+        self.runtime_dir = runtime_dir
 
     async def spec_for(self, environment_id: str, mode: BridgeMode) -> BridgeSpec:
         """A bridge onto an environment, built from what that environment already runs on.
@@ -51,6 +53,7 @@ class ConfigurationService:
             mode=mode,
             addons_dir=addons_dir,
             owner=environment_id,
+            runtime_dir=materialize(self.runtime_dir) if self.runtime_dir else "",
         )
 
     async def opened(self, environment_id: str, mode: BridgeMode) -> BridgeSession:
@@ -86,4 +89,6 @@ class ConfigurationService:
 
     @classmethod
     def rooted_at(cls, docker, environments, data_dir: Path) -> ConfigurationService:
-        return cls(docker, environments, SnapshotStore(data_dir / "snapshots"))
+        """Everything the bridge needs under the agent's own directory: photographs, and
+        the payload it mounts into each environment's image."""
+        return cls(docker, environments, SnapshotStore(data_dir / "snapshots"), data_dir / "bridge")

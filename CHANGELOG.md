@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.46.0] — 2026-09-20
+
+### Fixed
+- **El puente no arrancaba en un servidor de verdad.** Montaba su payload desde el árbol
+  de código del SDK, que solo existe cuando el agente corre desde un checkout; el agente
+  de un cliente es un binario, así que Docker creaba el directorio vacío sin quejarse, el
+  contenedor arrancaba y python moría dentro diciendo que `payload.py` no existe. Ahora el
+  payload se escribe en el directorio del propio agente la primera vez que se necesita —y
+  se reescribe cuando el agente se actualiza— y el puente monta ese.
+
+### Added
+- `BridgeSpec.runtime_dir`, para decirle al puente desde dónde montar su payload, y
+  `materialize()`, que lo deja en disco venga de un checkout o de un binario.
+
 ## [1.45.0] — 2026-09-19
 
 ### Added
