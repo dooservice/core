@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.49.1] — 2026-09-20
+
+### Fixed
+- **Sincronizar los submódulos fallaba con `'GitService' object has no attribute
+  'move_out_of_the_root'`.** La reescritura del servicio de git se llevó por delante dos
+  métodos y los trabajos siguieron llamándolos: sincronizar reventaba al empezar y abrir
+  una consola de operador leía el repositorio del proyecto por una ruta que ya no existía.
+- **`may_fetch` decía que sí a cualquier dirección.** Comparaba contra `None` el booleano
+  que devuelve `understood`, de modo que la comprobación entera no hacía nada: `ext::sh -c`
+  llega a una shell y `file://` a otro proyecto del mismo disco.
+
+### Added
+- Una prueba que recorre los trabajos y exige que todo lo que le piden al servicio de git
+  exista. Un trabajo corre en el servidor de un cliente, donde una llamada a lo que no
+  está no la ve nadie hasta que alguien pulsa el botón.
+
 ## [1.49.0] — 2026-09-20
 
 ### Added

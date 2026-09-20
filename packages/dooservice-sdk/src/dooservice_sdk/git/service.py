@@ -39,7 +39,13 @@ class GitService:
         self.depth = 0 if accept_local else 1
 
     def may_fetch(self, url: str) -> bool:
-        return repos.understood(url) is not None or (self.accept_local and url.startswith("file://"))
+        """Whether this address is one the platform will fetch.
+
+        `understood` answers with a bool, so comparing it against None accepted every
+        address ever written, which is the whole guard gone: `ext::sh -c …` reaches a
+        shell and `file://` reaches another project's code on the same disk.
+        """
+        return repos.understood(url) or (self.accept_local and url.startswith("file://"))
 
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name

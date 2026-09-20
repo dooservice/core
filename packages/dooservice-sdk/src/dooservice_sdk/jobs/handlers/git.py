@@ -61,8 +61,7 @@ class SubmoduleSync:
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
 
         await ctx.progress("Synchronizing submodules", 0)
-        ctx.sdk.git.move_out_of_the_root(project.name, env.name)
-        addons_tree = pygit2.Repository(str(ctx.sdk.git.repo_dir(project.name, env.name)))
+        addons_tree = pygit2.Repository(str(ctx.sdk.git.addons_dir(project.name, env.name)))
         pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, token)
 
         await ctx.progress("Checking out the addons added here", 40)
