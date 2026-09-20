@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import pygit2
 import pytest
@@ -17,6 +18,7 @@ from dooservice_sdk.git import GitService
 from dooservice_sdk.git.addons import module_names
 from dooservice_sdk.git.repos import (
     RepoAccess,
+    RepoProbe,
     branches_in,
     credentials,
     head_in,
@@ -141,7 +143,7 @@ async def test_an_ssh_address_is_answered_by_the_key(tmp_path: Path) -> None:
     if not key.exists():
         pytest.skip("this machine has no GitHub key to try")
 
-    answer = await probe("git@github.com:OCA/web.git", key=key)
+    answer = await probe("git@github.com:OCA/web.git", keys=[key])
 
     assert answer.access is RepoAccess.REACHABLE
 
@@ -154,5 +156,45 @@ def test_a_key_says_which_project_it_belongs_to(tmp_path: Path) -> None:
     project = service.setup_project_key("acme")
     submodule = service.setup_submodule_key("acme", "git@github.com:acme/mine.git")
 
-    assert project["public_key"].endswith("dooservice-acme")
-    assert submodule["public_key"].endswith("dooservice-acme")
+    assert project["public_key"].endswith("dooservice-acme-deploy")
+    assert submodule["public_key"].endswith("dooservice-acme-deploy")
+
+
+async def test_every_key_is_tried_the_way_a_checkout_tries_them(tmp_path: Path) -> None:
+    """El caso que apareció en producción: un submódulo con clave propia que en GitHub
+    está autorizado con la del proyecto. Clonaba todos los días y el sondeo decía
+    "denegado", así que la pantalla pedía autorizar una clave ya instalada.
+
+    Aquí la primera clave no existe y la segunda sí; lo que se comprueba es que se llega
+    a la segunda, no que GitHub conteste.
+    """
+    asked: list[Path | None] = []
+
+    async def note(url: str, key: Path | None = None, token: str = "") -> RepoProbe:
+        asked.append(key)
+        return RepoProbe(url, RepoAccess.DENIED, "no")
+
+    second = tmp_path / "id_ed25519"
+    second.write_text("clave")
+
+    with mock.patch("dooservice_sdk.git.repos.ask", note):
+        await probe("git@github.com:acme/mine.git", keys=[tmp_path / "no-esta", second])
+
+    assert asked == [second], "solo la que existe llega a preguntarse, y se pregunta"
+
+
+async def test_a_public_repository_still_costs_no_key_at_all(tmp_path: Path) -> None:
+    asked: list[Path | None] = []
+
+    async def note(url: str, key: Path | None = None, token: str = "") -> RepoProbe:
+        asked.append(key)
+        return RepoProbe(url, RepoAccess.REACHABLE)
+
+    key = tmp_path / "id_ed25519"
+    key.write_text("clave")
+
+    with mock.patch("dooservice_sdk.git.repos.ask", note):
+        answer = await probe("https://github.com/OCA/web", keys=[key])
+
+    assert answer.access is RepoAccess.PUBLIC
+    assert asked == [None], "se preguntó sin nada y no hizo falta seguir"

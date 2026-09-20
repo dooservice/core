@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 import uuid
 from uuid import UUID
 
@@ -100,7 +101,7 @@ class RepoProbeJob:
         args = msgspec.convert(ctx.args, RepoProbeArgs)
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
         found = [
-            await repos.probe(url, key=self.key_for(ctx, args.project_name, url), token=token)
+            await repos.probe(url, keys=self.keys_for(ctx, args.project_name, url), token=token)
             for url in args.urls[:MAX_PROBES]
         ]
         return {
@@ -117,12 +118,20 @@ class RepoProbeJob:
         }
 
     @staticmethod
-    def key_for(ctx: JobContext, project_name: str, url: str):
-        """The submodule's own key when it has one, else the project's."""
+    def keys_for(ctx: JobContext, project_name: str, url: str) -> list[Path]:
+        """The same keys a checkout would try, in the same order.
+
+        Its own key and then the project's, because a submodule can have a key of its own
+        and still be read with the project's — which is the case whenever the project's is
+        the one that was pasted into GitHub. Asking with only the first one reported
+        "denied" for repositories that clone every day.
+        """
         if not project_name:
-            return None
-        own = ctx.sdk.git.submodule_key_dir(project_name, url) / "id_ed25519"
-        return own if own.exists() else ctx.sdk.git.project_key_path(project_name)
+            return []
+        return [
+            ctx.sdk.git.submodule_key_dir(project_name, url) / "id_ed25519",
+            ctx.sdk.git.project_key_path(project_name),
+        ]
 
 
 class GitPull:

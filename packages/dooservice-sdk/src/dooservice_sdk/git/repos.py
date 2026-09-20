@@ -14,6 +14,7 @@ refused. Nothing is rewritten: an address nobody typed is an address nobody mean
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from enum import StrEnum
 from pathlib import Path
 import tempfile
@@ -76,20 +77,27 @@ def credentials(key: Path | None = None, token: str = "") -> pygit2.RemoteCallba
     return None
 
 
-async def probe(url: str, key: Path | None = None, token: str = "") -> RepoProbe:
+async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> RepoProbe:
     """Ask the repository, from the cheapest answer to the most privileged.
 
     An HTTPS address is asked with nothing first, because a public repository should never
     cost anybody a key. An SSH one cannot be asked that way — GitHub refuses a connection
-    carrying no key whatever the repository's visibility — so it goes straight to the key.
+    carrying no key whatever the repository's visibility — so it goes straight to the keys.
     The account token is last: it opens everything that account sees.
+
+    Every key is tried, in the same order a checkout tries them, and for the same reason:
+    a submodule can have a key of its own and still be read with the project's, which is
+    what happens when the project's is the one somebody pasted into GitHub. Asking with
+    one key and cloning with another meant a repository that checks out perfectly well
+    reported "denied", and the screen asked for a key that was already installed.
     """
     if not understood(url):
         return RepoProbe(url, RepoAccess.DENIED, UNREADABLE_ADDRESS)
     if url.startswith(HTTPS_PREFIX) and (anonymous := await ask(url)).readable:
         return msgspec.structs.replace(anonymous, access=RepoAccess.PUBLIC)
-    if key and key.exists() and (with_key := await ask(url, key=key)).readable:
-        return with_key
+    for key in keys:
+        if key and key.exists() and (with_key := await ask(url, key=key)).readable:
+            return with_key
     if token and url.startswith(HTTPS_PREFIX):
         return await ask(url, token=token)
     return RepoProbe(url, RepoAccess.DENIED, NOT_PUBLIC)

@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.51.0] — 2026-09-20
+
+### Fixed
+- **Comprobar el acceso probaba una sola clave; clonar prueba todas.** Un submódulo con
+  clave propia que en GitHub está autorizado con la del proyecto se clonaba cada día y el
+  sondeo contestaba "denegado": la pantalla pedía autorizar una clave ya instalada. Ahora
+  el sondeo recorre la misma escalera que el checkout —nada, la clave del submódulo, la
+  del proyecto, la cuenta— y en el mismo orden.
+
+### Changed
+- **El comentario de una clave es `dooservice-<proyecto>-deploy`**, que es el patrón con
+  el que están puestas las que ya hay instaladas en GitHub.
+
 ## [1.50.0] — 2026-09-20
 
 ### Changed
