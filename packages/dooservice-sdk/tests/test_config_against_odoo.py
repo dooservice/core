@@ -190,3 +190,20 @@ async def test_a_script_that_asks_for_the_wrong_number_fails_where_it_failed(odo
     assert report.failed_at == 1
     assert len(report.steps) == 1
     assert report.steps[0].actual
+
+
+async def test_the_identity_of_the_database_stays_out_of_the_photograph(odoo: Odoo19) -> None:
+    """Against a real database, because the exclusion is a domain Odoo has to honour.
+
+    This is what made the first real comparison unreadable: a clone against the environment
+    it came from differed in its secret, its uuid, the date it was created, the address it
+    answers on and the flag the neutraliser left — five changes nobody made, and two of
+    them dangerous to repeat anywhere.
+    """
+    snapshot = await photograph(odoo)
+    parameters = snapshot.models["ir.config_parameter"]
+
+    keys = {row["key"] for row in parameters.rows}
+
+    assert keys
+    assert not keys & {"database.uuid", "database.secret", "web.base.url", "database.is_neutralized"}

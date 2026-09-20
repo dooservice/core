@@ -150,3 +150,23 @@ async def test_a_snapshot_survives_being_written_down_and_read_back() -> None:
 
     assert restored.digest == snapshot.digest
     assert restored.models["res.company"].rows == snapshot.models["res.company"].rows
+
+
+def test_the_parameters_that_say_which_database_this_is_are_never_photographed() -> None:
+    """A clone gets its own secret, its own uuid and its own address.
+
+    Photographing them makes every comparison between two environments read as five
+    changes nobody made, and repeating one in production is worse than noise: the uuid is
+    the identity Odoo's own services key off, and the base url is every link the customer
+    has ever sent out.
+    """
+    catalog = ConfigCatalog.for_version("19.0")
+    parameters = next(spec for spec in catalog.models if spec.model == "ir.config_parameter")
+
+    excluded = dict(zip(("field", "operator", "values"), parameters.domain[0], strict=False))
+
+    assert excluded["field"] == "key"
+    assert excluded["operator"] == "not in"
+    assert "database.uuid" in excluded["values"]
+    assert "web.base.url" in excluded["values"]
+    assert "database.is_neutralized" in excluded["values"]

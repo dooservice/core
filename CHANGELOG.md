@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.47.0] — 2026-09-20
+
+### Fixed
+- **La primera comparación de verdad salía llena de ruido.** El catálogo fotografiaba los
+  parámetros que dicen *qué base es esta* —su secreto, su uuid, cuándo se creó, la
+  dirección a la que responde y la marca que deja el neutralizador—, así que un clon
+  contra el entorno del que salió difería en cinco cosas que nadie tocó. Dos de ellas
+  además no deben repetirse nunca en otra base: el uuid es la identidad con la que Odoo
+  habla con sus servicios, y la url base es cada enlace que el cliente ha enviado. Ahora
+  quedan fuera de la fotografía.
+
 ## [1.46.0] — 2026-09-20
 
 ### Fixed

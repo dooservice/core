@@ -59,6 +59,25 @@ class ConfigModel(msgspec.Struct, frozen=True):
         return tuple(key for key in self.keys if all(row.get(field) not in (None, False, "") for field in key))
 
 
+#: System parameters that say *which database this is*, not how it is configured.
+#: They differ between any two databases by definition — a clone gets its own secret, its
+#: own uuid and the address it answers on — so photographing them turns every comparison
+#: into noise, and repeating one in production is actively harmful: `database.uuid` is the
+#: identity Odoo's services key off, and `web.base.url` is every link the customer sends.
+INSTANCE_PARAMETERS: tuple[str, ...] = (
+    "database.secret",
+    "database.uuid",
+    "database.create_date",
+    "database.expiration_date",
+    "database.expiration_reason",
+    "database.enterprise_code",
+    "database.is_neutralized",
+    "web.base.url",
+    "web.base.url.freeze",
+    "report.url",
+)
+
+
 BASE_MODELS: tuple[ConfigModel, ...] = (
     ConfigModel(
         model="res.company",
@@ -229,6 +248,7 @@ BASE_MODELS: tuple[ConfigModel, ...] = (
         order=190,
         risk=Risk.MEDIUM,
         label="System parameters",
+        domain=(("key", "not in", list(INSTANCE_PARAMETERS)),),
     ),
     ConfigModel(
         model="ir.model.fields",
