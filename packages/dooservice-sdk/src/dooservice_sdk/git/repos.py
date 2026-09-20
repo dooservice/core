@@ -119,16 +119,16 @@ def listed(url: str, key: Path | None, token: str = "") -> RepoProbe:
 
 
 def branches_in(refs: list[pygit2.remotes.RemoteHead]) -> list[str]:
-    return sorted(
-        ref.name.removeprefix(BRANCH_REF) for ref in refs if ref.name.startswith(BRANCH_REF)
-    )
+    """A ref with no name is not a branch, and asking it for one raises."""
+    named = [str(ref.name) for ref in refs if ref.name]
+    return sorted(name.removeprefix(BRANCH_REF) for name in named if name.startswith(BRANCH_REF))
 
 
 def head_in(refs: list[pygit2.remotes.RemoteHead]) -> str:
     """The branch the remote points its HEAD at: what a clone would check out."""
     for ref in refs:
         if ref.name == "HEAD":
-            return (ref.symref_target or "").removeprefix(BRANCH_REF)
+            return str(ref.symref_target or "").removeprefix(BRANCH_REF)
     return ""
 
 

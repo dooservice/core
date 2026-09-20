@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.49.2] — 2026-09-20
+
+### Fixed
+- **Sincronizar un repositorio añadido moría con `'str' object has no attribute
+  'exists'`.** El trabajo describe un addon con `url`, `branch` y `slug`, y el struct que
+  lo recibía tenía una ruta de clave en el tercer sitio: el slug acababa donde se esperaba
+  un fichero.
+- **Dos repositorios con el mismo nombre compartían carpeta.** `OCA/web` y `acme/web` se
+  llaman los dos `web`, así que el segundo checkout borraba el primero. Cada uno usa ahora
+  el identificador que la plataforma le asigna, que dice también de quién es.
+- **Una referencia sin nombre ya no rompe la lectura de ramas**, y los reinicios de git
+  usan el enum de pygit2 en vez de un entero suelto.
+
 ## [1.49.1] — 2026-09-20
 
 ### Fixed

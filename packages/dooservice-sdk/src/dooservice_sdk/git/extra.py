@@ -28,13 +28,26 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 class ExtraAddon(msgspec.Struct):
+    """A repository to check out, exactly as the job that asked for it describes one.
+
+    The fields and their order are the job's —`url`, `branch`, `slug`— because that is
+    how it arrives; a `key_path` is only ever set here, by whoever already has the key.
+    """
+
     url: str
     branch: str = ""
+    slug: str = ""
     key_path: Path | None = None
 
     @property
     def directory(self) -> str:
-        return repos.repo_folder(self.url)
+        """The folder it gets, which has to be its own and nobody else's.
+
+        The slug the platform assigns says who owns it: `OCA/web` and `acme/web` are two
+        repositories, and named after the repository alone they would be one folder
+        checking the other out.
+        """
+        return self.slug or repos.repo_folder(self.url)
 
 
 class ExtraAddonResult(msgspec.Struct):
@@ -104,6 +117,6 @@ class ExtraAddons:
         repository.remotes["origin"].fetch([branch], callbacks=callbacks, depth=self.git.depth)
         repository.reset(
             repository.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit).id,
-            pygit2.GIT_RESET_HARD,
+            pygit2.enums.ResetMode.HARD,
         )
         return repository

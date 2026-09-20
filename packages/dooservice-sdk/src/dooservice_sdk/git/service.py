@@ -118,7 +118,7 @@ class GitService:
         """Credentials for the project's own repository. Submodules are git's business."""
         key = self.project_key_path(project_name)
         return pygit2.RemoteCallbacks(
-            credentials=lambda *ignored: pygit2.Keypair("git", f"{key}.pub", str(key), ""),
+            credentials=pygit2.Keypair("git", f"{key}.pub", str(key), ""),
             certificate_check=lambda *ignored: True,
         )
 
@@ -143,7 +143,7 @@ class GitService:
         )
 
         remote_commit = repo.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit)
-        repo.reset(remote_commit.id, pygit2.GIT_RESET_HARD)
+        repo.reset(remote_commit.id, pygit2.enums.ResetMode.HARD)
         pending = await self.submodules.update(repo, project_name)
         return GitSyncResult(str(remote_commit.id), pending)
 
@@ -152,5 +152,5 @@ class GitService:
         target = repo.get(commit_sha)
         if target is None:
             raise CommitNotFoundError(commit_sha)
-        repo.reset(target.id, pygit2.GIT_RESET_HARD)
+        repo.reset(target.id, pygit2.enums.ResetMode.HARD)
         await self.submodules.update(repo, project_name)

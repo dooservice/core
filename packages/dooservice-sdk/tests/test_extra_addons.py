@@ -155,3 +155,26 @@ def test_an_environment_with_nothing_added_says_only_what_is_theirs(tmp_path: Pa
     (tmp_path / "addons" / "mi_modulo" / "__manifest__.py").write_text("{}")
 
     assert addons.scan_both(tmp_path) == ["/mnt/addons"]
+
+
+def test_two_repositories_called_the_same_do_not_share_a_folder() -> None:
+    """`OCA/web` y `acme/web` son dos repositorios. Con el nombre a secas eran una sola
+    carpeta, y el segundo checkout borraba el primero."""
+    from dooservice_sdk.git import ExtraAddon
+
+    oca = ExtraAddon("https://github.com/OCA/web", "17.0", "oca-web-1234abcd")
+    acme = ExtraAddon("https://github.com/acme/web", "17.0", "acme-web-5678efgh")
+
+    assert oca.directory != acme.directory
+
+
+def test_a_repository_is_described_the_way_the_job_describes_one() -> None:
+    """El trabajo manda `url`, `branch` y `slug` en ese orden. Cuando el tercer campo era
+    otra cosa, sincronizar moría con `'str' object has no attribute 'exists'` — dentro del
+    servidor del cliente, donde nadie lo vio hasta que pulsó el botón."""
+    from dooservice_sdk.git import ExtraAddon
+
+    addon = ExtraAddon("https://github.com/OCA/web", "17.0", "oca-web-1234abcd")
+
+    assert addon.key_path is None
+    assert addon.directory == "oca-web-1234abcd"
