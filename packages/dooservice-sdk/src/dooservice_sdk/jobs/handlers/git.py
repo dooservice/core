@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 import uuid
 from uuid import UUID
@@ -22,6 +23,8 @@ from ...environments import odoo_conf
 from ...git import ExtraAddon, addons, repos
 from ...sealing import Sealing
 from ..context import JobContext
+
+log = logging.getLogger(__name__)
 
 #: One screen's worth. A list longer than this is a mistake or an attempt to use the
 #: customer's server as a scanner, and neither deserves the minutes it would take.
@@ -100,10 +103,23 @@ class RepoProbeJob:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, RepoProbeArgs)
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
-        found = [
-            await repos.probe(url, keys=self.keys_for(ctx, args.project_name, url), token=token)
-            for url in args.urls[:MAX_PROBES]
-        ]
+        found = []
+        for url in args.urls[:MAX_PROBES]:
+            keys = self.keys_for(ctx, args.project_name, url)
+            answer = await repos.probe(url, keys=keys, token=token)
+            # Un renglón por pregunta, porque desde fuera esto es una palabra en una
+            # pantalla: con qué proyecto se buscaron las claves, cuáles había y qué
+            # contestó el servidor. Sin esto, "denegado" y "no encontré ninguna clave"
+            # se leen igual.
+            log.info(
+                "repo.probe %s (proyecto %r) claves=%s -> %s %s",
+                url,
+                args.project_name,
+                [str(key) for key in keys if key.exists()],
+                answer.access,
+                answer.detail,
+            )
+            found.append(answer)
         return {
             "probes": [
                 {

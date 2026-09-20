@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.52.0] — 2026-09-20
+
+### Added
+- **Cada pregunta a un repositorio deja un renglón en el registro del agente**: con qué
+  proyecto se buscaron las claves, cuáles había y qué contestó el servidor. Desde fuera
+  "denegado" y "no encontré ninguna clave" se leen igual, y esa diferencia es justo la que
+  hay que ver cuando la pantalla pide autorizar una clave que ya está puesta.
+
 ## [1.51.0] — 2026-09-20
 
 ### Fixed
