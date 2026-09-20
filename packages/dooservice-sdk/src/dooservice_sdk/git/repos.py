@@ -25,6 +25,7 @@ TOKEN_USER = "x-access-token"  # noqa: S105
 
 SSH_PREFIX = "git@"
 HTTPS_PREFIX = "https://"
+BRANCH_REF = "refs/heads/"
 
 
 class RepoAccess(StrEnum):
@@ -38,6 +39,8 @@ class RepoProbe(msgspec.Struct):
     url: str
     access: RepoAccess
     detail: str = ""
+    branches: list[str] = msgspec.field(default_factory=list)
+    head: str = ""
 
     @property
     def readable(self) -> bool:
@@ -83,8 +86,8 @@ async def probe(url: str, key: Path | None = None, token: str = "") -> RepoProbe
     """
     if not understood(url):
         return RepoProbe(url, RepoAccess.DENIED, UNREADABLE_ADDRESS)
-    if url.startswith(HTTPS_PREFIX) and (await ask(url)).readable:
-        return RepoProbe(url, RepoAccess.PUBLIC)
+    if url.startswith(HTTPS_PREFIX) and (anonymous := await ask(url)).readable:
+        return msgspec.structs.replace(anonymous, access=RepoAccess.PUBLIC)
     if key and key.exists() and (with_key := await ask(url, key=key)).readable:
         return with_key
     if token and url.startswith(HTTPS_PREFIX):
@@ -102,14 +105,31 @@ def listed(url: str, key: Path | None, token: str = "") -> RepoProbe:
 
     libgit2 wants a repository to hang the remote off, so it gets an empty one that is
     thrown away with the answer.
+
+    The refs are the answer to a second question nobody should have to type: which
+    branches there are, and which of them the repository itself calls its main one.
     """
     with tempfile.TemporaryDirectory(prefix="dooservice-probe-") as scratch:
         remote = pygit2.init_repository(scratch, bare=True).remotes.create_anonymous(url)
         try:
-            remote.ls_remotes(callbacks=credentials(key, token))
+            refs = remote.list_heads(callbacks=credentials(key, token))
         except pygit2.GitError as error:
             return RepoProbe(url, RepoAccess.DENIED, reason(error))
-    return RepoProbe(url, RepoAccess.REACHABLE)
+    return RepoProbe(url, RepoAccess.REACHABLE, branches=branches_in(refs), head=head_in(refs))
+
+
+def branches_in(refs: list[pygit2.remotes.RemoteHead]) -> list[str]:
+    return sorted(
+        ref.name.removeprefix(BRANCH_REF) for ref in refs if ref.name.startswith(BRANCH_REF)
+    )
+
+
+def head_in(refs: list[pygit2.remotes.RemoteHead]) -> str:
+    """The branch the remote points its HEAD at: what a clone would check out."""
+    for ref in refs:
+        if ref.name == "HEAD":
+            return (ref.symref_target or "").removeprefix(BRANCH_REF)
+    return ""
 
 
 UNREADABLE_ADDRESS = "the address is neither git@host:owner/repo nor https://host/owner/repo"

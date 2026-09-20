@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.49.0] — 2026-09-20
+
+### Added
+- **Las ramas vienen con la respuesta.** Preguntarle a un repositorio si se puede leer ya
+  abría la conexión y pedía sus refs, así que ahora devuelve también qué ramas tiene y
+  cuál llama suya. Una rama escrita de memoria es un checkout que falla en el servidor
+  horas más tarde; elegirla de lo que existe no.
+
+### Changed
+- **`list_heads()` en lugar de `ls_remotes()`**, que pygit2 da por obsoleta y avisaba de
+  ello en cada sondeo.
+
 ## [1.48.0] — 2026-09-20
 
 ### Added

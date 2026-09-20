@@ -104,7 +104,18 @@ class RepoProbeJob:
             await repos.probe(url, key=self.key_for(ctx, args.project_name, url), token=token)
             for url in args.urls[:MAX_PROBES]
         ]
-        return {"probes": [{"url": one.url, "access": str(one.access), "detail": one.detail} for one in found]}
+        return {
+            "probes": [
+                {
+                    "url": one.url,
+                    "access": str(one.access),
+                    "detail": one.detail,
+                    "branches": one.branches,
+                    "head": one.head,
+                }
+                for one in found
+            ]
+        }
 
     @staticmethod
     def key_for(ctx: JobContext, project_name: str, url: str):

@@ -8,12 +8,21 @@ offered the same key for `odoo/enterprise`, where nobody outside Odoo can instal
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pygit2
 import pytest
 
 from dooservice_sdk.git.addons import module_names
-from dooservice_sdk.git.repos import RepoAccess, credentials, probe, reason, understood
+from dooservice_sdk.git.repos import (
+    RepoAccess,
+    branches_in,
+    credentials,
+    head_in,
+    probe,
+    reason,
+    understood,
+)
 
 
 def test_the_two_shapes_of_address_are_taken_and_nothing_else() -> None:
@@ -52,6 +61,29 @@ async def test_an_address_nobody_accepts_is_refused_without_reaching_the_network
 
     assert answer.access is RepoAccess.DENIED
     assert "git@host:owner/repo" in answer.detail
+
+
+def ref(name: str, symref_target: str | None = None) -> SimpleNamespace:
+    return SimpleNamespace(name=name, symref_target=symref_target)
+
+
+REFS = [
+    ref("HEAD", "refs/heads/18.0"),
+    ref("refs/heads/17.0"),
+    ref("refs/heads/18.0"),
+    ref("refs/tags/v1"),
+]
+
+
+def test_the_branches_come_from_the_same_question_as_the_access() -> None:
+    """Asking a repository what it takes to read it already answers which branches it
+    has, so nobody has to type one from memory."""
+    assert branches_in(REFS) == ["17.0", "18.0"]
+    assert head_in(REFS) == "18.0"
+
+
+def test_a_remote_that_names_no_head_is_not_invented_one() -> None:
+    assert head_in([ref("refs/heads/main")]) == ""
 
 
 def test_only_a_directory_with_a_manifest_counts_as_a_module(tmp_path: Path) -> None:
@@ -93,6 +125,8 @@ async def test_github_is_asked_for_real() -> None:
     partner_only = await probe("https://github.com/odoo/enterprise")
 
     assert public.access is RepoAccess.PUBLIC
+    assert public.head in public.branches
+    assert "16.0" in public.branches
     assert same_over_ssh.access is RepoAccess.DENIED
     assert partner_only.access is RepoAccess.DENIED
     assert "credential" in partner_only.detail
