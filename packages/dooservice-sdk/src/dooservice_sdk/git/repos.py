@@ -64,17 +64,38 @@ def understood(url: str) -> bool:
     return text.startswith((SSH_PREFIX, HTTPS_PREFIX)) and " " not in text
 
 
-def credentials(key: Path | None = None, token: str = "") -> pygit2.RemoteCallbacks | None:
+def credentials(
+    key: Path | None = None, token: str = "", url: str = ""
+) -> pygit2.RemoteCallbacks | None:
     """What libgit2 authenticates with: an SSH key, an account token, or nothing.
+
+    The credential has to match the transport, and that is not a nicety: offering a key
+    over HTTPS raises `TypeError: invalid credential type` — a `TypeError`, not a
+    `GitError`, so it is not caught where every other git failure is and it takes the
+    whole job down with it. That is what made a repository that clones every day report
+    "denied" and a freshly pasted key read as pending.
+
+    So a key is offered only over SSH and a token only over HTTPS. When neither fits the
+    address, nothing is offered, which is the honest answer: there is no credential for
+    it here.
 
     The token only ever reaches this function in memory: it was sealed for this agent and
     opened when the job arrived, and it is gone when the job ends.
     """
-    if key and key.exists():
+    if key and key.exists() and speaks_ssh(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.Keypair("git", f"{key}.pub", str(key), ""))
-    if token:
+    if token and speaks_https(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.UserPass(TOKEN_USER, token))
     return None
+
+
+def speaks_ssh(url: str) -> bool:
+    """Whether a key can be offered here. An address nobody named is left to libgit2."""
+    return not url or url.startswith(SSH_PREFIX)
+
+
+def speaks_https(url: str) -> bool:
+    return not url or url.startswith(HTTPS_PREFIX)
 
 
 async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> RepoProbe:
@@ -95,7 +116,7 @@ async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> 
         return RepoProbe(url, RepoAccess.DENIED, UNREADABLE_ADDRESS)
     if url.startswith(HTTPS_PREFIX) and (anonymous := await ask(url)).readable:
         return msgspec.structs.replace(anonymous, access=RepoAccess.PUBLIC)
-    for key in keys:
+    for key in keys if url.startswith(SSH_PREFIX) else ():
         if key and key.exists() and (with_key := await ask(url, key=key)).readable:
             return with_key
     if token and url.startswith(HTTPS_PREFIX):
@@ -120,8 +141,11 @@ def listed(url: str, key: Path | None, token: str = "") -> RepoProbe:
     with tempfile.TemporaryDirectory(prefix="dooservice-probe-") as scratch:
         remote = pygit2.init_repository(scratch, bare=True).remotes.create_anonymous(url)
         try:
-            refs = remote.list_heads(callbacks=credentials(key, token))
-        except pygit2.GitError as error:
+            refs = remote.list_heads(callbacks=credentials(key, token, url))
+        except (pygit2.GitError, TypeError, ValueError) as error:
+            # `TypeError` entra aquí a propósito: es lo que libgit2 levanta cuando la
+            # credencial no encaja con el transporte, y dejarlo salir tumbaba el trabajo
+            # entero en vez de contestar por esta dirección.
             return RepoProbe(url, RepoAccess.DENIED, reason(error))
     return RepoProbe(url, RepoAccess.REACHABLE, branches=branches_in(refs), head=head_in(refs))
 

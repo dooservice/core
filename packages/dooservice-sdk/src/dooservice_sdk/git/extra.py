@@ -94,10 +94,10 @@ class ExtraAddons:
         if not self.git.may_fetch(addon.url):
             return ExtraAddonResult(addon.url, ok=False, detail=repos.UNREADABLE_ADDRESS)
         key = addon.key_path or keys.get(addon.url)
-        callbacks = repos.credentials(key, "" if key else token)
+        callbacks = repos.credentials(key, "" if key else token, addon.url)
         try:
             repository = self.bring_in(target, addon, callbacks)
-        except (pygit2.GitError, KeyError, ValueError) as error:
+        except (pygit2.GitError, KeyError, TypeError, ValueError) as error:
             shutil.rmtree(target, ignore_errors=True)
             return ExtraAddonResult(addon.url, ok=False, detail=repos.reason(error))
         return ExtraAddonResult(

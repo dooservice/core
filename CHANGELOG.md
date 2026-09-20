@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.53.0] — 2026-09-20
+
+### Fixed
+- **Una credencial que no encaja con el transporte ya no tumba el trabajo entero.**
+  Ofrecerle a libgit2 una clave SSH sobre una dirección HTTPS levanta
+  `TypeError: invalid credential type`, que no es `GitError` y por tanto no lo recogía
+  nadie: el sondeo moría en la primera dirección y nunca llegaba a la `git@…` que sí
+  abre. Desde fuera se veía como trece submódulos pidiendo autorizar claves que llevaban
+  meses puestas, mientras se clonaban cada día sin problema.
+- **Una clave se ofrece solo por SSH y un token solo por HTTPS.** No es una preferencia:
+  es lo único que cada transporte entiende.
+- Comprobar un repositorio y traerlo recogen también `TypeError`, para que el fallo de una
+  dirección se conteste en esa dirección y no arrastre al resto del entorno.
+
 ## [1.52.0] — 2026-09-20
 
 ### Added

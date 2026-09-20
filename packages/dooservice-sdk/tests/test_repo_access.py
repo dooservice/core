@@ -198,3 +198,45 @@ async def test_a_public_repository_still_costs_no_key_at_all(tmp_path: Path) -> 
 
     assert answer.access is RepoAccess.PUBLIC
     assert asked == [None], "se preguntó sin nada y no hizo falta seguir"
+
+
+def test_a_key_is_never_offered_over_https_nor_a_token_over_ssh(tmp_path: Path) -> None:
+    """Ofrecer una clave por HTTPS levanta `TypeError: invalid credential type`, que no es
+    `GitError` y por tanto no lo recogía nadie: se llevaba por delante el trabajo entero
+    antes de llegar a la dirección que sí funciona. Fue lo que dejó trece submódulos
+    pidiendo autorizar claves que ya estaban puestas."""
+    key = tmp_path / "id_ed25519"
+    key.write_text("clave")
+    (tmp_path / "id_ed25519.pub").write_text("clave pública")
+
+    assert credentials(key=key, url="https://github.com/acme/mine") is None
+    assert credentials(token="ghp_x", url="git@github.com:acme/mine.git") is None
+    assert credentials(key=key, url="git@github.com:acme/mine.git") is not None
+    assert credentials(token="ghp_x", url="https://github.com/acme/mine") is not None
+
+
+async def test_asking_over_https_with_only_keys_answers_instead_of_exploding(tmp_path: Path) -> None:
+    """Y si algo se cuela igualmente, contesta por esa dirección en vez de tumbar el
+    trabajo: el resto de repositorios del mismo entorno no tienen la culpa."""
+    key = tmp_path / "id_ed25519"
+    key.write_text("clave")
+    (tmp_path / "id_ed25519.pub").write_text("clave pública")
+
+    answer = await probe("https://github.com/contoso/does-not-exist-anywhere", keys=[key])
+
+    assert answer.access is RepoAccess.DENIED
+    assert answer.detail
+
+
+@pytest.mark.docker
+async def test_a_private_repository_over_https_with_a_key_does_not_kill_the_job() -> None:
+    """Contra GitHub, que es donde apareció: una dirección HTTPS de un repositorio privado
+    preguntada con claves SSH."""
+    key = Path.home() / ".ssh" / "id_ed25519_github"
+    if not key.exists():
+        pytest.skip("this machine has no GitHub key to try")
+
+    answer = await probe("https://github.com/contoso/odoo-facturacion", keys=[key])
+
+    assert answer.access is RepoAccess.DENIED
+    assert "invalid credential type" not in answer.detail

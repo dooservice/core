@@ -42,7 +42,7 @@ class Submodules:
                 log.warning("submodule %s of %s is not an address we accept", url, project_name)
                 pending.append(url)
                 continue
-            if not await self.checked_out(repo, submodule.path, self.ways_in(url, keys, project_name, token)):
+            if not await self.checked_out(repo, submodule.path, self.ways_in(url, keys, project_name, token), url):
                 pending.append(url)
         return pending
 
@@ -63,7 +63,7 @@ class Submodules:
         return ways
 
     async def checked_out(
-        self, repo: pygit2.Repository, path: str, ways: list[tuple[Path | None, str]]
+        self, repo: pygit2.Repository, path: str, ways: list[tuple[Path | None, str]], url: str = ""
     ) -> bool:
         """Try each credential and stop at the first that brings the submodule in.
 
@@ -75,9 +75,13 @@ class Submodules:
         for key, token in dict.fromkeys(ways):
             try:
                 await asyncio.to_thread(
-                    repo.submodules.update, [path], True, repos.credentials(key, token), self.git.depth
+                    repo.submodules.update,
+                    [path],
+                    True,
+                    repos.credentials(key, token, url),
+                    self.git.depth,
                 )
-            except (pygit2.GitError, KeyError, ValueError) as error:
+            except (pygit2.GitError, KeyError, TypeError, ValueError) as error:
                 log.debug("submodule %s not fetched this way: %s", path, error)
                 continue
             return True
