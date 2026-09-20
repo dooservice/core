@@ -163,6 +163,7 @@ class AgentTransport:
         disk_total_gb:  float | None = None,
         usage:          list[EnvironmentUsage] | None = None,
         capabilities:   list[str] | None = None,
+        sealing_key:    str = "",
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -182,6 +183,7 @@ class AgentTransport:
                 disk_total_gb=disk_total_gb,
                 usage=usage or [],
                 capabilities=capabilities or [],
+                sealing_key=sealing_key,
             )),
         )
 

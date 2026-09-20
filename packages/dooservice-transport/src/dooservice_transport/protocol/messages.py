@@ -87,6 +87,11 @@ class AgentHeartbeat(msgspec.Struct):
     #: older than the field, which is exactly what the orchestrator should assume of
     #: them: a console offered to an agent that cannot open one is a tab that spins.
     capabilities:      list[str] = msgspec.field(default_factory=list)
+    #: The public half of this agent's sealing key, so the orchestrator can send it a
+    #: credential nobody else can read — not the broker, not a capture of the traffic,
+    #: not a restored backup of the orchestrator's database. Empty on agents older than
+    #: the field, and the orchestrator then sends no credential at all.
+    sealing_key:       str = ""
 
 
 AgentResult = JobProgress | JobCompleted | JobFailed

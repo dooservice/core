@@ -298,9 +298,9 @@ class TestSidecarMounts:
         without = sidecar.tmpfs(workspace(None))
         with_repository = sidecar.tmpfs(workspace(tmp_path))
 
-        assert without["/mnt/extra-addons"].startswith("ro,")
-        assert "/mnt/extra-addons" not in with_repository
-        assert "/mnt/extra-addons" not in sidecar.volumes(workspace(None)).values()
+        assert without["/mnt/addons"].startswith("ro,")
+        assert "/mnt/addons" not in with_repository
+        assert "/mnt/addons" not in sidecar.volumes(workspace(None)).values()
 
 
 class TestLanguage:

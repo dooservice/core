@@ -28,6 +28,7 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_SETUP  = "submodule_key.setup"
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC       = "submodule.sync"
+    REPO_PROBE           = "repo.probe"
     ENV_UPDATE_WORKERS   = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD          = "env.rebuild"
@@ -382,8 +383,35 @@ class SubmoduleKeyDeleteArgs(msgspec.Struct):
     repo_url:     str
 
 
+class RepoProbeArgs(msgspec.Struct):
+    """Ask a server whether it can read these repositories, and with what.
+
+    `sealed_token` is an account's credential, sealed for this agent alone and sent for
+    this one question: the answer to "can we read Enterprise" is only worth having if it
+    is asked with the credential that would actually be used.
+    """
+
+    urls:         list[str]
+    project_name: str = ""
+    sealed_token: str = ""
+
+
+class ExtraAddonArgs(msgspec.Struct):
+    """A repository the platform checks out beside the project's code, not a submodule."""
+
+    url:    str
+    branch: str = ""
+    slug:   str = ""
+
+
 class SubmoduleSyncArgs(msgspec.Struct):
     environment_id: str
+    #: The account credential for the repositories no key of this project opens —
+    #: Enterprise, and anything the consultancy is only a collaborator on. Sealed for this
+    #: agent, opened in memory, never written down.
+    sealed_token:   str = ""
+    #: The repositories this project added through the platform.
+    extra:          list[ExtraAddonArgs] = msgspec.field(default_factory=list)
 
 
 class GitPullArgs(msgspec.Struct):

@@ -8,23 +8,18 @@ import pygit2
 import pytest
 
 from dooservice_sdk.git import GitService
-from dooservice_sdk.git.service import HARDENED_GIT
 
 
 @pytest.fixture(autouse=True)
 def allow_file_submodules(monkeypatch: pytest.MonkeyPatch) -> None:
-    """git refuses `file://` submodules since CVE-2022-39253. Production clones over
-    SSH; these fixtures are local, so the permission is granted to the test only."""
+    """These fixtures are repositories on this disk, which production never fetches.
+
+    git has refused `file://` submodules since CVE-2022-39253, and the service refuses
+    any address that is not `git@host:owner/repo` or `https://host/owner/repo` — both
+    permissions are granted to the test and to nothing else."""
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "protocol.file.allow")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "always")
-    monkeypatch.setattr(
-        "dooservice_sdk.git.service.HARDENED_GIT",
-        tuple(
-            part for option in zip(HARDENED_GIT[::2], HARDENED_GIT[1::2], strict=True)
-            if option[1] != "protocol.file.allow=never" for part in option
-        ),
-    )
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -87,26 +82,30 @@ async def test_a_submodule_pinned_off_the_default_branch_is_checked_out(tmp_path
     # The parent records the commit, not the branch.
     assert git("rev-parse", "HEAD:addons/mine", cwd=parent) == pinned
 
-    service = GitService(tmp_path)
+    service = GitService(tmp_path, accept_local=True)
     repo = pygit2.Repository(str(parent))
 
-    pending = await service.update_submodules(repo, "acme")
+    pending = await service.submodules.update(repo, "acme")
 
     assert pending == []
     assert (parent / "addons" / "mine" / "addon.py").read_text() == "pinned on v18.2\n"
 
 
-async def test_the_fetch_stays_shallow(tmp_path: Path) -> None:
-    """The whole point of leaving this to git: one commit, not the repository."""
-    sub, _ = make_submodule_repo(tmp_path)
+async def test_the_fetch_brings_the_pinned_commit_and_not_a_branch_tip(tmp_path: Path) -> None:
+    """One commit is asked for, and it is the one the superproject recorded.
+
+    Shallow is attempted and quietly given up where the transport refuses it — a
+    repository served from this disk does — so what is pinned here is the commit, not
+    how much history came with it.
+    """
+    sub, pinned = make_submodule_repo(tmp_path)
     parent = make_parent_repo(tmp_path, sub)
 
-    service = GitService(tmp_path)
-    await service.update_submodules(pygit2.Repository(str(parent)), "acme")
+    service = GitService(tmp_path, accept_local=True)
+    await service.submodules.update(pygit2.Repository(str(parent)), "acme")
 
     checked_out = parent / "addons" / "mine"
-    assert git("rev-list", "--count", "HEAD", cwd=checked_out) == "1"
-    assert (parent / ".git" / "modules" / "addons" / "mine" / "shallow").exists()
+    assert git("rev-parse", "HEAD", cwd=checked_out) == pinned
 
 
 async def test_a_submodule_that_cannot_be_fetched_costs_only_itself(tmp_path: Path) -> None:
@@ -124,8 +123,8 @@ async def test_a_submodule_that_cannot_be_fetched_costs_only_itself(tmp_path: Pa
     shutil.rmtree(parent / "addons" / "gone")
     shutil.rmtree(parent / ".git" / "modules" / "addons" / "gone")
 
-    service = GitService(tmp_path)
-    pending = await service.update_submodules(pygit2.Repository(str(parent)), "acme")
+    service = GitService(tmp_path, accept_local=True)
+    pending = await service.submodules.update(pygit2.Repository(str(parent)), "acme")
 
     assert pending == [f"file://{unreachable}"]
     assert (parent / "addons" / "mine" / "addon.py").read_text() == "pinned on v18.2\n"
@@ -133,7 +132,7 @@ async def test_a_submodule_that_cannot_be_fetched_costs_only_itself(tmp_path: Pa
 
 @pytest.mark.parametrize("url", ["git@github.com:org/lib.git", "https://github.com/org/lib.git"])
 def test_a_key_is_found_by_the_url_it_was_created_for(tmp_path: Path, url: str) -> None:
-    service = GitService(tmp_path)
+    service = GitService(tmp_path, accept_local=True)
     key_dir = service.submodule_key_dir("acme", url)
     key_dir.mkdir(parents=True)
     (key_dir / "url.txt").write_text(url)

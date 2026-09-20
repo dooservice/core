@@ -48,11 +48,19 @@ CAPTURE_CONTAINER_NAME = "dooservice-capture"
 ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"
 ODOO_DATA_DIR = "/var/lib/odoo"
 ODOO_BACKUPS_DIR = "/mnt/backups"
-ODOO_ADDONS_DIR = "/mnt/extra-addons"
-# How the addons are mounted wherever the environment's own code runs: read only. The
-# agent runs git on that tree, and a `.git/config` written from inside a container
-# would have git run whatever it names on the host.
+# Two directories, because two different people own what is in them. `/mnt/addons` is the
+# customer's own repository, with its submodules laid out the way their repository lays
+# them out. `/mnt/extra-addons` is what the platform checked out beside it, one folder per
+# repository. Keeping them apart is what lets the platform add code without ever writing
+# inside somebody else's working copy.
+#
+# Both are mounted read only wherever the environment's own code runs: the agent runs git
+# on those trees, and a `.git/config` written from inside a container would have git run
+# whatever it names on the host.
+ODOO_ADDONS_DIR = "/mnt/addons"
 ODOO_ADDONS_MOUNT = f"{ODOO_ADDONS_DIR}:ro"
+ODOO_EXTRA_ADDONS_DIR = "/mnt/extra-addons"
+ODOO_EXTRA_ADDONS_MOUNT = f"{ODOO_EXTRA_ADDONS_DIR}:ro"
 ODOO_HTTP_PORT = 8069
 ODOO_GEVENT_PORT = 8072
 

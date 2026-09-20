@@ -3,6 +3,34 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.48.0] — 2026-09-20
+
+### Added
+- **Los addons de un entorno, en dos árboles separados.** `/mnt/addons` es el repositorio
+  del cliente, con sus submódulos dentro y tal como su repositorio los ordena.
+  `/mnt/extra-addons` es lo que la plataforma añade, una carpeta por repositorio. Están
+  apartados a propósito: así se pueden añadir módulos sin escribir jamás dentro de la
+  copia de trabajo de otro, y su `git status` nunca ve nada nuestro.
+- **Preguntarle a un repositorio si se puede leer, y con qué.** Un `ls-remote` sin nada
+  —porque un repositorio público no debería costarle una clave a nadie—, luego la clave, y
+  solo al final la cuenta. Lo que vuelve es una palabra, y de ahí sale lo que la pantalla
+  le pide a una persona.
+- **Un secreto sellado para un solo agente.** Cada agente publica en su latido la mitad
+  pública de su clave; el orquestador sella con ella lo que le manda. NATS va cifrado en
+  tránsito, pero en tránsito no es de extremo a extremo: esto lo cierra también frente al
+  broker, a una captura del tráfico y a una copia de la base del orquestador.
+
+### Changed
+- **Clonar, traer y actualizar pasan por libgit2** en lugar de por la línea de comandos.
+  Una clave es un objeto y un token es un objeto; ninguno es ya una cadena en un `argv`
+  que cualquier proceso de la máquina puede leer. Desaparecen el ayudante de credenciales
+  escrito en shell, las variables de entorno con secretos y la lista de banderas de
+  endurecimiento de git.
+- **Las direcciones se usan como se escribieron.** Se aceptan `git@host:owner/repo` y
+  `https://host/owner/repo`, y lo demás se rechaza en vez de arreglarlo: ya no se
+  reescribe una en otra ni se normaliza nada. Una dirección que nadie tecleó es una
+  dirección que nadie quiso clonar.
+
 ## [1.47.0] — 2026-09-20
 
 ### Fixed

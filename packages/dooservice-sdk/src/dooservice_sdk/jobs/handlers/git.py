@@ -4,20 +4,27 @@ import uuid
 from uuid import UUID
 
 import msgspec
+import pygit2
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
 from dooservice_models import BackupSource, BackupType, DeploymentStatus, EnvironmentDeployment
 from dooservice_protocol import (
     GitPullArgs,
     ProjectKeySetupArgs,
+    RepoProbeArgs,
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
 )
 
 from ...environments import odoo_conf
-from ...git import addons
+from ...git import ExtraAddon, addons, repos
+from ...sealing import Sealing
 from ..context import JobContext
+
+#: One screen's worth. A list longer than this is a mistake or an attempt to use the
+#: customer's server as a scanner, and neither deserves the minutes it would take.
+MAX_PROBES = 40
 
 
 class ProjectKeySetup:
@@ -51,17 +58,61 @@ class SubmoduleSync:
         env     = await EnvironmentRepository.get(UUID(args.environment_id))
         project = await ProjectRepository.get_by_id(env.project_id)
 
-        await ctx.progress("Synchronizing submodules", 0)
-        pending = await ctx.sdk.git.sync_submodules(project.name, env.name)
+        token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
 
-        await ctx.progress("Updating Odoo config", 60)
+        await ctx.progress("Synchronizing submodules", 0)
+        ctx.sdk.git.move_out_of_the_root(project.name, env.name)
+        addons_tree = pygit2.Repository(str(ctx.sdk.git.repo_dir(project.name, env.name)))
+        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, token)
+
+        await ctx.progress("Checking out the addons added here", 40)
+        extra = await ctx.sdk.git.extra.sync(
+            project.name,
+            env.name,
+            [ExtraAddon(one.url, one.branch, one.slug) for one in args.extra],
+            token,
+        )
+
+        await ctx.progress("Updating Odoo config", 70)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
-        odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan(env_root / "addons"))
+        odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan_both(env_root))
 
         await ctx.progress("Restarting container", 85)
         if env.container_id:
             await ctx.sdk.docker.restart_container(env.container_id)
-        return {"pending_submodules": pending}
+        return {
+            "pending_submodules": pending,
+            "submodules": ctx.sdk.git.submodules.describe(project.name, env.name),
+            "extra": [
+                {"url": one.url, "ok": one.ok, "commit": one.commit, "modules": one.modules, "detail": one.detail}
+                for one in extra
+            ],
+        }
+
+
+class RepoProbeJob:
+    """Whether this server can read these repositories, asked of the repositories.
+
+    It is the answer that decides what the addons screen shows and what it asks for, so
+    it is deliberately cheap: no clone, no checkout, one `ls-remote` per repository.
+    """
+
+    async def run(self, ctx: JobContext) -> dict:
+        args = msgspec.convert(ctx.args, RepoProbeArgs)
+        token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
+        found = [
+            await repos.probe(url, key=self.key_for(ctx, args.project_name, url), token=token)
+            for url in args.urls[:MAX_PROBES]
+        ]
+        return {"probes": [{"url": one.url, "access": str(one.access), "detail": one.detail} for one in found]}
+
+    @staticmethod
+    def key_for(ctx: JobContext, project_name: str, url: str):
+        """The submodule's own key when it has one, else the project's."""
+        if not project_name:
+            return None
+        own = ctx.sdk.git.submodule_key_dir(project_name, url) / "id_ed25519"
+        return own if own.exists() else ctx.sdk.git.project_key_path(project_name)
 
 
 class GitPull:
@@ -107,7 +158,7 @@ class GitPull:
 
             await ctx.progress("Updating Odoo config", 65)
             env_root  = ctx.sdk.config.projects_dir / project.name / env.name
-            new_paths = addons.scan(env_root / "addons")
+            new_paths = addons.scan_both(env_root)
             old_paths = odoo_conf.read_addons_path(env_root / "config" / "odoo.conf")
             odoo_conf.write(env_root / "config" / "odoo.conf", env, new_paths)
 

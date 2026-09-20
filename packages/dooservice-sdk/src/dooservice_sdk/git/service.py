@@ -10,6 +10,9 @@ import subprocess
 import pygit2
 
 from ..errors import CommitNotFoundError
+from . import repos
+from .extra import ExtraAddons
+from .submodules import Submodules
 
 log = logging.getLogger(__name__)
 
@@ -21,14 +24,42 @@ class GitSyncResult:
 
 
 class GitService:
-    def __init__(self, projects_dir: Path) -> None:
+    def __init__(self, projects_dir: Path, accept_local: bool = False) -> None:
         self.projects_dir = projects_dir
+        #: What the customer's repository declares, and what the platform adds beside it.
+        #: Two different things with two different owners, so two different objects.
+        self.submodules = Submodules(self)
+        self.extra = ExtraAddons(self)
+        #: Whether an address on this disk may be checked out. False everywhere but in the
+        #: tests: a `.gitmodules` pointing at a local path would check another project's
+        #: code out into this one.
+        self.accept_local = accept_local
+        #: One commit is all an environment needs. A repository served from this disk
+        #: refuses a shallow fetch, and that only ever happens in the tests.
+        self.depth = 0 if accept_local else 1
+
+    def may_fetch(self, url: str) -> bool:
+        return repos.understood(url) is not None or (self.accept_local and url.startswith("file://"))
 
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name
 
     def addons_dir(self, project_name: str, env_name: str) -> Path:
+        """The customer's own repository, where it has always been.
+
+        It is mounted on its own, so their working copy is the whole of what the platform
+        shows as theirs, and nothing of ours is ever written inside it.
+        """
         return self.env_dir(project_name, env_name) / "addons"
+
+    def extra_dir(self, project_name: str, env_name: str) -> Path:
+        """Where the repositories the platform adds are checked out: beside theirs.
+
+        A sibling directory rather than a folder inside their repository, so adding an
+        addon never shows up as a change of theirs and nothing has to be hidden from
+        their `git status`.
+        """
+        return self.env_dir(project_name, env_name) / "extra-addons"
 
     def project_key_path(self, project_name: str) -> Path:
         return self.projects_dir / project_name / "deploy_key" / "id_ed25519"
@@ -93,7 +124,7 @@ class GitService:
             checkout_branch=branch or None,
             callbacks=self.callbacks(project_name),
         )
-        pending = await self.update_submodules(repo, project_name)
+        pending = await self.submodules.update(repo, project_name)
         return GitSyncResult(str(repo.head.target), pending)
 
     async def pull(self, project_name: str, env_name: str, branch: str = "") -> GitSyncResult:
@@ -107,7 +138,7 @@ class GitService:
 
         remote_commit = repo.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit)
         repo.reset(remote_commit.id, pygit2.GIT_RESET_HARD)
-        pending = await self.update_submodules(repo, project_name)
+        pending = await self.submodules.update(repo, project_name)
         return GitSyncResult(str(remote_commit.id), pending)
 
     async def checkout(self, project_name: str, env_name: str, commit_sha: str) -> None:
@@ -116,58 +147,4 @@ class GitService:
         if target is None:
             raise CommitNotFoundError(commit_sha)
         repo.reset(target.id, pygit2.GIT_RESET_HARD)
-        await self.update_submodules(repo, project_name)
-
-    async def sync_submodules(self, project_name: str, env_name: str) -> list[str]:
-        repo = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
-        return await self.update_submodules(repo, project_name)
-
-    async def update_submodules(self, repo: pygit2.Repository, project_name: str) -> list[str]:
-        submodule_keys = self.load_submodule_keys(project_name)
-        project_key    = self.project_key_path(project_name)
-        pending: list[str] = []
-
-        for submodule in repo.submodules:
-            if not submodule.url:
-                continue
-            key_path = submodule_keys.get(submodule.url, project_key)
-            try:
-                await asyncio.to_thread(self.fetch_submodule, repo.workdir, submodule.path, key_path)
-            except subprocess.CalledProcessError as error:
-                log.warning("submodule %s not fetched for %s: %s", submodule.url, project_name, error.stderr.strip())
-                pending.append(submodule.url)
-        return pending
-
-    def fetch_submodule(self, workdir: str, path: str, key_path: Path) -> None:
-        """Check out one submodule at the commit the superproject pinned.
-
-        Left to git, which knows that `--depth 1` means the pinned commit and not the
-        tip of some branch — a distinction libgit2 does not make, and the reason this
-        used to fail with `object not found`.
-
-        Git runs here as root, on a tree a console may have written, so it runs with
-        hooks, fsmonitor and every transport but the network ones switched off from the
-        command line, where the repository's own config cannot override them. A
-        `.gitmodules` pointing at a path on this disk would otherwise check another
-        project's code out into this one.
-        """
-        subprocess.run(
-            [
-                "git", "-C", workdir,
-                "-c", f"core.sshCommand=ssh -i {key_path} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no",
-                *HARDENED_GIT,
-                "submodule", "update", "--init", "--depth", "1", "--", path,
-            ],
-            check=True, capture_output=True, text=True,
-        )
-
-
-HARDENED_GIT = (
-    "-c", "core.hooksPath=/dev/null",
-    "-c", "core.fsmonitor=false",
-    "-c", "protocol.allow=never",
-    "-c", "protocol.file.allow=never",
-    "-c", "protocol.ext.allow=never",
-    "-c", "protocol.ssh.allow=always",
-    "-c", "protocol.https.allow=always",
-)
+        await self.submodules.update(repo, project_name)

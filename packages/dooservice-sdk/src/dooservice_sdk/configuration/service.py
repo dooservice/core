@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import UUID
 
-from dooservice_models import ODOO_ADDONS_DIR, ODOO_IMAGE
+from dooservice_models import ODOO_ADDONS_DIR, ODOO_EXTRA_ADDONS_DIR, ODOO_IMAGE
 from dooservice_protocol import SnapshotRef
 
 from ..bridge import BridgeMode, BridgeSession, BridgeSpec
@@ -39,12 +39,15 @@ class ConfigurationService:
         """
         environment = await self.environments.get(UUID(environment_id))
         volumes, _ = await self.environments.odoo_volumes(environment)
-        config_dir, addons_dir = "", ""
+        config_dir, addons_dir, extra_dir = "", "", ""
         for host, target in volumes.items():
-            if target == odoo.ODOO_CONFIG_DIR:
+            mounted = target.split(":", 1)[0]
+            if mounted == odoo.ODOO_CONFIG_DIR:
                 config_dir = host
-            elif target.split(":", 1)[0] == ODOO_ADDONS_DIR:
+            elif mounted == ODOO_ADDONS_DIR:
                 addons_dir = host
+            elif mounted == ODOO_EXTRA_ADDONS_DIR:
+                extra_dir = host
         return BridgeSpec(
             image=f"{ODOO_IMAGE}:{environment.odoo_version}",
             database=environment.config.pg_db_name,
@@ -52,6 +55,7 @@ class ConfigurationService:
             config_file=odoo.ODOO_CONFIG_FILE,
             mode=mode,
             addons_dir=addons_dir,
+            extra_addons_dir=extra_dir,
             owner=environment_id,
             runtime_dir=materialize(self.runtime_dir) if self.runtime_dir else "",
         )

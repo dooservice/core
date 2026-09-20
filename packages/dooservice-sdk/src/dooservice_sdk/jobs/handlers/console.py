@@ -55,7 +55,7 @@ class ConsoleOpen:
     async def workspace(self, ctx: JobContext, environment: Environment) -> tuple[OperatorWorkspace, str | None]:
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
         env_root = ctx.sdk.config.projects_dir / project.name / environment.name
-        addons_dir = env_root / "addons"
+        addons_dir = ctx.sdk.git.repo_dir(project.name, environment.name)
         has_repository = environment.has_repository and (addons_dir / ".git").is_dir()
         remote_url = f"git@github.com:{project.repo_full_name}.git" if project.repo_full_name else None
         workspace = OperatorWorkspace(

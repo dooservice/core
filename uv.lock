@@ -243,7 +243,7 @@ wheels = [
 
 [[package]]
 name = "dooservice-core-workspace"
-version = "1.46.0"
+version = "1.47.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -378,6 +378,7 @@ dependencies = [
     { name = "dooservice-s3" },
     { name = "dooservice-transport" },
     { name = "pygit2" },
+    { name = "pynacl" },
     { name = "python-dotenv" },
     { name = "tomlkit" },
 ]
@@ -393,6 +394,7 @@ requires-dist = [
     { name = "dooservice-s3", editable = "packages/dooservice-s3" },
     { name = "dooservice-transport", editable = "packages/dooservice-transport" },
     { name = "pygit2", specifier = ">=1.19.2" },
+    { name = "pynacl", specifier = ">=1.5" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "tomlkit", specifier = ">=0.14" },
 ]

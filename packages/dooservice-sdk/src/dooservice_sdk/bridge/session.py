@@ -43,6 +43,7 @@ from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
     LABEL_MANAGED,
     ODOO_ADDONS_DIR,
+    ODOO_EXTRA_ADDONS_DIR,
 )
 
 from ..errors import (
@@ -71,6 +72,7 @@ class BridgeSpec(msgspec.Struct):
     config_file: str
     mode: BridgeMode = BridgeMode.READ
     addons_dir: str = ""
+    extra_addons_dir: str = ""
     #: Where the payload and its verbs live on this host, ready to be mounted. Left empty
     #: they are read from the source tree, which only exists when running from a checkout.
     runtime_dir: str = ""
@@ -187,6 +189,8 @@ class BridgeSession:
         }
         if spec.addons_dir:
             volumes[spec.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": "ro"}
+        if spec.extra_addons_dir:
+            volumes[spec.extra_addons_dir] = {"bind": ODOO_EXTRA_ADDONS_DIR, "mode": "ro"}
         return volumes
 
     @classmethod

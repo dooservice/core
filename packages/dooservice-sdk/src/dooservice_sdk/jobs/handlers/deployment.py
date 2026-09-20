@@ -46,7 +46,7 @@ class EnvRollback:
                 await ctx.sdk.git.checkout(project.name, env.name, deployment.commit_before)
                 env.config = restored_config
                 env.commit = deployment.commit_before
-                odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan(env_root / "addons"))
+                odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan_both(env_root))
                 await EnvironmentRepository.update_git(
                     env_id, branch=deployment.branch, commit=deployment.commit_before,
                 )

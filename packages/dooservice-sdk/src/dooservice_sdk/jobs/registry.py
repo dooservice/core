@@ -17,7 +17,14 @@ from .handlers.env import (
     EnvStop,
     WorkersUpdate,
 )
-from .handlers.git import GitPull, ProjectKeySetup, SubmoduleKeyDelete, SubmoduleKeySetup, SubmoduleSync
+from .handlers.git import (
+    GitPull,
+    ProjectKeySetup,
+    RepoProbeJob,
+    SubmoduleKeyDelete,
+    SubmoduleKeySetup,
+    SubmoduleSync,
+)
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.passes import ConfigSweepJob, PassApplyJob, PassRehearseJob
@@ -54,6 +61,7 @@ JOBS: dict[str, type] = {
     "submodule_key.setup":  SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,
     "submodule.sync":       SubmoduleSync,
+    "repo.probe":           RepoProbeJob,
     "git.pull":            GitPull,
     "domain.set":          DomainSet,
     "domain.remove":       DomainRemove,

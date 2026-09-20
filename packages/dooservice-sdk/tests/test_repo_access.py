@@ -1,0 +1,111 @@
+"""Whether a repository can be read, asked of the repository itself.
+
+The behaviour this protects is the one a partner reported: every submodule was treated as
+private, so the platform asked for a deploy key on `OCA/web` — which needs none — and
+offered the same key for `odoo/enterprise`, where nobody outside Odoo can install one.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pygit2
+import pytest
+
+from dooservice_sdk.git.addons import module_names
+from dooservice_sdk.git.repos import RepoAccess, credentials, probe, reason, understood
+
+
+def test_the_two_shapes_of_address_are_taken_and_nothing_else() -> None:
+    """The address is used as it was written; what is not one of these two is refused."""
+    assert understood("git@github.com:OCA/web.git") is True
+    assert understood("https://github.com/OCA/web") is True
+
+    assert understood("file:///srv/repos/mine") is False
+    assert understood("ext::sh -c evil") is False
+    assert understood("  ") is False
+    assert understood("git@github.com:OCA/web.git; rm -rf /") is False
+
+
+def test_a_token_and_a_key_are_objects_rather_than_strings_on_a_command_line() -> None:
+    assert isinstance(credentials(token="ghp_whatever"), pygit2.RemoteCallbacks)
+    assert credentials() is None
+    assert credentials(key=Path("/nowhere/id_ed25519")) is None
+
+
+def test_being_asked_for_a_credential_means_not_public() -> None:
+    """Private and non-existent look identical from outside, and saying otherwise would
+    send somebody hunting for a typo that is not there."""
+    said = reason(pygit2.GitError("remote authentication required but no callback set"))
+
+    assert said == "not public: it needs a credential, or it does not exist"
+
+
+def test_a_refused_credential_says_so_rather_than_blaming_the_address() -> None:
+    assert reason(pygit2.GitError("too many redirects or authentication replays")) == (
+        "the credential offered was refused"
+    )
+
+
+async def test_an_address_nobody_accepts_is_refused_without_reaching_the_network() -> None:
+    answer = await probe("file:///srv/repos/mine")
+
+    assert answer.access is RepoAccess.DENIED
+    assert "git@host:owner/repo" in answer.detail
+
+
+def test_only_a_directory_with_a_manifest_counts_as_a_module(tmp_path: Path) -> None:
+    """A folder called `sale_extra` with no manifest is not a module, and listing it
+    would tell a consultancy something false about what that repository offers."""
+    (tmp_path / "l10n_pe_edi").mkdir()
+    (tmp_path / "l10n_pe_edi" / "__manifest__.py").write_text("{}")
+    (tmp_path / "old_style").mkdir()
+    (tmp_path / "old_style" / "__openerp__.py").write_text("{}")
+    (tmp_path / "docs").mkdir()
+
+    assert module_names(tmp_path) == ["l10n_pe_edi", "old_style"]
+
+
+def test_modules_under_a_version_folder_are_found_too(tmp_path: Path) -> None:
+    """OCA keeps them at the root; others group them under a version folder."""
+    nested = tmp_path / "17.0" / "web_responsive"
+    nested.mkdir(parents=True)
+    (nested / "__manifest__.py").write_text("{}")
+
+    assert module_names(tmp_path) == ["web_responsive"]
+
+
+def test_a_path_that_is_not_there_offers_nothing(tmp_path: Path) -> None:
+    assert module_names(tmp_path / "nope") == []
+
+
+@pytest.mark.docker
+async def test_github_is_asked_for_real() -> None:
+    """Against GitHub itself, because the whole design rests on its answers.
+
+    Over HTTPS a public repository answers with no credential at all. The same repository
+    written as `git@` does not, and that is not a mistake to paper over: GitHub refuses an
+    SSH connection carrying no key whatever the repository's visibility, so an SSH address
+    is answered by the key or not at all.
+    """
+    public = await probe("https://github.com/OCA/web")
+    same_over_ssh = await probe("git@github.com:OCA/web.git")
+    partner_only = await probe("https://github.com/odoo/enterprise")
+
+    assert public.access is RepoAccess.PUBLIC
+    assert same_over_ssh.access is RepoAccess.DENIED
+    assert partner_only.access is RepoAccess.DENIED
+    assert "credential" in partner_only.detail
+
+
+@pytest.mark.docker
+async def test_an_ssh_address_is_answered_by_the_key(tmp_path: Path) -> None:
+    """Which is how a submodule written as `git@…` is read in production: with the key
+    of the project, the one a deploy key installs."""
+    key = Path.home() / ".ssh" / "id_ed25519_github"
+    if not key.exists():
+        pytest.skip("this machine has no GitHub key to try")
+
+    answer = await probe("git@github.com:OCA/web.git", key=key)
+
+    assert answer.access is RepoAccess.REACHABLE
