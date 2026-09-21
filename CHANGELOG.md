@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.58.1] — 2026-09-21
+
+### Fixed
+- El orden de los imports de una prueba.
+
 ## [1.58.0] — 2026-09-21
 
 ### Fixed

@@ -17,8 +17,7 @@ import uuid
 
 from dooservice_models import Environment, EnvironmentMode
 from dooservice_sdk.environments import odoo
-from dooservice_sdk.environments.odoo_conf import how_many_connections
-from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS
+from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS, how_many_connections
 
 ADDONS = ["/mnt/extra-addons", "/mnt/extra-addons/oca"]
 
