@@ -17,6 +17,7 @@ import uuid
 
 from dooservice_models import Environment, EnvironmentMode
 from dooservice_sdk.environments import odoo
+from dooservice_sdk.environments.odoo_conf import how_many_connections
 from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS
 
 ADDONS = ["/mnt/extra-addons", "/mnt/extra-addons/oca"]
@@ -88,8 +89,6 @@ def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> N
     servidor mientras dure. Un Odoo con `db_maxconn` por encima del tamaño del pool lo
     llena él solo, y el volcado de la copia previa esperaba su turno los diez segundos
     del `checkout_timeout` para encontrárselo cerrado."""
-    from dooservice_sdk.environments.odoo_conf import how_many_connections
-
     assert how_many_connections(workers=4, pool_size=12) == 10, "deja dos para el mantenimiento"
     assert how_many_connections(workers=1, pool_size=64) == 10, "y por debajo manda lo que Odoo quiere"
     assert how_many_connections(workers=8, pool_size=64) == 62
