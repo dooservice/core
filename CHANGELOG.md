@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.59.0] — 2026-09-21
+
+### Fixed
+- **Un clon o un fetch que falla dice qué intentó y contra qué.** `remote rejected
+  authentication: Failed getting response` es lo que contesta el otro extremo, y no
+  menciona ni el repositorio ni la clave: averiguarlo costaba pedir los mismos datos a
+  mano tres veces. Ahora el error lleva la dirección y la ruta de la clave con la que se
+  intentó.
+
 ## [1.58.1] — 2026-09-21
 
 ### Fixed

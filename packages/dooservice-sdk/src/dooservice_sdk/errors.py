@@ -70,6 +70,17 @@ class ProjectKeyMissingError(CoreError):
         )
 
 
+class RepositoryNotReadError(CoreError):
+    """No se pudo leer el repositorio del proyecto con lo que este servidor tiene.
+
+    Lo que contesta el otro extremo —`remote rejected authentication`, por ejemplo— no
+    dice con qué se intentó ni contra qué, y sin eso no hay nada que mirar. Esto lo dice.
+    """
+
+    def __init__(self, repo_url: str, key_path: str, said: str) -> None:
+        super().__init__(f"could not read {repo_url} with the key at {key_path}: {said}")
+
+
 class ConsoleError(CoreError):
     """Base class for failures to open or run a terminal session."""
 

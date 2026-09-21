@@ -14,7 +14,7 @@ from unittest import mock
 import pygit2
 import pytest
 
-from dooservice_sdk.errors import ProjectKeyMissingError
+from dooservice_sdk.errors import ProjectKeyMissingError, RepositoryNotReadError
 from dooservice_sdk.git import GitService
 from dooservice_sdk.git.repos import Address, Refs, RepoAccess, RepoProbe, credentials, probe, reason
 
@@ -237,3 +237,17 @@ def test_with_both_halves_there_is_something_to_authenticate_with(tmp_path: Path
     service.setup_project_key("acme")
 
     assert service.callbacks("acme") is not None
+
+
+async def test_a_clone_that_fails_says_what_it_tried_and_against_what(tmp_path: Path) -> None:
+    """`remote rejected authentication: Failed getting response` no dice con qué clave se
+    intentó ni contra qué repositorio, y sin eso no hay nada que mirar: hubo que pedir
+    tres veces los mismos datos a mano para averiguarlo."""
+    service = GitService(tmp_path)
+    service.setup_project_key("riverside")
+
+    with pytest.raises(RepositoryNotReadError) as failed:
+        await service.clone("riverside", "produccion", "git@github.com:acme/nope.git", "main")
+
+    assert "git@github.com:acme/nope.git" in str(failed.value)
+    assert "deploy_key" in str(failed.value)

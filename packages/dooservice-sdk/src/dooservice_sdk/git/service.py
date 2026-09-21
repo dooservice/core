@@ -9,7 +9,7 @@ import subprocess
 
 import pygit2
 
-from ..errors import CommitNotFoundError, ProjectKeyMissingError
+from ..errors import CommitNotFoundError, ProjectKeyMissingError, RepositoryNotReadError
 from . import repos
 from .extra import ExtraAddons
 from .submodules import Submodules
@@ -147,13 +147,18 @@ class GitService:
         )
 
     async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str) -> GitSyncResult:
-        repo = await asyncio.to_thread(
-            pygit2.clone_repository,
-            repo_url,
-            str(self.addons_dir(project_name, env_name)),
-            checkout_branch=branch or None,
-            callbacks=self.callbacks(project_name),
-        )
+        try:
+            repo = await asyncio.to_thread(
+                pygit2.clone_repository,
+                repo_url,
+                str(self.addons_dir(project_name, env_name)),
+                checkout_branch=branch or None,
+                callbacks=self.callbacks(project_name),
+            )
+        except pygit2.GitError as error:
+            raise RepositoryNotReadError(
+                repo_url, str(self.project_key_path(project_name)), str(error)
+            ) from error
         pending = await self.submodules.update(repo, project_name)
         return GitSyncResult(str(repo.head.target), pending)
 
@@ -172,9 +177,14 @@ class GitService:
         """
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
         branch = branch or repo.head.shorthand
-        await asyncio.to_thread(
-            repo.remotes["origin"].fetch, [branch], callbacks=self.callbacks(project_name)
-        )
+        try:
+            await asyncio.to_thread(
+                repo.remotes["origin"].fetch, [branch], callbacks=self.callbacks(project_name)
+            )
+        except pygit2.GitError as error:
+            raise RepositoryNotReadError(
+                repo.remotes["origin"].url or "", str(self.project_key_path(project_name)), str(error)
+            ) from error
         remote_commit = repo.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit)
         repo.reset(remote_commit.id, pygit2.enums.ResetMode.HARD)
         return str(remote_commit.id)
