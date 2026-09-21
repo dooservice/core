@@ -19,8 +19,6 @@ from dooservice_models import (
     ODOO_MEMORY_SAFETY,
     ODOO_WORKER_BASE_MB,
     ODOO_WORKER_SIZE_MB,
-    POSTGRES_CONTAINER_NAME,
-    POSTGRES_PORT,
     ContainerSpec,
     Environment,
     Healthcheck,
@@ -124,12 +122,25 @@ def build_cmd() -> list[str]:
     return ["odoo", "-c", ODOO_CONFIG_FILE]
 
 
+def where_the_database_is(environment: Environment) -> list[str]:
+    """Por dónde habla con la base todo lo que se ejecuta para un entorno.
+
+    Por donde habla el propio entorno: el pooler. El volcado y la restauración iban
+    directos al PostgreSQL con el nombre escrito a mano, y eso, en un servidor cuyo
+    `max_connections` está bajo a propósito porque el pooler reparte, significa pedir una
+    conexión cruda que el pooler ya tiene tomada. La copia previa de un despliegue moría
+    con "remaining connection slots are reserved for roles with the SUPERUSER attribute",
+    que es lo que dice PostgreSQL cuando se le acaban.
+    """
+    config = environment.config
+    return [f"--db_host={config.pg_db_host}", f"--db_port={config.pg_db_port}"]
+
+
 def build_dump_cmd(environment: Environment, container_path: str, *, with_filestore: bool = True) -> list[str]:
     config = environment.config
     cmd = [
         "odoo", "db",
-        f"--db_host={POSTGRES_CONTAINER_NAME}",
-        f"--db_port={POSTGRES_PORT}",
+        *where_the_database_is(environment),
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
         f"--data-dir={ODOO_DATA_DIR}",
@@ -161,8 +172,7 @@ def build_load_cmd(
         cmd.append(build_addons_path_option(addons_paths))
     cmd += [
         "db",
-        f"--db_host={POSTGRES_CONTAINER_NAME}",
-        f"--db_port={POSTGRES_PORT}",
+        *where_the_database_is(environment),
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
         f"--data-dir={ODOO_DATA_DIR}",
@@ -202,8 +212,7 @@ def build_db_init_command(environment: Environment) -> list[str]:
     config = environment.config
     return [
         "odoo", "db",
-        f"--db_host={POSTGRES_CONTAINER_NAME}",
-        f"--db_port={POSTGRES_PORT}",
+        *where_the_database_is(environment),
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
         "init", config.pg_db_name,

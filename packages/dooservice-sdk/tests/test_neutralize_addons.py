@@ -60,3 +60,24 @@ def test_load_without_neutralize_does_not_name_addons() -> None:
     """A restore in place keeps the source's credentials, so it needs no module scan."""
     cmd = odoo.build_load_cmd(un_entorno(), "/backups/x.zip", neutralize=False, addons_paths=ADDONS)
     assert not [arg for arg in cmd if arg.startswith("--addons-path")]
+
+
+def test_a_dump_talks_to_the_database_where_the_environment_talks_to_it() -> None:
+    """Es decir: por el pooler, no por la puerta de atrás.
+
+    El volcado iba directo al PostgreSQL con el nombre escrito a mano, y en un servidor
+    cuyo `max_connections` está bajo a propósito —porque el pooler reparte— eso es pedir
+    una conexión cruda que el pooler ya tiene tomada. La copia previa de cada despliegue
+    moría con "remaining connection slots are reserved for roles with the SUPERUSER
+    attribute".
+    """
+    environment = un_entorno()
+
+    dump = odoo.build_dump_cmd(environment, "/backups/x.zip")
+    load = odoo.build_load_cmd(environment, "/backups/x.zip", neutralize=False, addons_paths=[])
+    init = odoo.build_db_init_command(environment)
+
+    for cmd in (dump, load, init):
+        assert f"--db_host={environment.config.pg_db_host}" in cmd
+        assert f"--db_port={environment.config.pg_db_port}" in cmd
+        assert not any("dooservice-postgres-backend" in part for part in cmd)

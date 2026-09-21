@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.56.0] — 2026-09-21
+
+### Fixed
+- **La copia previa de un despliegue moría con "remaining connection slots are reserved
+  for roles with the SUPERUSER attribute".** El volcado, la restauración y la creación de
+  la base iban directos al PostgreSQL con su nombre escrito a mano, mientras el entorno
+  habla con él a través del pooler. En un servidor cuyo `max_connections` está bajo a
+  propósito —porque el pooler reparte— eso es pedir una conexión cruda de las que ya no
+  quedan: PostgreSQL guarda las últimas para superusuarios, y quien volcaba no lo es.
+  Ahora hablan por donde habla el entorno.
+
 ## [1.55.0] — 2026-09-21
 
 ### Removed
