@@ -54,6 +54,22 @@ class CommitNotFoundError(CoreError):
         super().__init__(f"commit {commit_sha!r} not found in local repository")
 
 
+class ProjectKeyMissingError(CoreError):
+    """Este servidor no tiene la clave con la que lee el repositorio del proyecto.
+
+    Sin ella no hay forma de clonar ni de traer código, y dejar que lo intente igual da
+    un error de SSH que no dice nada: `remote rejected authentication: Failed getting
+    response`, que es lo que contesta el otro extremo cuando se le ofrece una clave que
+    no existe.
+    """
+
+    def __init__(self, project_name: str, key_path: str) -> None:
+        super().__init__(
+            f"project {project_name!r} has no deploy key on this server ({key_path}): "
+            "generate it from the project's screen and authorize it in the repository"
+        )
+
+
 class ConsoleError(CoreError):
     """Base class for failures to open or run a terminal session."""
 

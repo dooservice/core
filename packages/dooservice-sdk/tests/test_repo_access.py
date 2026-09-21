@@ -14,6 +14,7 @@ from unittest import mock
 import pygit2
 import pytest
 
+from dooservice_sdk.errors import ProjectKeyMissingError
 from dooservice_sdk.git import GitService
 from dooservice_sdk.git.repos import Address, Refs, RepoAccess, RepoProbe, credentials, probe, reason
 
@@ -205,3 +206,34 @@ async def test_a_private_repository_over_https_with_a_key_does_not_kill_the_job(
 
     assert answer.access is RepoAccess.DENIED
     assert "invalid credential type" not in answer.detail
+
+
+def test_a_project_without_its_key_says_so_instead_of_blaming_ssh(tmp_path: Path) -> None:
+    """Ofrecer una clave que no está en disco se contesta con `remote rejected
+    authentication: Failed getting response`, un mensaje sobre SSH que no dice nada de lo
+    que falta. Clonar y traer el código lo comprueban antes de intentarlo."""
+    service = GitService(tmp_path)
+
+    with pytest.raises(ProjectKeyMissingError) as refused:
+        service.callbacks("acme")
+
+    assert "no deploy key on this server" in str(refused.value)
+    assert "acme" in str(refused.value)
+
+
+def test_a_private_half_without_its_public_half_is_not_a_key_either(tmp_path: Path) -> None:
+    """libgit2 quiere las dos mitades: con solo la privada, la conexión se rechaza igual
+    y por el mismo motivo ilegible."""
+    service = GitService(tmp_path)
+    (tmp_path / "acme" / "deploy_key").mkdir(parents=True)
+    (tmp_path / "acme" / "deploy_key" / "id_ed25519").write_text("privada")
+
+    with pytest.raises(ProjectKeyMissingError):
+        service.callbacks("acme")
+
+
+def test_with_both_halves_there_is_something_to_authenticate_with(tmp_path: Path) -> None:
+    service = GitService(tmp_path)
+    service.setup_project_key("acme")
+
+    assert service.callbacks("acme") is not None

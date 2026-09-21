@@ -9,7 +9,7 @@ import subprocess
 
 import pygit2
 
-from ..errors import CommitNotFoundError
+from ..errors import CommitNotFoundError, ProjectKeyMissingError
 from . import repos
 from .extra import ExtraAddons
 from .submodules import Submodules
@@ -130,8 +130,17 @@ class GitService:
         }
 
     def callbacks(self, project_name: str) -> pygit2.RemoteCallbacks:
-        """Credentials for the project's own repository. Submodules are git's business."""
+        """Credentials for the project's own repository. Submodules are git's business.
+
+        The key has to be there, and both halves of it: libgit2 needs the public one
+        beside the private one, and offering a key that is not on disk gets answered with
+        `remote rejected authentication: Failed getting response` — a message about SSH
+        that says nothing about what is actually missing. So it is checked here, where
+        the answer is known.
+        """
         key = self.project_key_path(project_name)
+        if not key.exists() or not key.with_suffix(key.suffix + ".pub").exists():
+            raise ProjectKeyMissingError(project_name, str(key))
         return pygit2.RemoteCallbacks(
             credentials=pygit2.Keypair("git", f"{key}.pub", str(key), ""),
             certificate_check=lambda *ignored: True,

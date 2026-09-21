@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.58.0] — 2026-09-21
+
+### Fixed
+- **Clonar o reconstruir un entorno sin la clave del proyecto decía `remote rejected
+  authentication: Failed getting response`**, un mensaje sobre SSH que no dice nada de lo
+  que falta: es lo que contesta el otro extremo cuando se le ofrece una clave que no está
+  en disco. Ahora se comprueba antes de intentarlo —las dos mitades, porque libgit2 quiere
+  la pública al lado de la privada— y el error dice qué proyecto no la tiene y dónde se
+  esperaba.
+
 ## [1.57.0] — 2026-09-21
 
 ### Fixed
