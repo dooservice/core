@@ -62,7 +62,12 @@ class ProvisionSupport:
         result   = await ctx.sdk.git.clone(project.name, env.name, repo_url, branch)
         env.branch = branch
         env.commit = result.commit
-        odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan_both(env_root))
+        odoo_conf.write(
+            env_root / "config" / "odoo.conf",
+            env,
+            addons.scan_both(env_root),
+            ctx.sdk.config.pgdog.default_pool_size,
+        )
         if env.container_id:
             await ctx.sdk.docker.restart_container(env.container_id)
         return result.pending_submodules
@@ -202,7 +207,12 @@ class EnvRebuild:
             env_root   = ctx.sdk.config.projects_dir / project.name / env.name
             result     = await ctx.sdk.git.pull(project.name, env.name, branch=env.branch or "")
             env.commit = result.commit
-            odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan_both(env_root))
+            odoo_conf.write(
+            env_root / "config" / "odoo.conf",
+            env,
+            addons.scan_both(env_root),
+            ctx.sdk.config.pgdog.default_pool_size,
+        )
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
 
         await ctx.progress("Starting container", 94)

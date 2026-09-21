@@ -23,7 +23,7 @@ ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
 ODOO_CONFIG_FILE    = "/etc/odoo/odoo.conf"
 
 
-def render(env: Environment, addons_paths: list[str]) -> str:
+def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str:
     cfg = configparser.ConfigParser(interpolation=None)
     options: dict[str, str] = {
         "db_host":      env.config.pg_db_host,
@@ -42,7 +42,7 @@ def render(env: Environment, addons_paths: list[str]) -> str:
         "data_dir":         ODOO_DATA_DIR,
     }
     total_workers = env.config.base_workers + env.config.extra_workers
-    options["db_maxconn"] = str(max(10, total_workers * 8))
+    options["db_maxconn"] = str(how_many_connections(total_workers, pool_size))
     if total_workers >= 1:
         options["workers"]           = str(total_workers)
         options["gevent_port"]       = str(ODOO_GEVENT_PORT)
@@ -53,10 +53,30 @@ def render(env: Environment, addons_paths: list[str]) -> str:
     return out.getvalue()
 
 
-def write(path: Path, env: Environment, addons_paths: list[str]) -> None:
+#: Lo que se le deja al pooler para lo que no es este Odoo: volcar la base, restaurarla,
+#: crearla. Son tareas cortas, pero si no cabe ninguna no ocurren.
+RESERVED_FOR_MAINTENANCE = 2
+
+
+def how_many_connections(workers: int, pool_size: int) -> int:
+    """Cuántas conexiones puede pedir este Odoo.
+
+    Ocho por worker es lo que le gusta tener, pero pedir más de las que el pooler puede
+    dar no las consigue: en modo sesión una conexión de cliente ocupa una del servidor
+    mientras dure, así que un Odoo con `db_maxconn` por encima del tamaño del pool lo
+    llena él solo y deja fuera a todo lo demás. Un volcado esperaba su turno los diez
+    segundos del `checkout_timeout` y se lo encontraba cerrado.
+    """
+    wanted = max(10, workers * 8)
+    if pool_size <= 0:
+        return wanted
+    return max(4, min(wanted, pool_size - RESERVED_FOR_MAINTENANCE))
+
+
+def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(render(env, addons_paths))
+    tmp.write_text(render(env, addons_paths, pool_size))
     tmp.replace(path)
 
 

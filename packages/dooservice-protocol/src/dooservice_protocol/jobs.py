@@ -412,6 +412,13 @@ class SubmoduleSyncArgs(msgspec.Struct):
     sealed_token:   str = ""
     #: The repositories this project added through the platform.
     extra:          list[ExtraAddonArgs] = msgspec.field(default_factory=list)
+    #: One repository instead of all of them. Bringing in what somebody just added has no
+    #: business re-fetching everything else, and neither has the button on its own row.
+    only_url:       str = ""
+    #: Whether to fetch the project's own repository first. Only what a submodule needs:
+    #: it is declared in a commit, and until that commit is here its `.gitmodules` does
+    #: not mention it.
+    fetch_repository: bool = False
 
 
 class GitPullArgs(msgspec.Struct):

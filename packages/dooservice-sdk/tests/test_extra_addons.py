@@ -170,3 +170,33 @@ def test_a_repository_is_described_the_way_the_job_describes_one() -> None:
         "https://github.com/OCA/web", "17.0", "oca-web-1234abcd",
     )
     assert addon.directory == "oca-web-1234abcd"
+
+
+async def test_bringing_in_one_repository_leaves_the_others_where_they_are(project, tmp_path: Path) -> None:
+    """Añadir uno no es revisar el entorno entero: ni se vuelven a traer los demás, ni se
+    barre nada, porque nada más ha cambiado."""
+    service, extra = project
+    uno = a_repository_with(tmp_path / "uno", "modulo_uno")
+    otro = a_repository_with(tmp_path / "otro", "modulo_otro")
+    wanted = [ExtraAddon(f"file://{uno}", "main", "uno"), ExtraAddon(f"file://{otro}", "main", "otro")]
+    await service.extra.sync("acme", "produccion", wanted)
+
+    recien = a_repository_with(tmp_path / "recien", "modulo_recien")
+    wanted.append(ExtraAddon(f"file://{recien}", "main", "recien"))
+    results = await service.extra.sync("acme", "produccion", wanted, only_url=f"file://{recien}")
+
+    assert [result.url for result in results] == [f"file://{recien}"], "solo se trajo el nuevo"
+    assert (extra / "recien" / "modulo_recien").exists()
+    assert (extra / "uno" / "modulo_uno").exists(), "y los de antes siguen donde estaban"
+    assert (extra / "otro" / "modulo_otro").exists()
+
+
+async def test_asking_for_all_of_them_still_sweeps_what_nobody_wants(project, tmp_path: Path) -> None:
+    """La revisión completa sigue quitando lo que ya no está en la lista: es su trabajo."""
+    service, extra = project
+    origen = a_repository_with(tmp_path / "temporal", "modulo_temporal")
+    await service.extra.sync("acme", "produccion", [ExtraAddon(f"file://{origen}", "main", "temporal")])
+
+    await service.extra.sync("acme", "produccion", [])
+
+    assert not (extra / "temporal").exists()

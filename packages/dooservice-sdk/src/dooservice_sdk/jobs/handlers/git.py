@@ -64,9 +64,16 @@ class SubmoduleSync:
 
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
 
-        await ctx.progress("Synchronizing submodules", 0)
         addons_tree = pygit2.Repository(str(ctx.sdk.git.addons_dir(project.name, env.name)))
-        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name)
+
+        if args.fetch_repository:
+            # Un submódulo se declara en un commit, y hasta que ese commit está aquí el
+            # `.gitmodules` de esta copia no lo menciona: no habría nada que traer.
+            await ctx.progress("Bringing the project's repository up to date", 0)
+            await ctx.sdk.git.fetch_only(project.name, env.name, env.branch or "")
+
+        await ctx.progress("Synchronizing submodules", 20)
+        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, args.only_url)
 
         await ctx.progress("Checking out the addons added here", 40)
         extra = await ctx.sdk.git.extra.sync(
@@ -74,11 +81,17 @@ class SubmoduleSync:
             env.name,
             [ExtraAddon(one.url, one.branch, one.slug) for one in args.extra],
             token,
+            args.only_url,
         )
 
         await ctx.progress("Updating Odoo config", 70)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
-        odoo_conf.write(env_root / "config" / "odoo.conf", env, addons.scan_both(env_root))
+        odoo_conf.write(
+            env_root / "config" / "odoo.conf",
+            env,
+            addons.scan_both(env_root),
+            ctx.sdk.config.pgdog.default_pool_size,
+        )
 
         await ctx.progress("Restarting container", 85)
         if env.container_id:
@@ -197,7 +210,9 @@ class GitPull:
             env_root  = ctx.sdk.config.projects_dir / project.name / env.name
             new_paths = addons.scan_both(env_root)
             old_paths = odoo_conf.read_addons_path(env_root / "config" / "odoo.conf")
-            odoo_conf.write(env_root / "config" / "odoo.conf", env, new_paths)
+            odoo_conf.write(
+                env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size
+            )
 
             await ctx.progress("Restarting container", 85)
             if env.container_id:

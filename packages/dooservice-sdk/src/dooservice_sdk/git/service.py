@@ -149,18 +149,26 @@ class GitService:
         return GitSyncResult(str(repo.head.target), pending)
 
     async def pull(self, project_name: str, env_name: str, branch: str = "") -> GitSyncResult:
+        commit = await self.fetch_only(project_name, env_name, branch)
+        repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
+        pending = await self.submodules.update(repo, project_name)
+        return GitSyncResult(commit, pending)
+
+    async def fetch_only(self, project_name: str, env_name: str, branch: str = "") -> str:
+        """Poner la copia del proyecto en la punta de su rama, sin tocar los submódulos.
+
+        Lo que hace falta cuando se acaba de declarar uno: el commit que lo declara tiene
+        que estar aquí para que el `.gitmodules` lo mencione. Traer los submódulos es el
+        paso siguiente, y ahí se decide si son todos o uno.
+        """
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
         branch = branch or repo.head.shorthand
-
         await asyncio.to_thread(
-            repo.remotes["origin"].fetch, [branch],
-            callbacks=self.callbacks(project_name),
+            repo.remotes["origin"].fetch, [branch], callbacks=self.callbacks(project_name)
         )
-
         remote_commit = repo.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit)
         repo.reset(remote_commit.id, pygit2.enums.ResetMode.HARD)
-        pending = await self.submodules.update(repo, project_name)
-        return GitSyncResult(str(remote_commit.id), pending)
+        return str(remote_commit.id)
 
     async def checkout(self, project_name: str, env_name: str, commit_sha: str) -> None:
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))

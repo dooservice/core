@@ -59,7 +59,12 @@ class ExtraAddons:
         self.git = git
 
     async def sync(
-        self, project_name: str, env_name: str, wanted: list[ExtraAddon], token: str = ""
+        self,
+        project_name: str,
+        env_name: str,
+        wanted: list[ExtraAddon],
+        token: str = "",
+        only_url: str = "",
     ) -> list[ExtraAddonResult]:
         """Bring every added repository to the tip of its branch, and say what it offers.
 
@@ -69,10 +74,15 @@ class ExtraAddons:
         """
         root = self.git.extra_dir(project_name, env_name)
         root.mkdir(parents=True, exist_ok=True)
-        keep = {addon.directory for addon in wanted}
-        for entry in root.iterdir():
-            if entry.is_dir() and entry.name not in keep:
-                shutil.rmtree(entry, ignore_errors=True)
+        if only_url:
+            # Traer lo que alguien acaba de añadir no es revisar el entorno entero: ni se
+            # vuelve a traer lo demás, ni se barre nada, porque nada más ha cambiado.
+            wanted = [addon for addon in wanted if addon.url == only_url]
+        else:
+            keep = {addon.directory for addon in wanted}
+            for entry in root.iterdir():
+                if entry.is_dir() and entry.name not in keep:
+                    shutil.rmtree(entry, ignore_errors=True)
 
         return [
             await asyncio.to_thread(self.checkout, root / addon.directory, addon, token)

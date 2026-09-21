@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.57.0] — 2026-09-21
+
+### Fixed
+- **Un Odoo ya no se queda con todo el pool.** Pedía ocho conexiones por worker —treinta y
+  dos con cuatro— contra un pooler que en modo sesión reparte doce por base y no
+  multiplexa: las llenaba él solo. Lo siguiente que pedía una conexión, como el volcado de
+  la copia previa de cada despliegue, esperaba los diez segundos del `checkout_timeout` y
+  se encontraba la puerta cerrada. Ahora `db_maxconn` se ajusta a lo que el pooler puede
+  dar y deja dos libres para volcar, restaurar y crear bases.
+
+### Added
+- **Traer un repositorio suelto en vez de revisar el entorno entero.** Añadir uno —o
+  pulsar el botón de su fila— trae ese y nada más: ni se vuelven a buscar los demás ni se
+  barre un directorio donde nada ha cambiado. La revisión completa sigue siendo lo que
+  hace el botón general.
+- **`fetch_only`**, para poner la copia del proyecto en la punta de su rama sin tocar los
+  submódulos: es lo que hace falta cuando se acaba de declarar uno, porque hasta que ese
+  commit está aquí el `.gitmodules` no lo menciona.
+
 ## [1.56.0] — 2026-09-21
 
 ### Fixed

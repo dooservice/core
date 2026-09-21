@@ -81,3 +81,16 @@ def test_a_dump_talks_to_the_database_where_the_environment_talks_to_it() -> Non
         assert f"--db_host={environment.config.pg_db_host}" in cmd
         assert f"--db_port={environment.config.pg_db_port}" in cmd
         assert not any("dooservice-postgres-backend" in part for part in cmd)
+
+
+def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> None:
+    """En modo sesión el pooler no multiplexa: una conexión de cliente ocupa una del
+    servidor mientras dure. Un Odoo con `db_maxconn` por encima del tamaño del pool lo
+    llena él solo, y el volcado de la copia previa esperaba su turno los diez segundos
+    del `checkout_timeout` para encontrárselo cerrado."""
+    from dooservice_sdk.environments.odoo_conf import how_many_connections
+
+    assert how_many_connections(workers=4, pool_size=12) == 10, "deja dos para el mantenimiento"
+    assert how_many_connections(workers=1, pool_size=64) == 10, "y por debajo manda lo que Odoo quiere"
+    assert how_many_connections(workers=8, pool_size=64) == 62
+    assert how_many_connections(workers=4, pool_size=0) == 32, "sin pooler, lo de siempre"

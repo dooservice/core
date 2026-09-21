@@ -28,8 +28,10 @@ class Submodules:
     def __init__(self, git: GitService) -> None:
         self.git = git
 
-    async def update(self, repo: pygit2.Repository, project_name: str) -> list[str]:
-        """Check out every submodule. What comes back is the ones nobody could read.
+    async def update(
+        self, repo: pygit2.Repository, project_name: str, only_url: str = ""
+    ) -> list[str]:
+        """Check out every submodule, or just one. What comes back is the ones nobody could read.
 
         A submodule is read over SSH with a deploy key — its own or the project's — and
         with nothing at all when it is public. An account token is not among the options
@@ -41,7 +43,7 @@ class Submodules:
 
         for submodule in repo.submodules:
             url = submodule.url or ""
-            if not url:
+            if not url or (only_url and url != only_url):
                 continue
             if not self.git.may_fetch(url):
                 log.warning("submodule %s of %s is not an address we accept", url, project_name)
