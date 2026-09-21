@@ -23,16 +23,16 @@ class GitSyncResult:
         self.pending_submodules = pending_submodules
 
 
-def key_name(project_name: str) -> str:
-    """El comentario que lleva una clave: `dooservice-<proyecto>-deploy`.
-
-    Es lo que se lee en la lista de claves de despliegue de GitHub, y el patrón con el que
-    están puestas las que ya hay instaladas.
-    """
-    return f"dooservice-{project_name}-deploy"
-
-
 class GitService:
+    @staticmethod
+    def key_name(project_name: str) -> str:
+        """El comentario que lleva una clave: `dooservice-<proyecto>-deploy`.
+
+        Es lo que se lee en la lista de claves de despliegue de GitHub, y el patrón con el
+        que están puestas las que ya hay instaladas.
+        """
+        return f"dooservice-{project_name}-deploy"
+
     def __init__(self, projects_dir: Path, accept_local: bool = False) -> None:
         self.projects_dir = projects_dir
         #: What the customer's repository declares, and what the platform adds beside it.
@@ -54,7 +54,7 @@ class GitService:
         address ever written, which is the whole guard gone: `ext::sh -c …` reaches a
         shell and `file://` reaches another project's code on the same disk.
         """
-        return repos.understood(url) or (self.accept_local and url.startswith("file://"))
+        return repos.Address.understood(url) or (self.accept_local and url.startswith("file://"))
 
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name
@@ -99,7 +99,7 @@ class GitService:
     def setup_project_key(self, project_name: str) -> dict[str, str]:
         return self.generate_key(
             self.projects_dir / project_name / "deploy_key",
-            key_name(project_name),
+            self.key_name(project_name),
         )
 
     def setup_submodule_key(self, project_name: str, repo_url: str) -> dict[str, str]:
@@ -110,7 +110,7 @@ class GitService:
         de quién era ni servía para reconocerla entre varias.
         """
         key_dir = self.submodule_key_dir(project_name, repo_url)
-        result  = self.generate_key(key_dir, key_name(project_name))
+        result  = self.generate_key(key_dir, self.key_name(project_name))
         (key_dir / "url.txt").write_text(repo_url)
         return result
 

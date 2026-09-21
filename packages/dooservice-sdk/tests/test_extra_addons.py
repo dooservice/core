@@ -59,7 +59,6 @@ async def test_an_added_repository_gets_its_own_folder(project, tmp_path: Path) 
     [result] = await service.extra.sync("acme", "produccion", [ExtraAddon(f"file://{origin}", branch="main")])
 
     assert result.ok is True, result.detail
-    assert result.modules == ["web_responsive"]
     assert (extra / "oca-web" / "web_responsive" / "__manifest__.py").exists()
 
 
@@ -93,7 +92,6 @@ async def test_syncing_again_moves_it_to_the_tip_of_its_branch(project, tmp_path
 
     assert second.ok is True
     assert second.commit != first.commit
-    assert second.modules == ["primero", "segundo"]
 
 
 async def test_one_repository_nobody_can_read_does_not_cost_the_others(project, tmp_path: Path) -> None:

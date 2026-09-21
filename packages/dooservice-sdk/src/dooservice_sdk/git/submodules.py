@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 import pygit2
 
 from . import repos
-from .addons import module_names
 
 if TYPE_CHECKING:
     from .service import GitService
@@ -103,7 +102,6 @@ class Submodules:
                 "path": submodule.path,
                 "checked_out": (repository / submodule.path / ".git").exists(),
                 "commit": commit_of(repository / submodule.path),
-                "modules": module_names(repository / submodule.path),
             }
             for submodule in repo.submodules
             if submodule.url

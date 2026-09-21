@@ -87,7 +87,7 @@ class SubmoduleSync:
             "pending_submodules": pending,
             "submodules": ctx.sdk.git.submodules.describe(project.name, env.name),
             "extra": [
-                {"url": one.url, "ok": one.ok, "commit": one.commit, "modules": one.modules, "detail": one.detail}
+                {"url": one.url, "ok": one.ok, "commit": one.commit, "detail": one.detail}
                 for one in extra
             ],
         }

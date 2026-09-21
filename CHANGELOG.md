@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.55.0] — 2026-09-21
+
+### Removed
+- **Los módulos que aporta un repositorio dejan de contarse.** Era una lista que solo se
+  sabía después de clonar, que envejecía con el siguiente commit y con la que no se
+  decidía nada. Lo que hace falta para el `addons_path` es la carpeta, y eso sigue igual.
+
+### Changed
+- Las funciones sueltas de `repos` se agrupan donde pertenecen: `Address` para lo que se
+  lee de una dirección —si se entiende, qué carpeta le toca y qué credencial puede
+  llevar— y `Refs` para lo que se lee de lo que el remoto lista. El nombre de una clave lo
+  decide el servicio que la genera, no una función a un lado del fichero.
+
 ## [1.54.0] — 2026-09-20
 
 ### Changed

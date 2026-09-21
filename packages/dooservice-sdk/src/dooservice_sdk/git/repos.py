@@ -48,20 +48,55 @@ class RepoProbe(msgspec.Struct):
         return self.access in (RepoAccess.PUBLIC, RepoAccess.REACHABLE)
 
 
-def repo_folder(url: str) -> str:
-    """The folder a repository gets: its own name, as written in the address.
+class Address:
+    """What can be read off an address without asking anybody.
 
-    `git@github.com:OCA/web.git` and `https://github.com/OCA/web` both become `web`, so an
-    environment's addons directory reads like the list of what it loads.
+    An address is either one of the two shapes the platform fetches or it is refused;
+    which credential it can carry follows from which shape it is, and nothing else.
     """
-    name = url.strip().removesuffix("/").removesuffix(".git").replace(":", "/").rstrip("/")
-    return name.rsplit("/", maxsplit=1)[-1] or "repo"
+
+    @staticmethod
+    def understood(url: str) -> bool:
+        """Whether this is an address the platform will fetch, as written."""
+        text = url.strip()
+        return text.startswith((SSH_PREFIX, HTTPS_PREFIX)) and " " not in text
+
+    @staticmethod
+    def folder(url: str) -> str:
+        """The folder a repository gets: its own name, as written in the address.
+
+        `git@github.com:OCA/web.git` and `https://github.com/OCA/web` both become `web`,
+        so an environment's addons directory reads like the list of what it loads.
+        """
+        name = url.strip().removesuffix("/").removesuffix(".git").replace(":", "/").rstrip("/")
+        return name.rsplit("/", maxsplit=1)[-1] or "repo"
+
+    @staticmethod
+    def takes_a_key(url: str) -> bool:
+        """A key authenticates over SSH and nowhere else. An unnamed address is libgit2's."""
+        return not url or url.startswith(SSH_PREFIX)
+
+    @staticmethod
+    def takes_a_token(url: str) -> bool:
+        return not url or url.startswith(HTTPS_PREFIX)
 
 
-def understood(url: str) -> bool:
-    """Whether this is an address the platform will fetch, as written."""
-    text = url.strip()
-    return text.startswith((SSH_PREFIX, HTTPS_PREFIX)) and " " not in text
+class Refs:
+    """The two things worth reading from what a remote lists."""
+
+    @staticmethod
+    def branches(refs: list[pygit2.remotes.RemoteHead]) -> list[str]:
+        """A ref with no name is not a branch, and asking it for one raises."""
+        named = [str(ref.name) for ref in refs if ref.name]
+        return sorted(name.removeprefix(BRANCH_REF) for name in named if name.startswith(BRANCH_REF))
+
+    @staticmethod
+    def head(refs: list[pygit2.remotes.RemoteHead]) -> str:
+        """The branch the remote points its HEAD at: what a clone would check out."""
+        for ref in refs:
+            if ref.name == "HEAD":
+                return str(ref.symref_target or "").removeprefix(BRANCH_REF)
+        return ""
 
 
 def credentials(
@@ -82,20 +117,11 @@ def credentials(
     The token only ever reaches this function in memory: it was sealed for this agent and
     opened when the job arrived, and it is gone when the job ends.
     """
-    if key and key.exists() and speaks_ssh(url):
+    if key and key.exists() and Address.takes_a_key(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.Keypair("git", f"{key}.pub", str(key), ""))
-    if token and speaks_https(url):
+    if token and Address.takes_a_token(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.UserPass(TOKEN_USER, token))
     return None
-
-
-def speaks_ssh(url: str) -> bool:
-    """Whether a key can be offered here. An address nobody named is left to libgit2."""
-    return not url or url.startswith(SSH_PREFIX)
-
-
-def speaks_https(url: str) -> bool:
-    return not url or url.startswith(HTTPS_PREFIX)
 
 
 async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> RepoProbe:
@@ -112,7 +138,7 @@ async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> 
     one key and cloning with another meant a repository that checks out perfectly well
     reported "denied", and the screen asked for a key that was already installed.
     """
-    if not understood(url):
+    if not Address.understood(url):
         return RepoProbe(url, RepoAccess.DENIED, UNREADABLE_ADDRESS)
     if url.startswith(HTTPS_PREFIX) and (anonymous := await ask(url)).readable:
         return msgspec.structs.replace(anonymous, access=RepoAccess.PUBLIC)
@@ -147,21 +173,7 @@ def listed(url: str, key: Path | None, token: str = "") -> RepoProbe:
             # credencial no encaja con el transporte, y dejarlo salir tumbaba el trabajo
             # entero en vez de contestar por esta dirección.
             return RepoProbe(url, RepoAccess.DENIED, reason(error))
-    return RepoProbe(url, RepoAccess.REACHABLE, branches=branches_in(refs), head=head_in(refs))
-
-
-def branches_in(refs: list[pygit2.remotes.RemoteHead]) -> list[str]:
-    """A ref with no name is not a branch, and asking it for one raises."""
-    named = [str(ref.name) for ref in refs if ref.name]
-    return sorted(name.removeprefix(BRANCH_REF) for name in named if name.startswith(BRANCH_REF))
-
-
-def head_in(refs: list[pygit2.remotes.RemoteHead]) -> str:
-    """The branch the remote points its HEAD at: what a clone would check out."""
-    for ref in refs:
-        if ref.name == "HEAD":
-            return str(ref.symref_target or "").removeprefix(BRANCH_REF)
-    return ""
+    return RepoProbe(url, RepoAccess.REACHABLE, branches=Refs.branches(refs), head=Refs.head(refs))
 
 
 UNREADABLE_ADDRESS = "the address is neither git@host:owner/repo nor https://host/owner/repo"

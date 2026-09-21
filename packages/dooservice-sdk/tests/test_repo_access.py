@@ -15,28 +15,18 @@ import pygit2
 import pytest
 
 from dooservice_sdk.git import GitService
-from dooservice_sdk.git.addons import module_names
-from dooservice_sdk.git.repos import (
-    RepoAccess,
-    RepoProbe,
-    branches_in,
-    credentials,
-    head_in,
-    probe,
-    reason,
-    understood,
-)
+from dooservice_sdk.git.repos import Address, Refs, RepoAccess, RepoProbe, credentials, probe, reason
 
 
 def test_the_two_shapes_of_address_are_taken_and_nothing_else() -> None:
     """The address is used as it was written; what is not one of these two is refused."""
-    assert understood("git@github.com:OCA/web.git") is True
-    assert understood("https://github.com/OCA/web") is True
+    assert Address.understood("git@github.com:OCA/web.git") is True
+    assert Address.understood("https://github.com/OCA/web") is True
 
-    assert understood("file:///srv/repos/mine") is False
-    assert understood("ext::sh -c evil") is False
-    assert understood("  ") is False
-    assert understood("git@github.com:OCA/web.git; rm -rf /") is False
+    assert Address.understood("file:///srv/repos/mine") is False
+    assert Address.understood("ext::sh -c evil") is False
+    assert Address.understood("  ") is False
+    assert Address.understood("git@github.com:OCA/web.git; rm -rf /") is False
 
 
 def test_a_token_and_a_key_are_objects_rather_than_strings_on_a_command_line() -> None:
@@ -81,37 +71,12 @@ REFS = [
 def test_the_branches_come_from_the_same_question_as_the_access() -> None:
     """Asking a repository what it takes to read it already answers which branches it
     has, so nobody has to type one from memory."""
-    assert branches_in(REFS) == ["17.0", "18.0"]
-    assert head_in(REFS) == "18.0"
+    assert Refs.branches(REFS) == ["17.0", "18.0"]
+    assert Refs.head(REFS) == "18.0"
 
 
 def test_a_remote_that_names_no_head_is_not_invented_one() -> None:
-    assert head_in([ref("refs/heads/main")]) == ""
-
-
-def test_only_a_directory_with_a_manifest_counts_as_a_module(tmp_path: Path) -> None:
-    """A folder called `sale_extra` with no manifest is not a module, and listing it
-    would tell a consultancy something false about what that repository offers."""
-    (tmp_path / "l10n_pe_edi").mkdir()
-    (tmp_path / "l10n_pe_edi" / "__manifest__.py").write_text("{}")
-    (tmp_path / "old_style").mkdir()
-    (tmp_path / "old_style" / "__openerp__.py").write_text("{}")
-    (tmp_path / "docs").mkdir()
-
-    assert module_names(tmp_path) == ["l10n_pe_edi", "old_style"]
-
-
-def test_modules_under_a_version_folder_are_found_too(tmp_path: Path) -> None:
-    """OCA keeps them at the root; others group them under a version folder."""
-    nested = tmp_path / "17.0" / "web_responsive"
-    nested.mkdir(parents=True)
-    (nested / "__manifest__.py").write_text("{}")
-
-    assert module_names(tmp_path) == ["web_responsive"]
-
-
-def test_a_path_that_is_not_there_offers_nothing(tmp_path: Path) -> None:
-    assert module_names(tmp_path / "nope") == []
+    assert Refs.head([ref("refs/heads/main")]) == ""
 
 
 @pytest.mark.docker

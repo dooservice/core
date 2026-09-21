@@ -20,7 +20,6 @@ import msgspec
 import pygit2
 
 from . import repos
-from .addons import module_names
 
 if TYPE_CHECKING:
     from .service import GitService
@@ -45,14 +44,13 @@ class ExtraAddon(msgspec.Struct):
         repositories, and named after the repository alone they would be one folder
         checking the other out.
         """
-        return self.slug or repos.repo_folder(self.url)
+        return self.slug or repos.Address.folder(self.url)
 
 
 class ExtraAddonResult(msgspec.Struct):
     url: str
     ok: bool
     commit: str = ""
-    modules: list[str] = msgspec.field(default_factory=list)
     detail: str = ""
 
 
@@ -98,9 +96,7 @@ class ExtraAddons:
         except (pygit2.GitError, KeyError, TypeError, ValueError) as error:
             shutil.rmtree(target, ignore_errors=True)
             return ExtraAddonResult(addon.url, ok=False, detail=repos.reason(error))
-        return ExtraAddonResult(
-            addon.url, ok=True, commit=str(repository.head.target)[:12], modules=module_names(target)
-        )
+        return ExtraAddonResult(addon.url, ok=True, commit=str(repository.head.target)[:12])
 
     def bring_in(
         self, target: Path, addon: ExtraAddon, callbacks: pygit2.RemoteCallbacks | None

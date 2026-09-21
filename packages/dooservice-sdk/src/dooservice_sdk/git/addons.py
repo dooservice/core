@@ -43,20 +43,3 @@ def scan_both(env_dir: Path) -> list[str]:
 
 def is_module(path: Path) -> bool:
     return any((path / m).exists() for m in MANIFESTS)
-
-
-def module_names(root: Path) -> list[str]:
-    """The names of the modules under a directory, by their manifests.
-
-    What makes a directory a module to Odoo is its manifest, so it is what makes one here:
-    a folder called `sale_extra` without one is not a module, and listing it would tell
-    somebody something false about what that repository offers.
-    """
-    if not root.is_dir():
-        return []
-    return sorted({
-        manifest.parent.name
-        for name in MANIFESTS
-        for manifest in root.rglob(name)
-        if not any(part.startswith(".") for part in manifest.relative_to(root).parts)
-    })
