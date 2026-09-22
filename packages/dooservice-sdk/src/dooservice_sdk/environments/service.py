@@ -14,13 +14,16 @@ from dooservice_docker import DockerClient
 from dooservice_models import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
     DOOSERVICE_NETWORK_NAME,
+    ODOO_ADDONS_DIR,
     ODOO_ADDONS_MOUNT,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
+    ODOO_EXTRA_ADDONS_DIR,
     ODOO_EXTRA_ADDONS_MOUNT,
     ODOO_IMAGE,
     SSL_READINESS_POLL_INTERVAL_SECONDS,
     SSL_READINESS_TIMEOUT_SECONDS,
+    ContainerState,
     Environment,
     EnvironmentConfig,
     EnvironmentMode,
@@ -190,8 +193,7 @@ class EnvironmentService:
                 # mount that was never made is a directory Odoo will never see.
                 extra_dir = env_root / "extra-addons"
                 extra_dir.mkdir(parents=True, exist_ok=True)
-                existing_addons = odoo_conf.read_addons_path(conf_path)
-                odoo_conf.write(conf_path, environment, addons_paths=existing_addons)
+                odoo_conf.write(conf_path, environment, addons_paths=addons.scan_both(env_root))
             except Exception:
                 log.warning("Could not write odoo.conf for env %s", environment.id, exc_info=True)
                 config_dir = None
@@ -211,6 +213,71 @@ class EnvironmentService:
 
     async def start_container(self, environment: Environment) -> None:
         await self.docker.start_container(environment.container_id)
+
+    async def remount_addons(self) -> list[UUID]:
+        """Give the containers that predate the two addon trees the mounts they lack.
+
+        A container keeps the mounts it was born with, so the ones created before addons
+        were split into `addons` and `extra-addons` never see either directory, however
+        well the platform writes them. Recreating the container is the only way to change
+        that, and it is all this does: nothing on disk is touched, and the data volume is
+        named, so it outlives the container that mounted it.
+        """
+        if self._projects_dir is None:
+            return []
+        remounted: list[UUID] = []
+        proxy_config = await ProxyConfigRepository.get_or_default()
+        for environment in await EnvironmentRepository.list_all():
+            if not environment.container_id:
+                continue
+            mounts = await self.docker.mounts_of(environment.container_id)
+            if not mounts or not await self._missing_mounts(environment, mounts):
+                continue
+            try:
+                await self._remount(environment, proxy_config)
+            except Exception:
+                log.warning("Could not remount the addons of env %s", environment.id, exc_info=True)
+                continue
+            remounted.append(environment.id)
+        if remounted:
+            log.info("Recreated %d container(s) to mount the addons", len(remounted))
+        return remounted
+
+    async def _remount(self, environment: Environment, proxy_config: ProxyConfig) -> None:
+        was_running = await self._is_running(environment.container_id)
+        await self.docker.stop_container(
+            environment.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS
+        )
+        await self.docker.remove_container(environment.container_id, volumes=False)
+        environment = await self.create_container(environment, proxy_config)
+        await EnvironmentRepository.update_container_id(environment.id, environment.container_id)
+        if was_running:
+            await self.start_container(environment)
+
+    async def _missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
+        """Which of the addon trees this environment should load are not mounted.
+
+        Both are asked for: an environment whose repository was mounted as the only tree
+        has `extra-addons` and lacks `addons`, and one from before either existed lacks
+        the two. The directories are named as they are inside the container, without the
+        `:ro` the mount carries, which is how Docker reports them back.
+        """
+        wanted = {ODOO_EXTRA_ADDONS_DIR}
+        try:
+            project = await ProjectRepository.get_by_id(environment.project_id)
+        except Exception:
+            log.warning("Could not resolve the project of env %s", environment.id, exc_info=True)
+            return set()
+        if project.has_repository:
+            wanted.add(ODOO_ADDONS_DIR)
+        return wanted - mounts
+
+    async def _is_running(self, container_id: str) -> bool:
+        """Whether to start the replacement: a stopped environment stays stopped."""
+        try:
+            return (await self.docker.inspect_container(container_id)).state is ContainerState.RUNNING
+        except Exception:
+            return False
 
     async def wait_for_ssl(self, environment: Environment, proxy_config: ProxyConfig) -> None:
         """Wait for the instance to answer over HTTPS.

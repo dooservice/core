@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.60.0] — 2026-09-22
+
+### Fixed
+- **Un entorno creado antes del reparto de addons no cargaba ninguno.** Un contenedor
+  conserva los montajes con los que nació, así que los entornos anteriores a que los
+  addons vivieran en dos árboles —`/mnt/addons` para el repositorio del cliente y
+  `/mnt/extra-addons` para lo que la plataforma añade— no veían ni lo uno ni lo otro por
+  bien escritos que estuvieran los directorios. Al arrancar, el agente rehace esos
+  contenedores: reescribe `odoo.conf`, reapunta `addons_path` a lo que hay en disco y
+  vuelve a crear el contenedor con los dos montajes. No borra directorios, el volumen con
+  los datos es nombrado y sobrevive, y un entorno parado se queda parado.
+- **`odoo.conf` se reescribía copiando el `addons_path` anterior**, que es lo que había
+  que corregir: ahora se calcula recorriendo el disco, como hace la sincronización.
+
 ## [1.59.0] — 2026-09-21
 
 ### Fixed

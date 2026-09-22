@@ -66,13 +66,33 @@ class DockerClient:
         container = await self.fetch_container(container_id)
         await asyncio.to_thread(container.restart, timeout=timeout)
 
-    async def remove_container(self, container_id: str, force: bool = False) -> None:
-        """Idempotent: returns silently if the container does not exist."""
+    async def remove_container(self, container_id: str, force: bool = False, volumes: bool = True) -> None:
+        """Idempotent: returns silently if the container does not exist.
+
+        `volumes` sweeps the anonymous volumes that came with it — right when the
+        environment is going away, wrong when the container is being replaced by
+        another one that will mount the same data.
+        """
         try:
             container = await self.fetch_container(container_id)
         except NotFound:
             return
-        await asyncio.to_thread(container.remove, force=force, v=True)
+        await asyncio.to_thread(container.remove, force=force, v=volumes)
+
+    async def mounts_of(self, container_id: str) -> set[str]:
+        """Where this container has things mounted, as paths inside it.
+
+        Empty when there is no such container. It answers one question: whether a
+        container that is already running was built with the mounts today's code
+        expects — a directory that appears later under a mount that was never made is
+        a directory the program inside will never see.
+        """
+        try:
+            container = await self.fetch_container(container_id)
+        except NotFound:
+            return set()
+        described = await asyncio.to_thread(lambda: container.attrs)
+        return {mount.get("Destination", "") for mount in described.get("Mounts", [])}
 
     async def remove_volume(self, name: str) -> None:
         """Idempotent: returns silently if the volume does not exist."""
