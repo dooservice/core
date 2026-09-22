@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import logging
 from pathlib import Path
 import shutil
@@ -8,6 +9,7 @@ import uuid
 from uuid import UUID
 
 import httpx
+import msgspec
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyConfigRepository
 from dooservice_docker import DockerClient
@@ -40,6 +42,19 @@ from ..git import addons
 from . import odoo, odoo_conf
 
 log = logging.getLogger(__name__)
+
+
+class Remount(msgspec.Struct):
+    """Qué se hizo con el contenedor de un entorno al repasar sus montajes."""
+
+    environment: str
+    outcome:     str
+    detail:      str = ""
+
+    @staticmethod
+    def tally(report: list[Remount]) -> str:
+        counted = Counter(line.outcome for line in report)
+        return ", ".join(f"{count} {outcome}" for outcome, count in sorted(counted.items())) or "nada que repasar"
 
 
 class EnvironmentService:
@@ -214,7 +229,7 @@ class EnvironmentService:
     async def start_container(self, environment: Environment) -> None:
         await self.docker.start_container(environment.container_id)
 
-    async def remount_addons(self) -> list[UUID]:
+    async def remount_addons(self) -> list[Remount]:
         """Give the containers that predate the two addon trees the mounts they lack.
 
         A container keeps the mounts it was born with, so the ones created before addons
@@ -222,37 +237,45 @@ class EnvironmentService:
         well the platform writes them. Recreating the container is the only way to change
         that, and it is all this does: nothing on disk is touched, and the data volume is
         named, so it outlives the container that mounted it.
+
+        Every environment comes back with what was done to it. Silence was worse than
+        useless the first time this ran: "nothing needed doing" and "nothing could be
+        looked at" read identically in an empty log.
         """
         if self._projects_dir is None:
             return []
-        remounted: list[UUID] = []
+        report: list[Remount] = []
         proxy_config = await ProxyConfigRepository.get_or_default()
         for environment in await EnvironmentRepository.list_all():
-            if not environment.container_id:
-                continue
-            mounts = await self.docker.mounts_of(environment.container_id)
-            if not mounts or not await self._missing_mounts(environment, mounts):
-                continue
-            try:
-                await self._remount(environment, proxy_config)
-            except Exception:
-                log.warning("Could not remount the addons of env %s", environment.id, exc_info=True)
-                continue
-            remounted.append(environment.id)
-        if remounted:
-            log.info("Recreated %d container(s) to mount the addons", len(remounted))
-        return remounted
+            report.append(await self._remount_one(environment, proxy_config))
+        log.info("Addon mounts: %s", Remount.tally(report))
+        return report
 
-    async def _remount(self, environment: Environment, proxy_config: ProxyConfig) -> None:
-        was_running = await self._is_running(environment.container_id)
-        await self.docker.stop_container(
-            environment.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS
-        )
-        await self.docker.remove_container(environment.container_id, volumes=False)
-        environment = await self.create_container(environment, proxy_config)
-        await EnvironmentRepository.update_container_id(environment.id, environment.container_id)
-        if was_running:
-            await self.start_container(environment)
+    async def _remount_one(self, environment: Environment, proxy_config: ProxyConfig) -> Remount:
+        container = await self._live_container(environment)
+        if not container:
+            return Remount(environment.name, "sin contenedor")
+        missing = await self._missing_mounts(environment, await self.docker.mounts_of(container))
+        if not missing:
+            return Remount(environment.name, "ya montaba")
+        try:
+            await self._remount(environment, container, proxy_config)
+        except Exception as error:
+            log.warning("Could not remount the addons of env %s", environment.id, exc_info=True)
+            return Remount(environment.name, "falló", str(error))
+        return Remount(environment.name, "recreado", " ".join(sorted(missing)))
+
+    async def _live_container(self, environment: Environment) -> str:
+        """This environment's container, by the id on file or by its name.
+
+        The id changes every time the container is rebuilt and the row can be left
+        holding one that no longer exists — which is how an environment ends up looking
+        like it has no container at all. The name never changes.
+        """
+        if environment.container_id and await self.docker.container_present(environment.container_id):
+            return environment.container_id
+        name = odoo.container_name(environment)
+        return name if await self.docker.container_present(name) else ""
 
     async def _missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
         """Which of the addon trees this environment should load are not mounted.
@@ -272,10 +295,19 @@ class EnvironmentService:
             wanted.add(ODOO_ADDONS_DIR)
         return wanted - mounts
 
-    async def _is_running(self, container_id: str) -> bool:
+    async def _remount(self, environment: Environment, container: str, proxy_config: ProxyConfig) -> None:
+        was_running = await self._is_running(container)
+        await self.docker.stop_container(container, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
+        await self.docker.remove_container(container, volumes=False)
+        environment = await self.create_container(environment, proxy_config)
+        await EnvironmentRepository.update_container_id(environment.id, environment.container_id)
+        if was_running:
+            await self.start_container(environment)
+
+    async def _is_running(self, container: str) -> bool:
         """Whether to start the replacement: a stopped environment stays stopped."""
         try:
-            return (await self.docker.inspect_container(container_id)).state is ContainerState.RUNNING
+            return (await self.docker.inspect_container(container)).state is ContainerState.RUNNING
         except Exception:
             return False
 

@@ -79,6 +79,14 @@ class DockerClient:
             return
         await asyncio.to_thread(container.remove, force=force, v=volumes)
 
+    async def container_present(self, container_id: str) -> bool:
+        """Whether the daemon knows this container, by id or by name."""
+        try:
+            await self.fetch_container(container_id)
+        except NotFound:
+            return False
+        return True
+
     async def mounts_of(self, container_id: str) -> set[str]:
         """Where this container has things mounted, as paths inside it.
 

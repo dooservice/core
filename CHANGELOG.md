@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.61.0] — 2026-09-22
+
+### Fixed
+- **El repaso de montajes no decía nada de lo que hacía.** "No había nada que rehacer" y
+  "no se pudo mirar" dejaban exactamente el mismo rastro —ninguno—, así que un servidor
+  con quince entornos sin `/mnt/addons` parecía un servidor al día. Ahora contesta entorno
+  por entorno: recreado, ya montaba, sin contenedor o falló, con el recuento en el log.
+- **Un contenedor rehecho por fuera dejaba al entorno sin contenedor a ojos del agente.**
+  El identificador que guarda la fila cambia cada vez que se vuelve a crear, y quien lo
+  rehizo no siempre lo escribe de vuelta; el nombre, en cambio, no cambia nunca. Se busca
+  por el identificador y, si ya no existe, por el nombre, y la fila queda corregida.
+
 ## [1.60.0] — 2026-09-22
 
 ### Fixed

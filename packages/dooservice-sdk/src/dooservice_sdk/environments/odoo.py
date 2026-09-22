@@ -66,6 +66,16 @@ class OdooResourceLimits:
         return max(1, workers) * ODOO_CPU_SHARES_PER_WORKER
 
 
+def container_name(environment: Environment) -> str:
+    """Cómo se llama el contenedor de este entorno.
+
+    Derivado del entorno y no guardado en ninguna parte: el identificador que Docker le
+    da cambia cada vez que se rehace el contenedor, y una fila que se quedó con el
+    anterior sigue encontrándolo por el nombre.
+    """
+    return f"odoo_{environment.id.hex}"
+
+
 def build_spec(
     environment: Environment,
     *,
@@ -98,7 +108,7 @@ def build_spec(
     limits = OdooResourceLimits
     return ContainerSpec(
         image=f"{ODOO_IMAGE}:{environment.odoo_version}",
-        name=f"odoo_{environment.id.hex}",
+        name=container_name(environment),
         env={"TZ": environment.config.timezone},
         command=build_cmd(),
         labels=labels,
