@@ -35,10 +35,12 @@ class SharedPostgresService:
         pg = self.settings
         params: dict[str, str] = {
             "max_connections":                     str(pg.max_connections),
+            "superuser_reserved_connections":      str(pg.superuser_reserved_connections),
             "shared_buffers":                      pg.shared_buffers,
             "effective_cache_size":                pg.effective_cache_size,
             "work_mem":                            pg.work_mem,
             "maintenance_work_mem":                pg.maintenance_work_mem,
+            "autovacuum_work_mem":                 pg.autovacuum_work_mem,
             "random_page_cost":                    pg.random_page_cost,
             "effective_io_concurrency":            str(pg.effective_io_concurrency),
             "wal_compression":                     pg.wal_compression,

@@ -87,8 +87,12 @@ def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> N
     """En modo sesión el pooler no multiplexa: una conexión de cliente ocupa una del
     servidor mientras dure. Un Odoo con `db_maxconn` por encima del tamaño del pool lo
     llena él solo, y el volcado de la copia previa esperaba su turno los diez segundos
-    del `checkout_timeout` para encontrárselo cerrado."""
-    assert how_many_connections(workers=4, pool_size=12) == 10, "deja dos para el mantenimiento"
-    assert how_many_connections(workers=1, pool_size=64) == 10, "y por debajo manda lo que Odoo quiere"
-    assert how_many_connections(workers=8, pool_size=64) == 62
-    assert how_many_connections(workers=4, pool_size=0) == 32, "sin pooler, lo de siempre"
+    del `checkout_timeout` para encontrárselo cerrado.
+
+    `db_maxconn` es el techo de cada proceso y no una reserva, así que no crece con los
+    workers: son ellos los que se multiplican, cada uno con su pool.
+    """
+    assert how_many_connections(workers=4, pool_size=12) == 8, "el techo por proceso"
+    assert how_many_connections(workers=1, pool_size=64) == 8, "que no depende del pool cuando cabe"
+    assert how_many_connections(workers=8, pool_size=6) == 4, "y baja con un pool que no da para tanto"
+    assert how_many_connections(workers=4, pool_size=0) == 8, "sin pooler, el mismo techo"

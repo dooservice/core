@@ -139,11 +139,19 @@ class PgDogConfig:
         path.write_text(dumps(data))
 
     def pool_size_for_workers(self, workers: int) -> int:
-        """Calculate tenant DB pool_size from worker count.
+        """Cuántas conexiones puede tener a la vez un entorno contra su propia base.
 
-        workers=0→12, workers=2→20, workers=4→36, workers=8→68
+        Contadas por proceso y no a ojo: cada worker HTTP atiende una petición a la vez
+        y usa una o dos conexiones, el worker de cron sostiene su escucha más la del
+        trabajo que corre, el proceso de websockets abre las suyas y el master alguna
+        suelta. Son dos por worker sobre un suelo de diez, y el suelo es lo que hace que
+        un entorno sin workers —que atiende en hilos— siga teniendo con qué.
+
+        Ocho por worker era lo de antes, y con veintitrés entornos pedía cuatro veces las
+        conexiones que el servidor tiene: un pool que no cabe no reparte nada, sólo mueve
+        el fallo al primero que llegue.
         """
-        return max(self.default_pool_size, workers * 8 + 4)
+        return max(self.default_pool_size, workers * 2 + 10)
 
     def set_user_pool_size(self, users_doc, user: str, db_name: str, pool_size: int) -> None:
         for entry in self._aot(users_doc, "users"):

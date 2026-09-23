@@ -51,11 +51,16 @@ class ProxyDefaults:
 @dataclass(slots=True)
 class PostgresSettings:
     superuser_password:                    str = DEFAULT_PG_SUPERUSER_PASSWORD
-    max_connections:                       int = 300
+    max_connections:                       int = 450
+    #: Plazas que nadie más puede tomar, para poder entrar a mirar cuando está lleno.
+    superuser_reserved_connections:        int = 5
     shared_buffers:                        str = "128MB"
     effective_cache_size:                  str = "512MB"
     work_mem:                              str = "8MB"
     maintenance_work_mem:                  str = "64MB"
+    #: Sin esto, cada worker de autovacuum hereda `maintenance_work_mem`: con ocho
+    #: workers y 2 GiB, el servidor puede pedir 16 GiB de golpe.
+    autovacuum_work_mem:                   str = "256MB"
     random_page_cost:                      str = "1.1"
     effective_io_concurrency:              int = 200
     wal_compression:                       str = "on"
@@ -74,17 +79,23 @@ class PostgresSettings:
     # after ten minutes does not free anything worth freeing —the pooler opens
     # another— and the error surfaces to whoever asks next, which is Odoo.
     idle_session_timeout:                  str = "0"
-    statement_timeout:                     str = "300s"
+    #: Odoo mata a su worker a los 600 s, pero la consulta sigue viva en Postgres
+    #: reteniendo una plaza que ya no va a liberar nadie.
+    statement_timeout:                     str = "900s"
 
     @classmethod
     def from_env(cls) -> PostgresSettings:
         return cls(
             superuser_password=os.environ.get("DOOSERVICE_PG_SUPERUSER_PASSWORD", DEFAULT_PG_SUPERUSER_PASSWORD),
-            max_connections=int(os.environ.get("DOOSERVICE_PG_MAX_CONNECTIONS", "300")),
+            max_connections=int(os.environ.get("DOOSERVICE_PG_MAX_CONNECTIONS", "450")),
+            superuser_reserved_connections=int(
+                os.environ.get("DOOSERVICE_PG_SUPERUSER_RESERVED_CONNECTIONS", "5")
+            ),
             shared_buffers=os.environ.get("DOOSERVICE_PG_SHARED_BUFFERS", "128MB"),
             effective_cache_size=os.environ.get("DOOSERVICE_PG_EFFECTIVE_CACHE_SIZE", "512MB"),
             work_mem=os.environ.get("DOOSERVICE_PG_WORK_MEM", "8MB"),
             maintenance_work_mem=os.environ.get("DOOSERVICE_PG_MAINTENANCE_WORK_MEM", "64MB"),
+            autovacuum_work_mem=os.environ.get("DOOSERVICE_PG_AUTOVACUUM_WORK_MEM", "256MB"),
             random_page_cost=os.environ.get("DOOSERVICE_PG_RANDOM_PAGE_COST", "1.1"),
             effective_io_concurrency=int(os.environ.get("DOOSERVICE_PG_EFFECTIVE_IO_CONCURRENCY", "200")),
             wal_compression=os.environ.get("DOOSERVICE_PG_WAL_COMPRESSION", "on"),
@@ -101,18 +112,20 @@ class PostgresSettings:
                 "DOOSERVICE_PG_IDLE_IN_TRANSACTION_SESSION_TIMEOUT", "300s"
             ),
             idle_session_timeout=os.environ.get("DOOSERVICE_PG_IDLE_SESSION_TIMEOUT", "0"),
-            statement_timeout=os.environ.get("DOOSERVICE_PG_STATEMENT_TIMEOUT", "300s"),
+            statement_timeout=os.environ.get("DOOSERVICE_PG_STATEMENT_TIMEOUT", "900s"),
         )
 
     @classmethod
     def from_dict(cls, data: dict) -> PostgresSettings:
         return cls(
             superuser_password=data.get("superuser_password", DEFAULT_PG_SUPERUSER_PASSWORD),
-            max_connections=int(data.get("max_connections", 300)),
+            max_connections=int(data.get("max_connections", 450)),
+            superuser_reserved_connections=int(data.get("superuser_reserved_connections", 5)),
             shared_buffers=data.get("shared_buffers", "128MB"),
             effective_cache_size=data.get("effective_cache_size", "512MB"),
             work_mem=data.get("work_mem", "8MB"),
             maintenance_work_mem=data.get("maintenance_work_mem", "64MB"),
+            autovacuum_work_mem=data.get("autovacuum_work_mem", "256MB"),
             random_page_cost=data.get("random_page_cost", "1.1"),
             effective_io_concurrency=int(data.get("effective_io_concurrency", 200)),
             wal_compression=data.get("wal_compression", "on"),
@@ -127,34 +140,48 @@ class PostgresSettings:
             tcp_keepalives_count=int(data.get("tcp_keepalives_count", 6)),
             idle_in_transaction_session_timeout=data.get("idle_in_transaction_session_timeout", "300s"),
             idle_session_timeout=data.get("idle_session_timeout", "0"),
-            statement_timeout=data.get("statement_timeout", "300s"),
+            statement_timeout=data.get("statement_timeout", "900s"),
         )
 
 
 @dataclass(slots=True)
 class PgDogSettings:
+    """Cómo reparte el pooler las conexiones, y cuánto duran.
+
+    `pooler_mode` es sesión y no se toca: el bus de websockets escucha con `LISTEN
+    imbus` y cada worker de cron con `LISTEN cron_trigger`, que son estado de la
+    sesión. En modo transacción la conexión vuelve al pool en cada commit, la escucha
+    se pierde y el aviso se entrega a otra conexión o a ninguna.
+
+    Por eso los dos tiempos de reciclado son altísimos: esas conexiones están ociosas
+    durante horas porque su trabajo es esperar, y cerrarlas por antigüedad apaga los
+    websockets de ese entorno sin decir nada. Una hora de `server_lifetime` bastaba
+    para tumbarlos una vez por hora.
+    """
+
     workers:              int = 4
     pooler_mode:          str = "session"
-    default_pool_size:    int = 10
-    maintenance_pool_size: int = 20
+    default_pool_size:    int = 14
+    maintenance_pool_size: int = 3
     min_pool_size:        int = 1
     connect_timeout:      int = 5000
-    checkout_timeout:     int = 10000
-    idle_timeout:         int = 300000
-    server_lifetime:      int = 3600000
+    #: En modo sesión esperar en cola es lo normal, y esperar es mejor que fallar.
+    checkout_timeout:     int = 15000
+    idle_timeout:         int = 86400000
+    server_lifetime:      int = 604800000
 
     @classmethod
     def from_env(cls) -> PgDogSettings:
         return cls(
             workers=int(os.environ.get("DOOSERVICE_PGDOG_WORKERS", "4")),
             pooler_mode=os.environ.get("DOOSERVICE_PGDOG_POOLER_MODE", "session"),
-            default_pool_size=int(os.environ.get("DOOSERVICE_PGDOG_DEFAULT_POOL_SIZE", "12")),
-            maintenance_pool_size=int(os.environ.get("DOOSERVICE_PGDOG_MAINTENANCE_POOL_SIZE", "20")),
+            default_pool_size=int(os.environ.get("DOOSERVICE_PGDOG_DEFAULT_POOL_SIZE", "14")),
+            maintenance_pool_size=int(os.environ.get("DOOSERVICE_PGDOG_MAINTENANCE_POOL_SIZE", "3")),
             min_pool_size=int(os.environ.get("DOOSERVICE_PGDOG_MIN_POOL_SIZE", "1")),
             connect_timeout=int(os.environ.get("DOOSERVICE_PGDOG_CONNECT_TIMEOUT", "5000")),
-            checkout_timeout=int(os.environ.get("DOOSERVICE_PGDOG_CHECKOUT_TIMEOUT", "10000")),
-            idle_timeout=int(os.environ.get("DOOSERVICE_PGDOG_IDLE_TIMEOUT", "300000")),
-            server_lifetime=int(os.environ.get("DOOSERVICE_PGDOG_SERVER_LIFETIME", "3600000")),
+            checkout_timeout=int(os.environ.get("DOOSERVICE_PGDOG_CHECKOUT_TIMEOUT", "15000")),
+            idle_timeout=int(os.environ.get("DOOSERVICE_PGDOG_IDLE_TIMEOUT", "86400000")),
+            server_lifetime=int(os.environ.get("DOOSERVICE_PGDOG_SERVER_LIFETIME", "604800000")),
         )
 
     @classmethod
@@ -162,13 +189,13 @@ class PgDogSettings:
         return cls(
             workers=int(data.get("workers", 4)),
             pooler_mode=data.get("pooler_mode", "session"),
-            default_pool_size=int(data.get("default_pool_size", 10)),
-            maintenance_pool_size=int(data.get("maintenance_pool_size", 20)),
+            default_pool_size=int(data.get("default_pool_size", 14)),
+            maintenance_pool_size=int(data.get("maintenance_pool_size", 3)),
             min_pool_size=int(data.get("min_pool_size", 1)),
             connect_timeout=int(data.get("connect_timeout", 5000)),
-            checkout_timeout=int(data.get("checkout_timeout", 10000)),
-            idle_timeout=int(data.get("idle_timeout", 300000)),
-            server_lifetime=int(data.get("server_lifetime", 3600000)),
+            checkout_timeout=int(data.get("checkout_timeout", 15000)),
+            idle_timeout=int(data.get("idle_timeout", 86400000)),
+            server_lifetime=int(data.get("server_lifetime", 604800000)),
         )
 
 

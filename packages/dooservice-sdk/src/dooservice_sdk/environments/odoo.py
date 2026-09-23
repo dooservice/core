@@ -109,7 +109,12 @@ def build_spec(
     return ContainerSpec(
         image=f"{ODOO_IMAGE}:{environment.odoo_version}",
         name=container_name(environment),
-        env={"TZ": environment.config.timezone},
+        env={
+            "TZ": environment.config.timezone,
+            # Odoo cierra sus conexiones ociosas al cumplir esto y las devuelve al pooler:
+            # con diez minutos, un entorno poco usado retenía su sitio media mañana.
+            "ODOO_DB_MAX_IDLE_TIMEOUT": "300",
+        },
         command=build_cmd(),
         labels=labels,
         volumes=volumes,

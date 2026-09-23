@@ -36,6 +36,10 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
         "addons_path":  ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
         "limit_time_cpu":   "600",
         "limit_time_real":  "600",
+        # Escrito aunque sea el valor de Odoo en solitario: sin la línea son dos, y cada
+        # uno retiene su `LISTEN cron_trigger` mientras viva el contenedor.
+        "max_cron_threads": "1",
+        "limit_time_worker_cron": "1800",
         "http_interface":   "0.0.0.0",
         "proxy_mode":       "True",
         "unaccent":         "True",
@@ -46,7 +50,12 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
     if total_workers >= 1:
         options["workers"]           = str(total_workers)
         options["gevent_port"]       = str(ODOO_GEVENT_PORT)
-        options["db_maxconn_gevent"] = str(max(6, total_workers * 4))
+        # El proceso de websockets es uno, atiende con gevent y sostiene la escucha del
+        # bus: no necesita más conexiones por cada worker HTTP que haya al lado.
+        options["db_maxconn_gevent"] = str(GEVENT_CONNECTIONS)
+        options["websocket_keep_alive_timeout"] = "3600"
+        options["websocket_rate_limit_burst"]   = "10"
+        options["websocket_rate_limit_delay"]   = "0.2"
     cfg["options"] = options
     out = StringIO()
     cfg.write(out)
@@ -57,20 +66,27 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
 #: crearla. Son tareas cortas, pero si no cabe ninguna no ocurren.
 RESERVED_FOR_MAINTENANCE = 2
 
+#: Conexiones del proceso que atiende los websockets, el del puerto gevent.
+GEVENT_CONNECTIONS = 6
+
+#: Techo del pool de cada proceso de Odoo, que no es una reserva: un worker atiende una
+#: petición a la vez y usa una o dos conexiones. Se multiplica por cuantos procesos haya
+#: —los workers, el cron y el master—, así que ponerlo por encima de lo que el pooler da
+#: no consigue nada y esconde el dimensionado.
+CONNECTIONS_PER_PROCESS = 8
+
 
 def how_many_connections(workers: int, pool_size: int) -> int:
-    """Cuántas conexiones puede pedir este Odoo.
+    """Cuántas conexiones puede pedir cada proceso de este Odoo.
 
-    Ocho por worker es lo que le gusta tener, pero pedir más de las que el pooler puede
-    dar no las consigue: en modo sesión una conexión de cliente ocupa una del servidor
-    mientras dure, así que un Odoo con `db_maxconn` por encima del tamaño del pool lo
-    llena él solo y deja fuera a todo lo demás. Un volcado esperaba su turno los diez
-    segundos del `checkout_timeout` y se lo encontraba cerrado.
+    Pedir más de las que el pooler puede dar no las consigue: en modo sesión una conexión
+    de cliente ocupa una del servidor mientras dure, así que un Odoo con `db_maxconn` por
+    encima del tamaño del pool lo llena él solo y deja fuera a todo lo demás. Un volcado
+    esperaba su turno los diez segundos del `checkout_timeout` y se lo encontraba cerrado.
     """
-    wanted = max(10, workers * 8)
     if pool_size <= 0:
-        return wanted
-    return max(4, min(wanted, pool_size - RESERVED_FOR_MAINTENANCE))
+        return CONNECTIONS_PER_PROCESS
+    return max(4, min(CONNECTIONS_PER_PROCESS, pool_size - RESERVED_FOR_MAINTENANCE))
 
 
 def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:

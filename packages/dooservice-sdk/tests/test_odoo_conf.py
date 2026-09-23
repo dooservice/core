@@ -46,6 +46,8 @@ def test_only_options_odoo_knows_are_written() -> None:
         "db_host", "db_port", "db_user", "db_password", "db_name", "dbfilter", "list_db",
         "addons_path", "limit_time_cpu", "limit_time_real", "http_interface", "proxy_mode",
         "unaccent", "data_dir", "db_maxconn", "workers", "gevent_port", "db_maxconn_gevent",
+        "max_cron_threads", "limit_time_worker_cron", "websocket_keep_alive_timeout",
+        "websocket_rate_limit_burst", "websocket_rate_limit_delay",
     }
 
     assert set(options(base_workers=2)) <= known

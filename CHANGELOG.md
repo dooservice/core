@@ -3,6 +3,36 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [1.62.0] — 2026-09-23
+
+### Fixed
+- **El pooler reciclaba justo las conexiones que nunca deben reciclarse.** El bus de
+  websockets escucha con `LISTEN imbus` sobre la base `postgres`, y cada worker de cron
+  con `LISTEN cron_trigger`: son conexiones que están ociosas durante horas porque su
+  trabajo es esperar. Con `server_lifetime` en una hora, PgDog las retiraba una vez por
+  hora y los websockets dejaban de entregar avisos hasta el siguiente reintento, con el
+  cron muriéndose por el mismo motivo. Ahora viven siete días, y las ociosas un día.
+- **Los pools sumaban cuatro veces las conexiones que el servidor tiene.** Ocho por
+  worker más veinte de mantenimiento por entorno pedían 856 contra 197 utilizables: un
+  pool que no cabe no reparte nada, sólo traslada el fallo al siguiente que llegue —que
+  acababa viendo `FATAL 53300` traducido a un error de red en su pantalla. El pool de un
+  entorno se calcula ahora por procesos (dos por worker sobre un suelo de diez) y el de
+  mantenimiento baja de veinte a tres, con `max_connections` en 450: veintitrés entornos
+  caben con margen.
+- **Un entorno arrancaba con dos workers de cron sin haberlo pedido**, cada uno
+  reteniendo su escucha. `max_cron_threads` se escribe explícitamente.
+- **El proxy cortaba los websockets a los cinco minutos.** Odoo los mantiene una hora y
+  el plazo de escritura del entrypoint era de trescientos segundos; ahora no tiene plazo
+  y el de inactividad supera al de la aplicación. El servicio de websockets vacía además
+  lo que recibe al momento, en vez de retenerlo hasta que el long-poll expira.
+
+### Added
+- `autovacuum_work_mem`, que faltaba: sin él cada worker hereda `maintenance_work_mem`,
+  y ocho workers con dos gigas pueden reclamar dieciséis de golpe.
+- `superuser_reserved_connections`, para poder entrar a mirar cuando está lleno.
+- `ODOO_DB_MAX_IDLE_TIMEOUT` a cinco minutos en cada contenedor: un entorno poco usado
+  devuelve antes lo que no está usando.
+
 ## [1.61.0] — 2026-09-22
 
 ### Fixed
