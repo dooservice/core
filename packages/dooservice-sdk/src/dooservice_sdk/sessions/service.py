@@ -17,20 +17,14 @@ from dooservice_docker import DockerClient
 
 from . import tools
 from .bridge_open import open_for_reading
-from .turn import Outcome, Turn
+from .turn import Account, Outcome, Turn
 
 log = logging.getLogger(__name__)
 
+__all__ = ["Account", "Reading", "SessionService"]
+
 #: A database nobody has configured still answers with Odoo's own defaults.
 UNTOUCHED_COMPANIES = ("My Company", "YourCompany")
-
-
-class Account(msgspec.Struct):
-    """The organization's own account with a provider, for the length of one turn."""
-
-    provider: str = "anthropic"
-    api_key:  str = ""
-    model:    str = ""
 
 
 class Reading(msgspec.Struct):

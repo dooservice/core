@@ -40,6 +40,18 @@ log = logging.getLogger(__name__)
 SESSION_LABEL = "sh.dooservice.session"
 
 
+class Account(msgspec.Struct):
+    """The organization's own account with a provider, for the length of one turn.
+
+    It travels with the job: no server keeps a key, and the container that talks to the
+    provider gets it as an environment variable that dies with the turn.
+    """
+
+    provider: str = "anthropic"
+    api_key:  str = ""
+    model:    str = ""
+
+
 class Outcome(msgspec.Struct):
     """What a turn ended with. Exactly one of the three is filled in."""
 
@@ -51,11 +63,10 @@ class Outcome(msgspec.Struct):
 
 
 class Turn:
-    def __init__(self, docker: DockerClient, projects_dir: Path, api_key: str, model: str = "") -> None:
+    def __init__(self, docker: DockerClient, projects_dir: Path, account: Account) -> None:
         self.docker = docker
         self.projects_dir = projects_dir
-        self.api_key = api_key
-        self.model = model
+        self.account = account
         self.decoder = msgspec.json.Decoder(dict)
         self.spent_microusd = 0
 
@@ -120,6 +131,8 @@ class Turn:
                 line = await asyncio.wait_for(reader.line(), CASE_TURN_MAX_SECONDS)
             except TimeoutError:
                 return Outcome(error="the model took too long to answer", spent=self.spent())
+            except EOFError:
+                return Outcome(error="the runner closed without an answer", spent=self.spent())
             if not line:
                 return Outcome(error="the runner closed without an answer", spent=self.spent())
 

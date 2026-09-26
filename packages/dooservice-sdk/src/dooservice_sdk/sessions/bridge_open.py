@@ -10,6 +10,7 @@ from the inside, saying a file is missing rather than that the mount was wrong.
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import UUID
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_docker import DockerClient
@@ -26,7 +27,7 @@ async def open_for_reading(docker: DockerClient, projects_dir: Path, environment
     Read-only is not a rule this asks the bridge to keep: in this mode the write verbs are
     never defined, so no prompt and no mistake can reach them.
     """
-    environment = await EnvironmentRepository.get_by_id(environment_id)
+    environment = await EnvironmentRepository.get(UUID(environment_id))
     project = await ProjectRepository.get_by_id(environment.project_id)
     root = projects_dir / project.name / environment.name
 

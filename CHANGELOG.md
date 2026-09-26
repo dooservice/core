@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.3.1] — 2026-09-26
+
+### Fixed
+- **Una sesión no llegaba a abrir el puente.** El camino entero —argumentos del trabajo,
+  servicio, puente, contenedor del corredor— no tenía ninguna prueba y se había roto por
+  dos sitios: se llamaba a `EnvironmentRepository.get_by_id`, que se llama `get` y quiere
+  un UUID, y el `Turn` seguía recibiendo una clave suelta cuando quien lo construye ya le
+  pasaba la cuenta entera. En pantalla salía «type object 'EnvironmentRepository' has no
+  attribute 'get_by_id'», tanto al leer el entorno como al preparar el plan.
+- Un corredor que se muere a media conversación devuelve un resultado con el motivo, en
+  vez de dejar escapar un `EOFError` pelado.
+
+### Added
+- Pruebas del turno de sesión con dobles: qué llega al corredor, que la cuenta de la
+  organización es lo único que viaja, y que un corredor mudo es un resultado y no un
+  cuelgue.
+- Una prueba comprueba que **todo** `<Algo>Repository.metodo(` que escribe el SDK existe
+  de verdad en la base del agente. Es la que habría cazado esto antes de desplegarlo.
+
 ## [2.3.0] — 2026-09-26
 
 ### Changed

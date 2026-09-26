@@ -14,9 +14,11 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
+import dooservice_db_agent
 from dooservice_sdk.git.service import GitService
 
-HANDLERS = Path(__file__).resolve().parents[1] / "src" / "dooservice_sdk" / "jobs" / "handlers"
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "dooservice_sdk"
+HANDLERS = SOURCE / "jobs" / "handlers"
 
 
 def reached(attribute: str) -> set[str]:
@@ -55,3 +57,33 @@ def test_a_test_environment_is_the_only_one_that_reads_from_this_disk() -> None:
 
     assert service.may_fetch("file:///srv/repos/mio") is True
     assert service.may_fetch("ext::sh -c evil") is False
+
+
+def repository_calls() -> set[tuple[str, str]]:
+    """Cada `<Algo>Repository.metodo(` escrito en cualquier parte del SDK."""
+    found: set[tuple[str, str]] = set()
+    for source in SOURCE.rglob("*.py"):
+        found |= set(re.findall(r"\b([A-Z][A-Za-z]*Repository)\.([a-z_]+)\(", source.read_text()))
+    return found
+
+
+def test_every_repository_method_the_sdk_calls_is_a_method_that_exists() -> None:
+    """Lo mismo que arriba pero con la base de datos del agente.
+
+    Pasó de verdad: la sesión llamaba a `EnvironmentRepository.get_by_id`, que se llama
+    `get`, y nadie se enteró hasta que un cliente abrió una sesión y la pantalla se quedó
+    diciendo que estaba mirando el entorno.
+    """
+    missing = sorted(
+        f"{name}.{method}"
+        for name, method in repository_calls()
+        if hasattr(dooservice_db_agent, name) and not hasattr(getattr(dooservice_db_agent, name), method)
+    )
+
+    assert missing == [], f"el SDK llama a lo que no existe: {missing}"
+
+
+def test_the_repositories_the_sdk_names_are_repositories_the_agent_has() -> None:
+    unknown = sorted({name for name, _ in repository_calls() if not hasattr(dooservice_db_agent, name)})
+
+    assert unknown == [], f"repositorios que no exporta dooservice_db_agent: {unknown}"
