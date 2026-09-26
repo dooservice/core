@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.2.0] — 2026-09-26
+
+### Added
+- **El agente atiende los tres trabajos de una sesión de configuración.** `session.read`
+  abre un puente contra el entorno y cuenta qué hay —versión, compañía, país, moneda,
+  módulos y si la base está sin estrenar—; `session.plan` propone las tareas que suelen
+  hacer falta; `session.propose` convierte una petición en acciones con los datos que
+  falten. Los tres corren el modelo en un contenedor sin Docker, sin base y sin Odoo, y
+  hablan con el puente en modo lectura: **en esta versión no se escribe nada**.
+- `[sdk.ai]` en la configuración del agente: la clave y el modelo con los que ese servidor
+  habla con el proveedor. Vive en el servidor porque la paga quien pone la clave, y sin
+  ella no hay sesiones — que es una respuesta clara, no una sesión que abre y no piensa.
+
 ## [2.1.0] — 2026-09-26
 
 ### Added

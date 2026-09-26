@@ -200,6 +200,35 @@ class PgDogSettings:
 
 
 @dataclass(slots=True)
+class AiSettings:
+    """The account a configuration session talks to a model with.
+
+    It lives on the server and not in this platform's database on purpose: the key belongs
+    to whoever pays for the tokens, and a copy of it here would be a copy of somebody
+    else's credential on our side. No key, no sessions — which is a plain answer rather
+    than a session that opens and then cannot think.
+    """
+
+    api_key: str = ""
+    model:   str = ""
+
+    @classmethod
+    def from_env(cls) -> AiSettings:
+        return cls(
+            api_key=os.environ.get("DOOSERVICE_AI_API_KEY", ""),
+            model=os.environ.get("DOOSERVICE_AI_MODEL", ""),
+        )
+
+    @classmethod
+    def from_dict(cls, data: dict) -> AiSettings:
+        return cls(api_key=data.get("api_key", ""), model=data.get("model", ""))
+
+    @property
+    def usable(self) -> bool:
+        return bool(self.api_key.strip())
+
+
+@dataclass(slots=True)
 class Config:
     """Agent runtime config. Only `data_dir` is configurable — all subpaths derive from it."""
 
@@ -216,6 +245,7 @@ class Config:
     postgres: PostgresSettings    = field(default_factory=PostgresSettings)
     pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
     proxy:    ProxyDefaults          = field(default_factory=ProxyDefaults)
+    ai:       AiSettings          = field(default_factory=AiSettings)
 
 
     # ── Derived paths (read-only, always rooted at data_dir) ────────────────
@@ -259,6 +289,7 @@ class Config:
             postgres=PostgresSettings.from_env(),
             pgdog=PgDogSettings.from_env(),
             proxy=ProxyDefaults.from_env(),
+            ai=AiSettings.from_env(),
         )
 
     @classmethod
@@ -269,6 +300,7 @@ class Config:
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),
             proxy=ProxyDefaults.from_dict(data.get("proxy", {})),
+            ai=AiSettings.from_dict(data.get("ai", {})),
         )
 
     @classmethod

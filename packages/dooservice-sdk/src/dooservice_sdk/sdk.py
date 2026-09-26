@@ -16,6 +16,7 @@ from .git import GitService
 from .health import DatabaseHealth
 from .projects import ProjectService
 from .proxy import ProxyService
+from .sessions import SessionService
 from .tunnel import TunnelService
 from .usage import UsageCollector
 
@@ -75,6 +76,17 @@ class DooServiceSDK:
         """
         storage = OrchestratorStorage(self._config.orchestrator_url, self._config.nats_creds_path)
         return BackupService(self._docker, self._config.projects_dir, storage)
+
+    @property
+    def sessions(self) -> SessionService:
+        """Configuration sessions: read an environment, plan and propose.
+
+        Built per call like the other stateless services. The key it talks to the model
+        with comes from the job, not from here: it belongs to the organization asking.
+        """
+        return SessionService(
+            self._docker, self._config.projects_dir, self._config.ai.api_key, self._config.ai.model
+        )
 
     @property
     def health(self) -> DatabaseHealth:
