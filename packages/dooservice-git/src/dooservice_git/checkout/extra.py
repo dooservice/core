@@ -14,17 +14,13 @@ import asyncio
 import logging
 from pathlib import Path
 import shutil
-from typing import TYPE_CHECKING
 
 import msgspec
 import pygit2
 
-from dooservice_protocol import Address
-
-from . import repos
-
-if TYPE_CHECKING:
-    from .service import GitService
+from ..repo import Repo
+from . import probe
+from .layout import Layout
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +42,7 @@ class ExtraAddon(msgspec.Struct):
         repositories, and named after the repository alone they would be one folder
         checking the other out.
         """
-        return self.slug or Address.folder(self.url)
+        return self.slug or (named.slug if (named := Repo.of(self.url)) else self.url.rsplit("/", 1)[-1])
 
 
 class ExtraAddonResult(msgspec.Struct):
@@ -57,8 +53,10 @@ class ExtraAddonResult(msgspec.Struct):
 
 
 class ExtraAddons:
-    def __init__(self, git: GitService) -> None:
-        self.git = git
+    def __init__(self, where: Layout, local: bool = False) -> None:
+        self.where = where
+        self.local = local
+        self.depth = 0 if local else 1
 
     async def sync(
         self,
@@ -74,12 +72,10 @@ class ExtraAddons:
         while the rest are still updated, because one expired credential should not leave
         an environment without the modules it was running yesterday.
         """
-        root = self.git.extra_dir(project_name, env_name)
+        root = self.where.extra_dir(project_name, env_name)
         root.mkdir(parents=True, exist_ok=True)
         if only_url:
-            # Traer lo que alguien acaba de añadir no es revisar el entorno entero: ni se
-            # vuelve a traer lo demás, ni se barre nada, porque nada más ha cambiado.
-            wanted = [addon for addon in wanted if addon.url == only_url]
+            wanted = [addon for addon in wanted if Repo.same(addon.url, only_url)]
         else:
             keep = {addon.directory for addon in wanted}
             for entry in root.iterdir():
@@ -100,14 +96,14 @@ class ExtraAddons:
 
         Nobody edits this working copy, so there is nothing to merge.
         """
-        if not self.git.may_fetch(addon.url):
-            return ExtraAddonResult(addon.url, ok=False, detail=repos.UNREADABLE_ADDRESS)
-        callbacks = repos.credentials(token=token, url=addon.url)
+        if Repo.of(addon.url) is None and not (self.local and addon.url.startswith("file://")):
+            return ExtraAddonResult(addon.url, ok=False, detail=probe.UNREADABLE_ADDRESS)
+        callbacks = probe.credentials(token=token, url=addon.url)
         try:
             repository = self.bring_in(target, addon, callbacks)
         except (pygit2.GitError, KeyError, TypeError, ValueError) as error:
             shutil.rmtree(target, ignore_errors=True)
-            return ExtraAddonResult(addon.url, ok=False, detail=repos.reason(error))
+            return ExtraAddonResult(addon.url, ok=False, detail=probe.reason(error))
         return ExtraAddonResult(addon.url, ok=True, commit=str(repository.head.target)[:12])
 
     def bring_in(
@@ -115,12 +111,12 @@ class ExtraAddons:
     ) -> pygit2.Repository:
         if not (target / ".git").exists():
             return pygit2.clone_repository(
-                addon.url, str(target), callbacks=callbacks, depth=self.git.depth,
+                addon.url, str(target), callbacks=callbacks, depth=self.depth,
                 checkout_branch=addon.branch or None,
             )
         repository = pygit2.Repository(str(target))
         branch = addon.branch or repository.head.shorthand
-        repository.remotes["origin"].fetch([branch], callbacks=callbacks, depth=self.git.depth)
+        repository.remotes["origin"].fetch([branch], callbacks=callbacks, depth=self.depth)
         repository.reset(
             repository.references[f"refs/remotes/origin/{branch}"].peel(pygit2.Commit).id,
             pygit2.enums.ResetMode.HARD,

@@ -3,6 +3,51 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.5.0] — 2026-09-27
+
+### Added
+- **`dooservice-git`: todo lo que la plataforma sabe de git, en un paquete.** Estaba
+  repartido entre el protocolo, el módulo de GitHub del orquestador y el SDK del agente,
+  y había que buscarlo en tres sitios para entender uno. Ahora el nivel de arriba es
+  **saber** —qué repositorio nombra una dirección, qué dice un `.gitmodules`— y no
+  depende de nada pesado; `checkout/` es **hacer** —clonar, claves, submódulos, repos al
+  lado— y llega con `dooservice-git[checkout]`, que trae pygit2. El orquestador importa
+  lo primero y nunca lo segundo.
+- Lee el `.gitmodules` con **dulwich**, que implementa el formato de configuración de git
+  de verdad: secciones con subsección entrecomillada, valores sin comillas, comentarios
+  con `;`, continuaciones y nombres sin distinguir mayúsculas. Escribirlo sigue siendo
+  cirugía sobre el texto, porque volver a renderizarlo se come los comentarios del
+  cliente y ese fichero es suyo.
+
+### Fixed
+- **Los submódulos vuelven a traerse con git y no con libgit2.** `--depth 1` en un
+  submódulo significa el commit que fija el superproyecto, y libgit2 lo lee como la punta
+  de una rama: un commit fijado que no es la punta volvía como `object not found`. Estuvo
+  así desde el 20 de septiembre, cuando todo pasó a libgit2 para sacar las credenciales
+  de la línea de órdenes — razón buena para un token y que nunca aplicó aquí, porque lo
+  que lleva un submódulo es la **ruta** de una clave, no la clave.
+- **La clave de despliegue se guarda y se busca por repositorio**, no por el texto de la
+  dirección. Una generada para `git@github.com:OCA/web.git` era invisible para un
+  checkout que leía `https://github.com/OCA/web` en el `.gitmodules` del cliente: el
+  submódulo salía «esperando clave» con la clave ya pegada en GitHub. Las escritas antes
+  se siguen leyendo, así que ningún servidor tiene que remigrar nada.
+- **Quitar un submódulo con la sección nombrada distinta de su ruta no hacía nada.** Git
+  deja llamar `[submodule "web"]` a uno cuyo `path` es `addons/web`, y se buscaba por el
+  nombre de la sección. Ahora se busca por la ruta de dentro.
+- Un `.gitmodules` que no se puede leer ya no se confunde con uno que no declara nada.
+
+### Changed
+- `addons.py` se va con Odoo como `environments/modules.py`: recorrer el disco buscando
+  `__manifest__.py` no es git.
+- El `guard` se va con la consola como `console/working_copy.py`: prestar una copia de
+  trabajo y recuperarla es trabajo de quien la presta. Eran 207 líneas, el fichero más
+  grande del paquete de git, y de git no tenía nada.
+- **Un solo lector de configuración de git** en toda la plataforma. El `.git/config` se
+  saneaba con `pygit2.Config` y el `.gitmodules` con dulwich: mismo formato, dos
+  implementaciones.
+- `GitService` desaparece. Era rutas, claves y clonado en una clase sin docstring; ahora
+  son `Layout`, `Keys` y `Fetch`, y `Git` los compone.
+
 ## [2.4.0] — 2026-09-26
 
 ### Removed

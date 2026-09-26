@@ -14,37 +14,43 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
+from dooservice_git.checkout import Git
+
 import dooservice_db_agent
-from dooservice_sdk.git.service import GitService
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "dooservice_sdk"
 HANDLERS = SOURCE / "jobs" / "handlers"
 
 
 def reached(attribute: str) -> set[str]:
-    """Cada `ctx.sdk.<attribute>.loquesea` que aparece en los trabajos."""
+    """Cada cadena `ctx.sdk.<attribute>.lo.que.sea` que aparece en los trabajos, entera."""
     found: set[str] = set()
     for source in HANDLERS.glob("*.py"):
-        found |= set(re.findall(rf"sdk\.{attribute}\.([a-z_]+)", source.read_text()))
+        found |= set(re.findall(rf"sdk\.{attribute}\.([a-z_]+(?:\.[a-z_]+)*)", source.read_text()))
     return found
 
 
-def offered(service: type) -> set[str]:
-    """Lo que la clase ofrece: sus métodos y lo que se monta en su constructor."""
-    instance = service(Path("/tmp/dooservice-does-not-matter"))
-    return set(dir(instance))
+def leads_somewhere(root: object, chain: str) -> bool:
+    held = root
+    for step in chain.split("."):
+        if not hasattr(held, step):
+            return False
+        held = getattr(held, step)
+    return True
 
 
-def test_every_git_call_a_job_makes_is_a_thing_the_service_has() -> None:
-    missing = reached("git") - offered(GitService)
+def test_every_git_call_a_job_makes_is_a_thing_that_exists() -> None:
+    """Y la cadena entera, no solo su primer tramo: `sdk.git.keys.for_project` son tres."""
+    git = Git(Path("/tmp/dooservice-does-not-matter"))
+    missing = sorted(chain for chain in reached("git") if not leads_somewhere(git, chain))
 
-    assert missing == set(), f"los trabajos llaman a lo que no existe: {sorted(missing)}"
+    assert missing == [], f"los trabajos llaman a lo que no existe: {missing}"
 
 
 def test_an_address_the_platform_will_not_fetch_is_refused() -> None:
     """`may_fetch` comparaba un bool contra None, así que decía que sí a todo: un
     `ext::sh -c` llega a una shell y un `file://` a otro proyecto del mismo disco."""
-    service = GitService(Path("/tmp/dooservice-does-not-matter"))
+    service = Git(Path("/tmp/dooservice-does-not-matter")).fetch
 
     assert service.may_fetch("https://github.com/OCA/web") is True
     assert service.may_fetch("git@github.com:acme/mine.git") is True
@@ -53,7 +59,7 @@ def test_an_address_the_platform_will_not_fetch_is_refused() -> None:
 
 
 def test_a_test_environment_is_the_only_one_that_reads_from_this_disk() -> None:
-    service = GitService(Path("/tmp/dooservice-does-not-matter"), accept_local=True)
+    service = Git(Path("/tmp/dooservice-does-not-matter"), accept_local=True).fetch
 
     assert service.may_fetch("file:///srv/repos/mio") is True
     assert service.may_fetch("ext::sh -c evil") is False

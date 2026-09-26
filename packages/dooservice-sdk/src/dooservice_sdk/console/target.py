@@ -15,10 +15,10 @@ import shutil
 from dooservice_docker import DockerClient
 from dooservice_protocol import ConsoleTool
 
-from ..git import WorkingCopyGuard
 from .control import ControlServer
 from .holds import EnvironmentHolds
 from .sidecar import OperatorSidecar, OperatorWorkspace
+from .working_copy import WorkingCopyGuard
 
 log = logging.getLogger(__name__)
 

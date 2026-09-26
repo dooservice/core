@@ -16,6 +16,7 @@ dooservice-dns       = { workspace = true }
 dooservice-s3        = { workspace = true }
 dooservice-db-agent  = { workspace = true }
 dooservice-protocol  = { workspace = true }
+dooservice-git       = { workspace = true }
 dooservice-transport = { workspace = true }
 dooservice-sdk       = { workspace = true }
 
@@ -27,6 +28,7 @@ dev = [
     "dooservice-s3",
     "dooservice-db-agent",
     "dooservice-protocol",
+    "dooservice-git",
     "dooservice-transport",
     "dooservice-sdk",
     "pytest>=9",

@@ -20,7 +20,6 @@ from .errors import (
     DuplicateProductionEnvironmentError,
     RestoreFailedError,
 )
-from .git import GitService
 from .jobs.dispatcher import WorkflowDispatcher
 from .projects import ProjectService
 from .proxy import ProxyService
@@ -41,7 +40,6 @@ __all__ = [
     "DooServiceSDK",
     "DuplicateProductionEnvironmentError",
     "EnvironmentService",
-    "GitService",
     "OdooRoutingLabels",
     "OrchestratorStorage",
     "PgDogConfig",

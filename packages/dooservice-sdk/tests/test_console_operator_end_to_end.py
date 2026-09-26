@@ -33,8 +33,8 @@ from dooservice_docker import DockerClient
 from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs, ConsoleTool
 from dooservice_sdk.console import ConsoleManager, OperatorImages, OperatorWorkspace
 from dooservice_sdk.console.control import ControlServer
+from dooservice_sdk.console.working_copy import WorkingCopyGuard
 from dooservice_sdk.errors import EnvironmentHeldError
-from dooservice_sdk.git import WorkingCopyGuard
 
 pytestmark = pytest.mark.docker
 

@@ -10,8 +10,8 @@ neither is ever a string on a command line. The address is used exactly as it wa
 — an `https://` one is asked over HTTPS, a `git@` one over SSH — and anything else is
 refused. Nothing is rewritten: an address nobody typed is an address nobody meant.
 
-What can be read off an address without asking anybody lives in the protocol, because the
-orchestrator reads the same things off it and two implementations of one rule drift.
+Which repository an address names lives in the protocol, shared with the orchestrator:
+two implementations of one rule drift, and the difference shows up on a customer's server.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import tempfile
 import msgspec
 import pygit2
 
-from dooservice_protocol import HTTPS_PREFIX, SSH_PREFIX, Address
+from ..repo import Repo
 
 TOKEN_USER = "x-access-token"  # noqa: S105
 BRANCH_REF = "refs/heads/"
@@ -68,6 +68,19 @@ class Refs:
         return ""
 
 
+def takes_a_key(url: str) -> bool:
+    """A key authenticates over SSH and nowhere else.
+
+    An address of no shape at all is libgit2 asking on its own account, mid-clone, for a
+    submodule it found: it is not telling us what it is about to open, so both are offered.
+    """
+    return not url or url.startswith("git@")
+
+
+def takes_a_token(url: str) -> bool:
+    return not url or url.startswith("https://")
+
+
 def credentials(
     key: Path | None = None, token: str = "", url: str = ""
 ) -> pygit2.RemoteCallbacks | None:
@@ -86,9 +99,9 @@ def credentials(
     The token only ever reaches this function in memory: it was sealed for this agent and
     opened when the job arrived, and it is gone when the job ends.
     """
-    if key and key.exists() and Address.takes_a_key(url):
+    if key and key.exists() and takes_a_key(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.Keypair("git", f"{key}.pub", str(key), ""))
-    if token and Address.takes_a_token(url):
+    if token and takes_a_token(url):
         return pygit2.RemoteCallbacks(credentials=pygit2.UserPass(TOKEN_USER, token))
     return None
 
@@ -107,14 +120,14 @@ async def probe(url: str, keys: Sequence[Path | None] = (), token: str = "") -> 
     one key and cloning with another meant a repository that checks out perfectly well
     reported "denied", and the screen asked for a key that was already installed.
     """
-    if not Address.understood(url):
+    if Repo.of(url) is None:
         return RepoProbe(url, RepoAccess.DENIED, UNREADABLE_ADDRESS)
-    if url.startswith(HTTPS_PREFIX) and (anonymous := await ask(url)).readable:
+    if takes_a_token(url) and (anonymous := await ask(url)).readable:
         return msgspec.structs.replace(anonymous, access=RepoAccess.PUBLIC)
-    for key in keys if url.startswith(SSH_PREFIX) else ():
+    for key in keys if takes_a_key(url) else ():
         if key and key.exists() and (with_key := await ask(url, key=key)).readable:
             return with_key
-    if token and url.startswith(HTTPS_PREFIX):
+    if token and takes_a_token(url):
         return await ask(url, token=token)
     return RepoProbe(url, RepoAccess.DENIED, NOT_PUBLIC)
 

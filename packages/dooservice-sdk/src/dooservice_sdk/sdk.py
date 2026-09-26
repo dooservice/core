@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import docker as docker_sdk
+from dooservice_git.checkout import Git
 
 from dooservice_db_agent import ProxyConfigRepository, close_db, init_db
 from dooservice_docker import DockerClient
@@ -12,7 +13,6 @@ from .bootstrap import Bootstrap, PgDogConfig, PostgresProvisioning
 from .config import Config
 from .domains import DomainService
 from .environments import EnvironmentService
-from .git import GitService
 from .health import DatabaseHealth
 from .projects import ProjectService
 from .proxy import ProxyService
@@ -100,8 +100,9 @@ class DooServiceSDK:
         return DomainService()
 
     @property
-    def git(self) -> GitService:
-        return GitService(self._config.projects_dir)
+    def git(self) -> Git:
+        """Everything this server does with git, for this agent's projects directory."""
+        return Git(self._config.projects_dir)
 
     @property
     def docker(self) -> DockerClient:

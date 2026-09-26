@@ -5,6 +5,9 @@ from pathlib import Path
 import uuid
 from uuid import UUID
 
+from dooservice_git import Repo
+from dooservice_git.checkout import ExtraAddon, probe
+from dooservice_git.errors import UnreadableAddressError
 import msgspec
 import pygit2
 
@@ -19,8 +22,7 @@ from dooservice_protocol import (
     SubmoduleSyncArgs,
 )
 
-from ...environments import odoo_conf
-from ...git import ExtraAddon, addons, repos
+from ...environments import modules as addons, odoo_conf
 from ...sealing import Sealing
 from ..context import JobContext
 
@@ -34,21 +36,26 @@ MAX_PROBES = 40
 class ProjectKeySetup:
     async def run(self, ctx: JobContext) -> dict:
         args   = msgspec.convert(ctx.args, ProjectKeySetupArgs)
-        result = ctx.sdk.git.setup_project_key(args.project_name)
+        result = ctx.sdk.git.keys.for_project(args.project_name)
         return {"public_key": result["public_key"]}
 
 
 class SubmoduleKeySetup:
     async def run(self, ctx: JobContext) -> dict:
         args   = msgspec.convert(ctx.args, SubmoduleKeySetupArgs)
-        result = ctx.sdk.git.setup_submodule_key(args.project_name, args.repo_url)
+        named  = Repo.of(args.repo_url)
+        if named is None:
+            raise UnreadableAddressError(args.repo_url)
+        result = ctx.sdk.git.keys.for_repo(args.project_name, named)
         return {"public_key": result["public_key"]}
 
 
 class SubmoduleKeyDelete:
     async def run(self, ctx: JobContext) -> dict:
-        args = msgspec.convert(ctx.args, SubmoduleKeyDeleteArgs)
-        ctx.sdk.git.delete_submodule_key(args.project_name, args.repo_url)
+        args  = msgspec.convert(ctx.args, SubmoduleKeyDeleteArgs)
+        named = Repo.of(args.repo_url)
+        if named is not None:
+            ctx.sdk.git.keys.forget(args.project_name, named)
         return {"deleted": True}
 
 
@@ -64,16 +71,16 @@ class SubmoduleSync:
 
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
 
-        addons_tree = pygit2.Repository(str(ctx.sdk.git.addons_dir(project.name, env.name)))
+        addons_tree = pygit2.Repository(str(ctx.sdk.git.where.addons_dir(project.name, env.name)))
 
         if args.fetch_repository:
             # Un submódulo se declara en un commit, y hasta que ese commit está aquí el
             # `.gitmodules` de esta copia no lo menciona: no habría nada que traer.
             await ctx.progress("Bringing the project's repository up to date", 0)
-            await ctx.sdk.git.fetch_only(project.name, env.name, env.branch or "")
+            await ctx.sdk.git.fetch.only_the_branch(project.name, env.name, env.branch or "")
 
         await ctx.progress("Synchronizing submodules", 20)
-        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, args.only_url)
+        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, Repo.of(args.only_url))
 
         await ctx.progress("Checking out the addons added here", 40)
         extra = await ctx.sdk.git.extra.sync(
@@ -119,7 +126,7 @@ class RepoProbeJob:
         found = []
         for url in args.urls[:MAX_PROBES]:
             keys = self.keys_for(ctx, args.project_name, url)
-            answer = await repos.probe(url, keys=keys, token=token)
+            answer = await probe.probe(url, keys=keys, token=token)
             # Un renglón por pregunta, porque desde fuera esto es una palabra en una
             # pantalla: con qué proyecto se buscaron las claves, cuáles había y qué
             # contestó el servidor. Sin esto, "denegado" y "no encontré ninguna clave"
@@ -157,11 +164,12 @@ class RepoProbeJob:
 
         Only for an SSH address: over HTTPS a key is not a credential at all.
         """
-        if not project_name or not url.startswith(repos.SSH_PREFIX):
+        named = Repo.of(url)
+        if not project_name or named is None or not url.startswith("git@"):
             return []
         return [
-            ctx.sdk.git.submodule_key_dir(project_name, url) / "id_ed25519",
-            ctx.sdk.git.project_key_path(project_name),
+            ctx.sdk.git.where.key_dir(project_name, named) / "id_ed25519",
+            ctx.sdk.git.where.project_key_path(project_name),
         ]
 
 
@@ -203,7 +211,7 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            result     = await ctx.sdk.git.pull(project.name, env.name, branch=branch)
+            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=branch)
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)

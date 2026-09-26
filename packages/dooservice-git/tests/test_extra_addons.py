@@ -14,9 +14,10 @@ from __future__ import annotations
 from pathlib import Path
 import subprocess
 
+from dooservice_git.checkout import ExtraAddon, Git
 import pytest
 
-from dooservice_sdk.git import ExtraAddon, GitService, addons
+from dooservice_sdk.environments import modules as addons
 
 
 @pytest.fixture(autouse=True)
@@ -43,13 +44,13 @@ def a_repository_with(root: Path, module: str, branch: str = "main") -> Path:
 
 
 @pytest.fixture
-def project(tmp_path: Path) -> tuple[GitService, Path]:
+def project(tmp_path: Path) -> tuple[Git, Path]:
     """An environment with the customer's repository checked out, as it always is."""
-    service = GitService(tmp_path / "projects", accept_local=True)
-    own = service.addons_dir("acme", "produccion")
+    service = Git(tmp_path / "projects", accept_local=True)
+    own = service.where.addons_dir("acme", "produccion")
     own.mkdir(parents=True)
     run("init", "-q", "-b", "main", str(own))
-    return service, service.extra_dir("acme", "produccion")
+    return service, service.where.extra_dir("acme", "produccion")
 
 
 async def test_an_added_repository_gets_its_own_folder(project, tmp_path: Path) -> None:
@@ -70,7 +71,7 @@ async def test_the_customer_s_repository_is_not_touched(project, tmp_path: Path)
 
     await service.extra.sync("acme", "produccion", [ExtraAddon(f"file://{origin}")])
 
-    own = service.addons_dir("acme", "produccion")
+    own = service.where.addons_dir("acme", "produccion")
     exclude = own / ".git" / "info" / "exclude"
 
     assert run("status", "--porcelain", cwd=own) == ""
@@ -121,7 +122,7 @@ async def test_an_addon_that_is_no_longer_wanted_is_removed(project, tmp_path: P
     await service.extra.sync("acme", "produccion", [])
 
     assert not (extra / "temporal").exists()
-    assert service.addons_dir("acme", "produccion").exists()
+    assert service.where.addons_dir("acme", "produccion").exists()
 
 
 def test_the_two_trees_are_told_to_odoo_as_two_paths(tmp_path: Path) -> None:

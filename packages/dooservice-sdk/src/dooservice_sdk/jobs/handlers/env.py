@@ -18,8 +18,7 @@ from dooservice_protocol import (
     WorkersUpdateArgs,
 )
 
-from ...environments import odoo_conf
-from ...git import addons
+from ...environments import modules as addons, odoo_conf
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -59,7 +58,7 @@ class ProvisionSupport:
         project  = await ProjectRepository.get_by_id(env.project_id)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        result   = await ctx.sdk.git.clone(project.name, env.name, repo_url, branch)
+        result   = await ctx.sdk.git.fetch.clone(project.name, env.name, repo_url, branch)
         env.branch = branch
         env.commit = result.commit
         odoo_conf.write(
@@ -205,7 +204,7 @@ class EnvRebuild:
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
             env_root   = ctx.sdk.config.projects_dir / project.name / env.name
-            result     = await ctx.sdk.git.pull(project.name, env.name, branch=env.branch or "")
+            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=env.branch or "")
             env.commit = result.commit
             odoo_conf.write(
             env_root / "config" / "odoo.conf",

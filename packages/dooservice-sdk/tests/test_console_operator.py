@@ -19,12 +19,12 @@ from dooservice_models import ContainerInfo, ContainerState
 from dooservice_sdk.console import EnvironmentHolds, OperatorWorkspace
 from dooservice_sdk.console.control import ControlServer
 from dooservice_sdk.console.sidecar import OperatorSidecar
+from dooservice_sdk.console.working_copy import WorkingCopyGuard
 from dooservice_sdk.errors import (
     AiSessionBusyError,
     EnvironmentBusyError,
     EnvironmentHeldError,
 )
-from dooservice_sdk.git import WorkingCopyGuard
 from dooservice_sdk.jobs.handlers.console import LANGUAGE
 
 ENVIRONMENT = str(uuid.uuid4())

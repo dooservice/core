@@ -4,10 +4,10 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from dooservice_git import Repo
+from dooservice_git.checkout import Git
 import pygit2
 import pytest
-
-from dooservice_sdk.git import GitService
 
 
 @pytest.fixture(autouse=True)
@@ -82,7 +82,7 @@ async def test_a_submodule_pinned_off_the_default_branch_is_checked_out(tmp_path
     # The parent records the commit, not the branch.
     assert git("rev-parse", "HEAD:addons/mine", cwd=parent) == pinned
 
-    service = GitService(tmp_path, accept_local=True)
+    service = Git(tmp_path, accept_local=True)
     repo = pygit2.Repository(str(parent))
 
     pending = await service.submodules.update(repo, "acme")
@@ -101,7 +101,7 @@ async def test_the_fetch_brings_the_pinned_commit_and_not_a_branch_tip(tmp_path:
     sub, pinned = make_submodule_repo(tmp_path)
     parent = make_parent_repo(tmp_path, sub)
 
-    service = GitService(tmp_path, accept_local=True)
+    service = Git(tmp_path, accept_local=True)
     await service.submodules.update(pygit2.Repository(str(parent)), "acme")
 
     checked_out = parent / "addons" / "mine"
@@ -123,19 +123,30 @@ async def test_a_submodule_that_cannot_be_fetched_costs_only_itself(tmp_path: Pa
     shutil.rmtree(parent / "addons" / "gone")
     shutil.rmtree(parent / ".git" / "modules" / "addons" / "gone")
 
-    service = GitService(tmp_path, accept_local=True)
+    service = Git(tmp_path, accept_local=True)
     pending = await service.submodules.update(pygit2.Repository(str(parent)), "acme")
 
     assert pending == [f"file://{unreachable}"]
     assert (parent / "addons" / "mine" / "addon.py").read_text() == "pinned on v18.2\n"
 
 
-@pytest.mark.parametrize("url", ["git@github.com:org/lib.git", "https://github.com/org/lib.git"])
-def test_a_key_is_found_by_the_url_it_was_created_for(tmp_path: Path, url: str) -> None:
-    service = GitService(tmp_path, accept_local=True)
-    key_dir = service.submodule_key_dir("acme", url)
-    key_dir.mkdir(parents=True)
-    (key_dir / "url.txt").write_text(url)
-    (key_dir / "id_ed25519").write_text("private")
+@pytest.mark.parametrize("written", ["git@github.com:org/lib.git", "https://github.com/ORG/lib"])
+def test_a_key_is_found_by_which_repository_it_opens(tmp_path: Path, written: str) -> None:
+    """Escrito como se escriba: la clave se guarda y se busca por el repositorio."""
+    service = Git(tmp_path, accept_local=True)
+    service.keys.for_repo("acme", Repo.of(written))
 
-    assert service.load_submodule_keys("acme")[url].exists()
+    found = service.keys.of_project("acme")
+
+    assert found[Repo.of("https://github.com/org/lib")].exists()
+
+
+def test_a_key_written_before_they_were_named_by_repository_sigue_encontrandose(tmp_path: Path) -> None:
+    """Nombradas por el hash de la direccion: un servidor antiguo no remigra nada."""
+    service = Git(tmp_path, accept_local=True)
+    antigua = tmp_path / "acme" / "submodule_keys" / "a1b2c3d4e5f6a7b8"
+    antigua.mkdir(parents=True)
+    (antigua / "url.txt").write_text("git@github.com:org/lib.git")
+    (antigua / "id_ed25519").write_text("private")
+
+    assert service.keys.of_project("acme")[Repo.of("https://github.com/org/lib")] == antigua / "id_ed25519"

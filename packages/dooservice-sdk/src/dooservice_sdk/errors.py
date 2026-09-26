@@ -49,38 +49,6 @@ class NeutralizeFailedError(CoreError):
         super().__init__(f"Neutralize failed at {step}: {output}")
 
 
-class CommitNotFoundError(CoreError):
-    def __init__(self, commit_sha: str) -> None:
-        super().__init__(f"commit {commit_sha!r} not found in local repository")
-
-
-class ProjectKeyMissingError(CoreError):
-    """This server does not have the key it reads the project's repository with.
-
-    Without it there is no way to clone or fetch, and letting it try anyway gives an SSH
-    error that says nothing: `remote rejected authentication: Failed getting response`,
-    which is what the far end answers when it is offered a key that is not there.
-    """
-
-    def __init__(self, project_name: str, key_path: str) -> None:
-        super().__init__(
-            f"project {project_name!r} has no deploy key on this server ({key_path}): "
-            "generate it from the project's screen and authorize it in the repository"
-        )
-
-
-class RepositoryNotReadError(CoreError):
-    """The project's repository could not be read with what this server holds.
-
-    What the far end answers —`remote rejected authentication`, for one— names neither
-    what was tried nor against what, and without that there is nothing to look at. This
-    names both.
-    """
-
-    def __init__(self, repo_url: str, key_path: str, said: str) -> None:
-        super().__init__(f"could not read {repo_url} with the key at {key_path}: {said}")
-
-
 class ConsoleError(CoreError):
     """Base class for failures to open or run a terminal session."""
 
@@ -122,13 +90,6 @@ class EnvironmentBusyError(ConsoleError):
 class AiSessionBusyError(ConsoleError):
     def __init__(self) -> None:
         super().__init__("another AI session is already working on this environment")
-
-
-class TamperedWorkingCopyError(CoreError):
-    """The repository came back from a console in a shape git never leaves it in."""
-
-    def __init__(self, path: str, reason: str) -> None:
-        super().__init__(f"the working copy at {path} cannot be trusted: {reason}")
 
 
 class OperatorImageMissingError(ConsoleError):

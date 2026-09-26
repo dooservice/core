@@ -24,7 +24,7 @@ class ProjectCreate:
         public_key = ""
         if args.has_repository:
             await ctx.progress("Setting up deploy key", 50)
-            public_key = ctx.sdk.git.setup_project_key(args.name)["public_key"]
+            public_key = ctx.sdk.git.keys.for_project(args.name)["public_key"]
         return {
             "project_id":     str(project.id),
             "name":           project.name,

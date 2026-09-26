@@ -26,11 +26,10 @@ import re
 import shutil
 import stat
 
-import pygit2
+from dooservice_git.errors import TamperedWorkingCopyError
+from dulwich.config import ConfigFile
 
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_UID
-
-from ..errors import TamperedWorkingCopyError
 
 log = logging.getLogger(__name__)
 
@@ -159,37 +158,50 @@ class WorkingCopyGuard:
         self.rewrite_config(git_dir / "config", remote_url)
 
     def rewrite_config(self, path: Path, remote_url: str | None) -> None:
-        """Only the keys git needs to fetch, check out and commit; the origin is ours."""
-        kept: list[tuple[str, str]] = []
-        try:
-            entries = [(entry.name, entry.value) for entry in pygit2.Config(str(path))]
-        except (pygit2.GitError, OSError):
-            entries = []
-        for name, value in entries:
-            if not KEPT_KEYS.match(name) or value is None or "\n" in value:
-                continue
-            if name.endswith(".url") and not SAFE_URL.match(value):
-                continue
-            if name == "remote.origin.fetch" and not SAFE_FETCH.match(value):
-                continue
-            if name == "remote.origin.url" and remote_url is not None:
-                continue
-            kept.append((name, value))
+        """Only the keys git needs to fetch, check out and commit; the origin is ours.
+
+        Read and written with dulwich, the one thing on this platform that reads git's
+        configuration format. Re-rendering the file is the point here and not a loss:
+        what is not on the list is exactly what must not survive a console session.
+        """
+        kept = [(name, value) for name, value in self.entries(path) if self.worth_keeping(name, value, remote_url)]
         if remote_url is not None:
             kept.append(("remote.origin.url", remote_url))
             if not any(name == "remote.origin.fetch" for name, _ in kept):
                 kept.append(("remote.origin.fetch", DEFAULT_FETCH))
-        path.unlink(missing_ok=True)
-        config = pygit2.Config(str(path))
-        config["core.repositoryformatversion"] = "0"
-        config["core.bare"] = False
+
+        config = ConfigFile()
+        config.set(("core",), "repositoryformatversion", "0")
+        config.set(("core",), "bare", "false")
         for name, value in kept:
-            if name == "core.repositoryformatversion":
-                continue
-            if name == "remote.origin.fetch":
-                config.set_multivar(name, "^$", value)
-            else:
-                config[name] = value
+            section, _, key = name.rpartition(".")
+            if (section, key) != ("core", "repositoryformatversion"):
+                config.set(tuple(section.split(".", maxsplit=1)), key, value)
+        path.unlink(missing_ok=True)
+        config.write_to_path(str(path))
+
+    @staticmethod
+    def entries(path: Path) -> list[tuple[str, str]]:
+        """Every `section.key = value` in the file, or none when it cannot be read."""
+        try:
+            config = ConfigFile.from_path(str(path))
+        except (ValueError, OSError):
+            return []
+        return [
+            (".".join([*(part.decode() for part in section), key.decode()]), value.decode())
+            for section in config.sections()
+            for key, value in config.items(section)
+        ]
+
+    @staticmethod
+    def worth_keeping(name: str, value: str, remote_url: str | None) -> bool:
+        if not KEPT_KEYS.match(name) or "\n" in value:
+            return False
+        if name.endswith(".url") and not SAFE_URL.match(value):
+            return False
+        if name == "remote.origin.fetch" and not SAFE_FETCH.match(value):
+            return False
+        return not (name == "remote.origin.url" and remote_url is not None)
 
     def check_gitfiles(self) -> None:
         """A `.git` file must lead into this repository's own modules, nowhere else."""

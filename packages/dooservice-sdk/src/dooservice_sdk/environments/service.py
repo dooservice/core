@@ -38,8 +38,7 @@ from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
-from ..git import addons
-from . import odoo, odoo_conf
+from . import modules as addons, odoo, odoo_conf
 
 log = logging.getLogger(__name__)
 

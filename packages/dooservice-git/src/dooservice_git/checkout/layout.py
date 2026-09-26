@@ -1,0 +1,53 @@
+"""Where everything an environment checks out lives on this disk.
+
+One place answers it, because three parts of the platform have to agree: what the agent
+writes, what Odoo is told to load, and what a console is lent. A path worked out twice is
+two paths the day one of them changes.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..repo import Repo
+
+
+class Layout:
+    def __init__(self, projects_dir: Path) -> None:
+        self.projects_dir = projects_dir
+
+    def env_dir(self, project_name: str, env_name: str) -> Path:
+        return self.projects_dir / project_name / env_name
+
+    def addons_dir(self, project_name: str, env_name: str) -> Path:
+        """The customer's own repository, where it has always been.
+
+        It is mounted on its own, so their working copy is the whole of what the platform
+        shows as theirs, and nothing of ours is ever written inside it.
+        """
+        return self.env_dir(project_name, env_name) / "addons"
+
+    def extra_dir(self, project_name: str, env_name: str) -> Path:
+        """Where the repositories the platform adds are checked out: beside theirs.
+
+        A sibling directory rather than a folder inside their repository, so adding an
+        addon never shows up as a change of theirs and nothing has to be hidden from
+        their `git status`.
+        """
+        return self.env_dir(project_name, env_name) / "extra-addons"
+
+    def project_key_path(self, project_name: str) -> Path:
+        return self.projects_dir / project_name / "deploy_key" / "id_ed25519"
+
+    def keys_dir(self, project_name: str) -> Path:
+        return self.projects_dir / project_name / "submodule_keys"
+
+    def key_dir(self, project_name: str, repo: Repo) -> Path:
+        """The key of one repository, in a directory named after which repository it is.
+
+        It used to be named after the address as somebody wrote it, hashed. So a key
+        generated for `git@github.com:OCA/web.git` was invisible to a checkout reading
+        `https://github.com/OCA/web` out of the customer's `.gitmodules`: the submodule
+        came back as waiting for a key that was already installed in GitHub.
+        """
+        return self.keys_dir(project_name) / repo.slug

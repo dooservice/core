@@ -21,7 +21,6 @@ from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_S
 from dooservice_protocol import ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError
-from ..git import WorkingCopyGuard
 from .control import ControlServer
 from .holds import EnvironmentHolds
 from .images import OperatorImages
@@ -34,6 +33,7 @@ from .sidecar import (
     OperatorWorkspace,
 )
 from .target import OperatorTarget
+from .working_copy import WorkingCopyGuard
 
 log = logging.getLogger(__name__)
 

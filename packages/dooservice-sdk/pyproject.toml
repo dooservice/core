@@ -13,7 +13,8 @@ dependencies = [
     "dooservice-s3",
     "dooservice-transport",
     "docker>=7.1",
-    "pygit2>=1.19.2",
+    "dooservice-git[checkout]",
+    "pygit2>=1.20.1",
     "pynacl>=1.5",
     "python-dotenv>=1.0",
     "tomlkit>=0.14",
@@ -31,5 +32,6 @@ dooservice-db-agent = { workspace = true }
 dooservice-docker = { workspace = true }
 dooservice-dns = { workspace = true }
 dooservice-models = { workspace = true }
+dooservice-git      = { workspace = true }
 dooservice-protocol = { workspace = true }
 dooservice-s3 = { workspace = true }

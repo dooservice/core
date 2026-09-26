@@ -1,0 +1,20 @@
+[project]
+name = "dooservice-git"
+version = "0.1.0"
+description = "What git means: repository identity, addresses and .gitmodules"
+requires-python = ">=3.13"
+license = "AGPL-3.0-or-later"
+dependencies = [
+    "dulwich>=1.2.15",
+    "msgspec>=0.21",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dooservice_git"]
+
+[project.optional-dependencies]
+checkout = ["pygit2>=1.20.1"]

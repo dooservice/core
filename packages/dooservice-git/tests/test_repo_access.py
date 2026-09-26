@@ -11,23 +11,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from dooservice_git import Repo
+from dooservice_git.checkout import Git
+from dooservice_git.checkout.probe import Refs, RepoAccess, RepoProbe, credentials, probe, reason
+from dooservice_git.errors import ProjectKeyMissingError, RepositoryNotReadError
 import pygit2
 import pytest
-
-from dooservice_sdk.errors import ProjectKeyMissingError, RepositoryNotReadError
-from dooservice_sdk.git import GitService
-from dooservice_sdk.git.repos import Address, Refs, RepoAccess, RepoProbe, credentials, probe, reason
-
-
-def test_the_two_shapes_of_address_are_taken_and_nothing_else() -> None:
-    """The address is used as it was written; what is not one of these two is refused."""
-    assert Address.understood("git@github.com:OCA/web.git") is True
-    assert Address.understood("https://github.com/OCA/web") is True
-
-    assert Address.understood("file:///srv/repos/mine") is False
-    assert Address.understood("ext::sh -c evil") is False
-    assert Address.understood("  ") is False
-    assert Address.understood("git@github.com:OCA/web.git; rm -rf /") is False
 
 
 def test_a_token_and_a_key_are_objects_rather_than_strings_on_a_command_line() -> None:
@@ -117,10 +106,10 @@ async def test_an_ssh_address_is_answered_by_the_key(tmp_path: Path) -> None:
 def test_a_key_says_which_project_it_belongs_to(tmp_path: Path) -> None:
     """Es lo que se lee en la lista de claves de despliegue de GitHub. Con varias
     instaladas, "dooservice-submodule" no distinguía una de otra."""
-    service = GitService(tmp_path)
+    service = Git(tmp_path)
 
-    project = service.setup_project_key("acme")
-    submodule = service.setup_submodule_key("acme", "git@github.com:acme/mine.git")
+    project = service.keys.for_project("acme")
+    submodule = service.keys.for_repo("acme", Repo.of("git@github.com:acme/mine.git"))
 
     assert project["public_key"].endswith("dooservice-acme-deploy")
     assert submodule["public_key"].endswith("dooservice-acme-deploy")
@@ -143,7 +132,7 @@ async def test_every_key_is_tried_the_way_a_checkout_tries_them(tmp_path: Path) 
     second = tmp_path / "id_ed25519"
     second.write_text("clave")
 
-    with mock.patch("dooservice_sdk.git.repos.ask", note):
+    with mock.patch("dooservice_git.checkout.probe.ask", note):
         await probe("git@github.com:acme/mine.git", keys=[tmp_path / "no-esta", second])
 
     assert asked == [second], "solo la que existe llega a preguntarse, y se pregunta"
@@ -159,7 +148,7 @@ async def test_a_public_repository_still_costs_no_key_at_all(tmp_path: Path) -> 
     key = tmp_path / "id_ed25519"
     key.write_text("clave")
 
-    with mock.patch("dooservice_sdk.git.repos.ask", note):
+    with mock.patch("dooservice_git.checkout.probe.ask", note):
         answer = await probe("https://github.com/OCA/web", keys=[key])
 
     assert answer.access is RepoAccess.PUBLIC
@@ -212,10 +201,10 @@ def test_a_project_without_its_key_says_so_instead_of_blaming_ssh(tmp_path: Path
     """Ofrecer una clave que no está en disco se contesta con `remote rejected
     authentication: Failed getting response`, un mensaje sobre SSH que no dice nada de lo
     que falta. Clonar y traer el código lo comprueban antes de intentarlo."""
-    service = GitService(tmp_path)
+    service = Git(tmp_path)
 
     with pytest.raises(ProjectKeyMissingError) as refused:
-        service.callbacks("acme")
+        service.keys.callbacks("acme")
 
     assert "no deploy key on this server" in str(refused.value)
     assert "acme" in str(refused.value)
@@ -224,30 +213,30 @@ def test_a_project_without_its_key_says_so_instead_of_blaming_ssh(tmp_path: Path
 def test_a_private_half_without_its_public_half_is_not_a_key_either(tmp_path: Path) -> None:
     """libgit2 quiere las dos mitades: con solo la privada, la conexión se rechaza igual
     y por el mismo motivo ilegible."""
-    service = GitService(tmp_path)
+    service = Git(tmp_path)
     (tmp_path / "acme" / "deploy_key").mkdir(parents=True)
     (tmp_path / "acme" / "deploy_key" / "id_ed25519").write_text("privada")
 
     with pytest.raises(ProjectKeyMissingError):
-        service.callbacks("acme")
+        service.keys.callbacks("acme")
 
 
 def test_with_both_halves_there_is_something_to_authenticate_with(tmp_path: Path) -> None:
-    service = GitService(tmp_path)
-    service.setup_project_key("acme")
+    service = Git(tmp_path)
+    service.keys.for_project("acme")
 
-    assert service.callbacks("acme") is not None
+    assert service.keys.callbacks("acme") is not None
 
 
 async def test_a_clone_that_fails_says_what_it_tried_and_against_what(tmp_path: Path) -> None:
     """`remote rejected authentication: Failed getting response` no dice con qué clave se
     intentó ni contra qué repositorio, y sin eso no hay nada que mirar: hubo que pedir
     tres veces los mismos datos a mano para averiguarlo."""
-    service = GitService(tmp_path)
-    service.setup_project_key("riverside")
+    service = Git(tmp_path)
+    service.keys.for_project("riverside")
 
     with pytest.raises(RepositoryNotReadError) as failed:
-        await service.clone("riverside", "produccion", "git@github.com:acme/nope.git", "main")
+        await service.fetch.clone("riverside", "produccion", "git@github.com:acme/nope.git", "main")
 
     assert "git@github.com:acme/nope.git" in str(failed.value)
     assert "deploy_key" in str(failed.value)
