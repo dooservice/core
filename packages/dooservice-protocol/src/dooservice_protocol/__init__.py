@@ -46,9 +46,6 @@ from .jobs import (
     QueryDeploymentsArgs,
     QueryEnvironmentsArgs,
     RepoProbeArgs,
-    SessionPlanArgs,
-    SessionProposeArgs,
-    SessionReadArgs,
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
@@ -72,6 +69,7 @@ from .messages import (
     JobSubmitPayload,
     MessageType,
 )
+from .repos import HTTPS_PREFIX, SSH_PREFIX, Address
 from .web_messages import (
     WebAuthenticatedMessage,
     WebChallengeMessage,
@@ -87,6 +85,9 @@ from .web_messages import (
 )
 
 __all__ = [
+    "HTTPS_PREFIX",
+    "SSH_PREFIX",
+    "Address",
     "AgentInitOuter",
     "AgentNotRegisteredError",
     "AiAccount",
@@ -150,9 +151,6 @@ __all__ = [
     "ReplayAttackError",
     "RepoProbeArgs",
     "RuleBundle",
-    "SessionPlanArgs",
-    "SessionProposeArgs",
-    "SessionReadArgs",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",

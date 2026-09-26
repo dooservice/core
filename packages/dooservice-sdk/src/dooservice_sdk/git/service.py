@@ -9,8 +9,9 @@ import subprocess
 
 import pygit2
 
+from dooservice_protocol import Address
+
 from ..errors import CommitNotFoundError, ProjectKeyMissingError, RepositoryNotReadError
-from . import repos
 from .extra import ExtraAddons
 from .submodules import Submodules
 
@@ -54,7 +55,7 @@ class GitService:
         address ever written, which is the whole guard gone: `ext::sh -c …` reaches a
         shell and `file://` reaches another project's code on the same disk.
         """
-        return repos.Address.understood(url) or (self.accept_local and url.startswith("file://"))
+        return Address.understood(url) or (self.accept_local and url.startswith("file://"))
 
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name

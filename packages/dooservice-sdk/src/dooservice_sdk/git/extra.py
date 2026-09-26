@@ -19,6 +19,8 @@ from typing import TYPE_CHECKING
 import msgspec
 import pygit2
 
+from dooservice_protocol import Address
+
 from . import repos
 
 if TYPE_CHECKING:
@@ -44,7 +46,7 @@ class ExtraAddon(msgspec.Struct):
         repositories, and named after the repository alone they would be one folder
         checking the other out.
         """
-        return self.slug or repos.Address.folder(self.url)
+        return self.slug or Address.folder(self.url)
 
 
 class ExtraAddonResult(msgspec.Struct):

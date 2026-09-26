@@ -9,6 +9,9 @@ The repository is asked through libgit2: a key is an object, a token is an objec
 neither is ever a string on a command line. The address is used exactly as it was written
 — an `https://` one is asked over HTTPS, a `git@` one over SSH — and anything else is
 refused. Nothing is rewritten: an address nobody typed is an address nobody meant.
+
+What can be read off an address without asking anybody lives in the protocol, because the
+orchestrator reads the same things off it and two implementations of one rule drift.
 """
 
 from __future__ import annotations
@@ -22,10 +25,9 @@ import tempfile
 import msgspec
 import pygit2
 
-TOKEN_USER = "x-access-token"  # noqa: S105
+from dooservice_protocol import HTTPS_PREFIX, SSH_PREFIX, Address
 
-SSH_PREFIX = "git@"
-HTTPS_PREFIX = "https://"
+TOKEN_USER = "x-access-token"  # noqa: S105
 BRANCH_REF = "refs/heads/"
 
 
@@ -46,39 +48,6 @@ class RepoProbe(msgspec.Struct):
     @property
     def readable(self) -> bool:
         return self.access in (RepoAccess.PUBLIC, RepoAccess.REACHABLE)
-
-
-class Address:
-    """What can be read off an address without asking anybody.
-
-    An address is either one of the two shapes the platform fetches or it is refused;
-    which credential it can carry follows from which shape it is, and nothing else.
-    """
-
-    @staticmethod
-    def understood(url: str) -> bool:
-        """Whether this is an address the platform will fetch, as written."""
-        text = url.strip()
-        return text.startswith((SSH_PREFIX, HTTPS_PREFIX)) and " " not in text
-
-    @staticmethod
-    def folder(url: str) -> str:
-        """The folder a repository gets: its own name, as written in the address.
-
-        `git@github.com:OCA/web.git` and `https://github.com/OCA/web` both become `web`,
-        so an environment's addons directory reads like the list of what it loads.
-        """
-        name = url.strip().removesuffix("/").removesuffix(".git").replace(":", "/").rstrip("/")
-        return name.rsplit("/", maxsplit=1)[-1] or "repo"
-
-    @staticmethod
-    def takes_a_key(url: str) -> bool:
-        """A key authenticates over SSH and nowhere else. An unnamed address is libgit2's."""
-        return not url or url.startswith(SSH_PREFIX)
-
-    @staticmethod
-    def takes_a_token(url: str) -> bool:
-        return not url or url.startswith(HTTPS_PREFIX)
 
 
 class Refs:

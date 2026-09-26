@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.4.0] — 2026-09-26
+
+### Removed
+- **Las sesiones de configuración salen del SDK.** El paquete `sessions`, su manejador de
+  trabajos y los tipos `session.read`, `session.plan` y `session.propose` del protocolo.
+  Era el cuarto intento de la misma funcionalidad y el tercero en retirarse: configurar
+  Odoo desde dentro de Odoo es el terreno que Odoo ocupa con la IA que ya trae, y le pedía
+  a la plataforma lo único que no debe hacer, escribir en los datos de un cliente.
+- Restos de los **casos** de IA del intento anterior, vivos sin que nadie los usara: los
+  sujetos NATS `case.*.*.evt` y los límites del contenedor corredor.
+- Tres directorios vacíos del SDK: `network`, `changesets` y `ai`.
+
+### Changed
+- **Una sola verdad sobre las direcciones de repositorio.** `Address` vive en
+  `dooservice-protocol`, que el orquestador y el agente ya importaban los dos. Antes
+  estaba escrita dos veces, en repositorios que se versionan por separado: una regla
+  corregida en un lado seguía mal en el otro, y la diferencia solo aparecía en el servidor
+  de un cliente. Lo que la plataforma guarda y aquello con lo que lo trae tienen que ser
+  la misma dirección, o la credencial no le encaja.
+- El paquete del protocolo estrena pruebas propias: qué direcciones se entienden, cuáles
+  se rechazan en vez de repararse, y qué credencial admite cada forma.
+
 ## [2.3.1] — 2026-09-26
 
 ### Fixed

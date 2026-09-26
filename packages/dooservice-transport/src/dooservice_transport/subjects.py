@@ -98,19 +98,3 @@ def console_agent_outputs(agent_id: str) -> list[str]:
 CONSOLE_EVENTS = "console.*.*.evt"
 
 
-def case_evt(agent_id: str, case_id: str) -> str:
-    """What happened in a case turn, agent to browser and orchestrator. JSON per event.
-
-    Named by agent as well as by case for the same reason a console session is: an agent
-    may only speak on its own subjects, so an event about somebody else's case cannot be
-    published by a server that does not carry it.
-    """
-    return f"case.{agent_id}.{case_id}.evt"
-
-
-def case_agent_outputs(agent_id: str) -> list[str]:
-    """What an agent speaks on across all of its cases."""
-    return [f"case.{agent_id}.*.evt"]
-
-
-CASE_EVENTS = "case.*.*.evt"

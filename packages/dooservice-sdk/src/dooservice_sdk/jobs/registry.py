@@ -27,7 +27,6 @@ from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
-from .handlers.sessions import SessionPlan, SessionPropose, SessionRead
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
 
 JOBS: dict[str, type] = {
@@ -35,9 +34,6 @@ JOBS: dict[str, type] = {
     "project.delete":      ProjectDelete,
     "query.projects":      QueryProjects,
     "query.environments":  QueryEnvironments,
-    "session.read":        SessionRead,
-    "session.plan":        SessionPlan,
-    "session.propose":     SessionPropose,
     "query.backups":       QueryBackups,
     "query.db_health":     QueryDatabaseHealth,
     "env.provision":       EnvProvision,
