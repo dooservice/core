@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
-from .handlers.cases import CaseTurnJob, ScriptDraftJob
-from .handlers.configuration import ConfigDiffJob, ConfigSnapshotJob, ScriptRunJob
 from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
@@ -27,7 +25,6 @@ from .handlers.git import (
 )
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
-from .handlers.passes import ConfigSweepJob, PassApplyJob, PassRehearseJob
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
@@ -49,14 +46,6 @@ JOBS: dict[str, type] = {
     "env.rebuild":         EnvRebuild,
     "env.rollback":        EnvRollback,
     "env.logs":            EnvLogs,
-    "case.turn":           CaseTurnJob,
-    "script.draft":        ScriptDraftJob,
-    "config.snapshot":     ConfigSnapshotJob,
-    "config.diff":         ConfigDiffJob,
-    "config.sweep":        ConfigSweepJob,
-    "pass.rehearse":       PassRehearseJob,
-    "pass.apply":          PassApplyJob,
-    "tests.run":           ScriptRunJob,
     "project_key.setup":    ProjectKeySetup,
     "submodule_key.setup":  SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,

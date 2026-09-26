@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.0.0] — 2026-09-26
+
+### Removed
+- **El modo funcional de IA sale del SDK**: `cases` (turnos, herramientas, enmascarado),
+  `passes` (ensayo, deriva, aplicación, reversión) y `configuration` (catálogo,
+  fotografías, comparaciones, barrido, guiones de prueba), con sus manejadores de trabajo
+  y sus pruebas. Con ellos se van los tipos `case.turn`, `script.draft`, `config.snapshot`,
+  `config.diff`, `config.sweep`, `pass.rehearse`, `pass.apply` y `tests.run`, y los
+  argumentos que los acompañaban en el protocolo.
+- El SDK ya no expone `configuration`, y el despachador de trabajos ya no lleva casos.
+
+Se construyó la red de seguridad para escribir en producción antes que la función que la
+necesitaba, y en tres intentos nada de aquello llegó a venderse. Lo que se aprendió está
+escrito en `docs/ia-lo-aprendido.md` del orquestador; lo que viene —una sesión de
+configuración sobre entornos de desarrollo— se construye desde cero y más pequeño.
+
+**Se conservan a propósito** el puente sobre `odoo shell` (`sdk/bridge`) y los canales de
+casos del transporte: son la plomería que la versión nueva usa tal cual.
+
 ## [1.62.0] — 2026-09-23
 
 ### Fixed
