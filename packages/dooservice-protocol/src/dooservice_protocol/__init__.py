@@ -9,6 +9,7 @@ from .errors import (
     ReplayAttackError,
 )
 from .jobs import (
+    AiAccount,
     BackupCreateArgs,
     BackupDownloadUrlArgs,
     BackupMultipartCompleteArgs,
@@ -88,6 +89,7 @@ from .web_messages import (
 __all__ = [
     "AgentInitOuter",
     "AgentNotRegisteredError",
+    "AiAccount",
     "AuthError",
     "AuthenticatedMessage",
     "BackupCreateArgs",

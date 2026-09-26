@@ -25,6 +25,14 @@ log = logging.getLogger(__name__)
 UNTOUCHED_COMPANIES = ("My Company", "YourCompany")
 
 
+class Account(msgspec.Struct):
+    """The organization's own account with a provider, for the length of one turn."""
+
+    provider: str = "anthropic"
+    api_key:  str = ""
+    model:    str = ""
+
+
 class Reading(msgspec.Struct):
     odoo_version: str = ""
     company:      str = ""
@@ -36,11 +44,9 @@ class Reading(msgspec.Struct):
 
 
 class SessionService:
-    def __init__(self, docker: DockerClient, projects_dir: Path, api_key: str = "", model: str = "") -> None:
+    def __init__(self, docker: DockerClient, projects_dir: Path) -> None:
         self.docker = docker
         self.projects_dir = projects_dir
-        self.api_key = api_key
-        self.model = model
 
     async def read(self, environment_id: str) -> Reading:
         """What this environment is, asked of Odoo rather than of whoever opens the session.
@@ -91,9 +97,9 @@ class SessionService:
             "language": "",
         }
 
-    async def plan(self, environment_id: str, purpose: str, reading: dict) -> Outcome:
+    async def plan(self, environment_id: str, purpose: str, reading: dict, account: Account) -> Outcome:
         """The tasks that usually make sense here, so a session opens with something to do."""
-        return await self.turn().run(
+        return await self.turn(account).run(
             environment_id,
             {
                 "question": PLAN_QUESTION,
@@ -103,10 +109,16 @@ class SessionService:
         )
 
     async def propose(
-        self, environment_id: str, purpose: str, reading: dict, history: list[dict], asked: str
+        self,
+        environment_id: str,
+        purpose: str,
+        reading: dict,
+        history: list[dict],
+        asked: str,
+        account: Account,
     ) -> Outcome:
         """One request turned into actions, or a refusal with the reason."""
-        return await self.turn().run(
+        return await self.turn(account).run(
             environment_id,
             {
                 "question": asked,
@@ -115,8 +127,8 @@ class SessionService:
             tools.PROPOSING,
         )
 
-    def turn(self) -> Turn:
-        return Turn(self.docker, self.projects_dir, self.api_key, self.model)
+    def turn(self, account: Account) -> Turn:
+        return Turn(self.docker, self.projects_dir, account)
 
 
 PLAN_QUESTION = (

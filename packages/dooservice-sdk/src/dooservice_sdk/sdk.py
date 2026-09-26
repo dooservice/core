@@ -81,12 +81,11 @@ class DooServiceSDK:
     def sessions(self) -> SessionService:
         """Configuration sessions: read an environment, plan and propose.
 
-        Built per call like the other stateless services. The key it talks to the model
-        with comes from the job, not from here: it belongs to the organization asking.
+        Built per call like the other stateless services, and holding no credential: the
+        provider, the key and the model arrive with each job, because they belong to the
+        organization that asked and not to the server that answers.
         """
-        return SessionService(
-            self._docker, self._config.projects_dir, self._config.ai.api_key, self._config.ai.model
-        )
+        return SessionService(self._docker, self._config.projects_dir)
 
     @property
     def health(self) -> DatabaseHealth:

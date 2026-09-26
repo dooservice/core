@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.3.0] — 2026-09-26
+
+### Changed
+- **La cuenta del modelo deja de ser del servidor y pasa a viajar con el trabajo.**
+  `[sdk.ai]` desaparece del `agent.toml`: el proveedor, la clave y el modelo llegan en
+  `session.plan` y `session.propose` dentro de `account`, y viven lo que dura el turno
+  dentro del contenedor que habla con el proveedor. La clave la pone la organización que
+  paga los tokens, y una copia suya en cada máquina que corre entornos era una copia que
+  nadie pidió.
+
 ## [2.2.0] — 2026-09-26
 
 ### Added

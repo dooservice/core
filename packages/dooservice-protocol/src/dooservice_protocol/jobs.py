@@ -208,6 +208,20 @@ class DomainVerifyArgs(msgspec.Struct):
     environment_id: str
 
 
+class AiAccount(msgspec.Struct):
+    """Whose account the model is asked with, and which model.
+
+    It travels with the job and is never written down on the server: the key belongs to
+    the organization that pays for the tokens, and a copy of it on every machine that runs
+    an environment is a copy nobody asked for. The agent holds it for the length of one
+    turn, inside the container that talks to the provider.
+    """
+
+    provider: str = "anthropic"
+    api_key:  str = ""
+    model:    str = ""
+
+
 class SessionReadArgs(msgspec.Struct):
     """What an environment says about itself when a session opens.
 
@@ -230,6 +244,7 @@ class SessionPlanArgs(msgspec.Struct):
     environment_id: str
     purpose:        str = ""
     reading:        dict = msgspec.field(default_factory=dict)
+    account:        AiAccount = msgspec.field(default_factory=AiAccount)
 
 
 class SessionProposeArgs(msgspec.Struct):
@@ -247,6 +262,7 @@ class SessionProposeArgs(msgspec.Struct):
     purpose:        str = ""
     reading:        dict = msgspec.field(default_factory=dict)
     history:        list[dict] = msgspec.field(default_factory=list)
+    account:        AiAccount = msgspec.field(default_factory=AiAccount)
 
 
 class EnvLogsArgs(msgspec.Struct):

@@ -77,7 +77,13 @@ class Turn:
             await self.docker.remove_container(container, force=True)
 
     def completed(self, opening: dict) -> dict:
-        return {"mode": "session", "api_key": self.api_key, "model": self.model, **opening}
+        return {
+            "mode": "session",
+            "provider": self.account.provider,
+            "api_key": self.account.api_key,
+            "model": self.account.model,
+            **opening,
+        }
 
     async def start_runner(self):
         """A container with the model's process inside, holding nothing it could leak.
@@ -91,7 +97,7 @@ class Turn:
             name=name,
             command=["sleep", str(CASE_TURN_MAX_SECONDS)],
             user="",
-            environment={"DOOSERVICE_API_KEY": self.api_key, "PYTHONUNBUFFERED": "1", "HOME": "/tmp"},
+            environment={"DOOSERVICE_API_KEY": self.account.api_key, "PYTHONUNBUFFERED": "1", "HOME": "/tmp"},
             volumes={},
             network=DOOSERVICE_NETWORK_NAME,
             labels={LABEL_MANAGED: "true", SESSION_LABEL: name},
