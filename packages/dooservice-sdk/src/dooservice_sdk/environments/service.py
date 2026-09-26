@@ -45,7 +45,7 @@ log = logging.getLogger(__name__)
 
 
 class Remount(msgspec.Struct):
-    """Qué se hizo con el contenedor de un entorno al repasar sus montajes."""
+    """What was done to an environment's container when its mounts were checked."""
 
     environment: str
     outcome:     str
@@ -54,7 +54,7 @@ class Remount(msgspec.Struct):
     @staticmethod
     def tally(report: list[Remount]) -> str:
         counted = Counter(line.outcome for line in report)
-        return ", ".join(f"{count} {outcome}" for outcome, count in sorted(counted.items())) or "nada que repasar"
+        return ", ".join(f"{count} {outcome}" for outcome, count in sorted(counted.items())) or "nothing to check"
 
 
 class EnvironmentService:
@@ -254,16 +254,16 @@ class EnvironmentService:
     async def _remount_one(self, environment: Environment, proxy_config: ProxyConfig) -> Remount:
         container = await self._live_container(environment)
         if not container:
-            return Remount(environment.name, "sin contenedor")
+            return Remount(environment.name, "no container")
         missing = await self._missing_mounts(environment, await self.docker.mounts_of(container))
         if not missing:
-            return Remount(environment.name, "ya montaba")
+            return Remount(environment.name, "already mounted")
         try:
             await self._remount(environment, container, proxy_config)
         except Exception as error:
             log.warning("Could not remount the addons of env %s", environment.id, exc_info=True)
-            return Remount(environment.name, "falló", str(error))
-        return Remount(environment.name, "recreado", " ".join(sorted(missing)))
+            return Remount(environment.name, "failed", str(error))
+        return Remount(environment.name, "rebuilt", " ".join(sorted(missing)))
 
     async def _live_container(self, environment: Environment) -> str:
         """This environment's container, by the id on file or by its name.

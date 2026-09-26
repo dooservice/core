@@ -55,12 +55,11 @@ class CommitNotFoundError(CoreError):
 
 
 class ProjectKeyMissingError(CoreError):
-    """Este servidor no tiene la clave con la que lee el repositorio del proyecto.
+    """This server does not have the key it reads the project's repository with.
 
-    Sin ella no hay forma de clonar ni de traer código, y dejar que lo intente igual da
-    un error de SSH que no dice nada: `remote rejected authentication: Failed getting
-    response`, que es lo que contesta el otro extremo cuando se le ofrece una clave que
-    no existe.
+    Without it there is no way to clone or fetch, and letting it try anyway gives an SSH
+    error that says nothing: `remote rejected authentication: Failed getting response`,
+    which is what the far end answers when it is offered a key that is not there.
     """
 
     def __init__(self, project_name: str, key_path: str) -> None:
@@ -71,10 +70,11 @@ class ProjectKeyMissingError(CoreError):
 
 
 class RepositoryNotReadError(CoreError):
-    """No se pudo leer el repositorio del proyecto con lo que este servidor tiene.
+    """The project's repository could not be read with what this server holds.
 
-    Lo que contesta el otro extremo —`remote rejected authentication`, por ejemplo— no
-    dice con qué se intentó ni contra qué, y sin eso no hay nada que mirar. Esto lo dice.
+    What the far end answers —`remote rejected authentication`, for one— names neither
+    what was tried nor against what, and without that there is nothing to look at. This
+    names both.
     """
 
     def __init__(self, repo_url: str, key_path: str, said: str) -> None:

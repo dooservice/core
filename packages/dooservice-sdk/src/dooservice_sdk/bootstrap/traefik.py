@@ -61,11 +61,11 @@ class TraefikProxyService:
             f"--entrypoints.web.address=:{TRAEFIK_HTTP_PORT}",
             f"--entrypoints.websecure.address=:{TRAEFIK_HTTPS_PORT}",
             "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=300s",
-            # Un websocket dura lo que dure la sesión —Odoo los mantiene una hora— y esto
-            # es lo que los cortaba a los cinco minutos: el proxy no puede tener un plazo
-            # de escritura más corto que lo que la aplicación espera mantener abierto.
-            # Sólo la escritura: leer sigue con plazo, que es lo que frena a un cliente
-            # que empieza a enviar una petición y no termina nunca.
+            # A websocket lasts as long as the session does —Odoo keeps them for an
+            # hour— and this is what cut them at five minutes: the proxy cannot hold a
+            # write deadline shorter than what the application expects to keep open.
+            # Writing only: reading keeps its deadline, which is what holds back a client
+            # that starts sending a request and never finishes it.
             "--entrypoints.websecure.transport.respondingTimeouts.writeTimeout=0",
             "--entrypoints.websecure.transport.respondingTimeouts.idleTimeout=3700s",
             "--serversTransport.forwardingTimeouts.dialTimeout=30s",

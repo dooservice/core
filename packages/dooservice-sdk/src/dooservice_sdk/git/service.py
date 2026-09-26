@@ -26,10 +26,10 @@ class GitSyncResult:
 class GitService:
     @staticmethod
     def key_name(project_name: str) -> str:
-        """El comentario que lleva una clave: `dooservice-<proyecto>-deploy`.
+        """The comment a key carries: `dooservice-<project>-deploy`.
 
-        Es lo que se lee en la lista de claves de despliegue de GitHub, y el patrón con el
-        que están puestas las que ya hay instaladas.
+        It is what shows in GitHub's list of deploy keys, and the pattern the ones already
+        installed were added with.
         """
         return f"dooservice-{project_name}-deploy"
 
@@ -103,11 +103,11 @@ class GitService:
         )
 
     def setup_submodule_key(self, project_name: str, repo_url: str) -> dict[str, str]:
-        """La clave con la que este proyecto lee un repositorio suyo.
+        """The key this project reads one of its repositories with.
 
-        Lleva el nombre del proyecto, como la del repositorio principal: es lo que se ve
-        en la lista de claves de despliegue de GitHub, y "dooservice-submodule" no decía
-        de quién era ni servía para reconocerla entre varias.
+        It carries the project's name, like the main repository's: that is what shows in
+        GitHub's list of deploy keys, and "dooservice-submodule" said whose it was not,
+        nor helped tell one from another.
         """
         key_dir = self.submodule_key_dir(project_name, repo_url)
         result  = self.generate_key(key_dir, self.key_name(project_name))
@@ -169,11 +169,11 @@ class GitService:
         return GitSyncResult(commit, pending)
 
     async def fetch_only(self, project_name: str, env_name: str, branch: str = "") -> str:
-        """Poner la copia del proyecto en la punta de su rama, sin tocar los submódulos.
+        """Move the project's copy to the tip of its branch, leaving submodules alone.
 
-        Lo que hace falta cuando se acaba de declarar uno: el commit que lo declara tiene
-        que estar aquí para que el `.gitmodules` lo mencione. Traer los submódulos es el
-        paso siguiente, y ahí se decide si son todos o uno.
+        What is needed right after declaring one: the commit that declares it has to be
+        here before `.gitmodules` mentions it. Fetching the submodules is the next step,
+        and that is where all-or-one is decided.
         """
         repo   = pygit2.Repository(str(self.addons_dir(project_name, env_name)))
         branch = branch or repo.head.shorthand

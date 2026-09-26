@@ -130,7 +130,7 @@ async def test_recrea_el_contenedor_al_que_le_falta_el_montaje(montado) -> None:
 
     remontados = await montado.servicio(docker).remount_addons()
 
-    assert [(line.environment, line.outcome) for line in remontados] == [("produccion", "recreado")]
+    assert [(line.environment, line.outcome) for line in remontados] == [("produccion", "rebuilt")]
     assert docker.stopped == [VIEJO]
     assert docker.created == 1
     assert docker.started == ["container-nuevo-1"]
@@ -149,7 +149,7 @@ async def test_no_se_lleva_el_volumen_de_datos(montado) -> None:
 async def test_no_toca_el_que_ya_esta_bien(montado) -> None:
     docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_ADDONS_DIR, ODOO_EXTRA_ADDONS_DIR}})
 
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["ya montaba"]
+    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
     assert docker.stopped == []
     assert docker.created == 0
 
@@ -158,14 +158,14 @@ async def test_recrea_al_que_solo_montaba_el_repositorio(montado) -> None:
     """El reparto anterior: un solo árbol, el del cliente, colgado de extra-addons."""
     docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_EXTRA_ADDONS_DIR}})
 
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["recreado"]
+    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["rebuilt"]
 
 
 async def test_un_proyecto_sin_repositorio_solo_necesita_extra_addons(montado) -> None:
     montado.project.has_repository = False
     docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_EXTRA_ADDONS_DIR}})
 
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["ya montaba"]
+    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
 
 
 async def test_un_entorno_parado_se_queda_parado(montado) -> None:
@@ -196,11 +196,11 @@ async def test_un_contenedor_rehecho_por_fuera_se_encuentra_por_su_nombre(montad
 
     informe = await montado.servicio(docker).remount_addons()
 
-    assert [line.outcome for line in informe] == ["recreado"]
+    assert [line.outcome for line in informe] == ["rebuilt"]
     assert docker.stopped == [nombre]
 
 
 async def test_un_entorno_sin_contenedor_se_dice(montado) -> None:
     informe = await montado.servicio(DockerDoble({})).remount_addons()
 
-    assert [line.outcome for line in informe] == ["sin contenedor"]
+    assert [line.outcome for line in informe] == ["no container"]

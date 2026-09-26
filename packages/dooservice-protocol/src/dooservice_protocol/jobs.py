@@ -20,6 +20,12 @@ class JobKind(StrEnum):
     PROJECT_DELETE      = "project.delete"
     QUERY_PROJECTS      = "query.projects"
     QUERY_ENVIRONMENTS  = "query.environments"
+
+    #: A configuration session: read the environment, plan what usually makes sense here,
+    #: and turn one request into actions. None of the three writes anything.
+    SESSION_READ        = "session.read"
+    SESSION_PLAN        = "session.plan"
+    SESSION_PROPOSE     = "session.propose"
     QUERY_BACKUPS       = "query.backups"
     QUERY_BACKUP_DOWNLOAD_URL  = "query.backup.download_url"
     QUERY_BACKUP_MULTIPART_URL = "query.backup.multipart_url"
@@ -200,6 +206,47 @@ class DomainRemoveArgs(msgspec.Struct):
 
 class DomainVerifyArgs(msgspec.Struct):
     environment_id: str
+
+
+class SessionReadArgs(msgspec.Struct):
+    """What an environment says about itself when a session opens.
+
+    Version, company, country, currency, language, which modules are installed and whether
+    the database has been configured at all. Asked once, answered inline: it is a read, and
+    a session that has to wait for a job to know what it is looking at cannot show anything.
+    """
+
+    environment_id: str
+
+
+class SessionPlanArgs(msgspec.Struct):
+    """The tasks that usually make sense on this environment, given what it is for.
+
+    Sent with the reading rather than read again: the environment was just looked at, and
+    a plan is worth nothing if it contradicts what the session is already showing.
+    """
+
+    session_id:     str
+    environment_id: str
+    purpose:        str = ""
+    reading:        dict = msgspec.field(default_factory=dict)
+
+
+class SessionProposeArgs(msgspec.Struct):
+    """One request turned into a list of actions, and nothing else.
+
+    `history` is what earlier steps asked for and which models they touched — enough to
+    build on the last one without carrying any of the customer's data. What comes back is
+    what the person will read and decide on: nothing is written by this job.
+    """
+
+    session_id:     str
+    step_id:        str
+    environment_id: str
+    asked:          str
+    purpose:        str = ""
+    reading:        dict = msgspec.field(default_factory=dict)
+    history:        list[dict] = msgspec.field(default_factory=list)
 
 
 class EnvLogsArgs(msgspec.Struct):

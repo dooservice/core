@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.1.0] — 2026-09-26
+
+### Added
+- **Los tres trabajos de una sesión de configuración**, que no escriben nada:
+  `session.read` dice qué hay en un entorno —versión, compañía, país, moneda, idioma,
+  módulos y si la base está sin estrenar—, `session.plan` propone las tareas que suelen
+  hacer falta, y `session.propose` convierte una petición en una lista de acciones con los
+  datos que le falten. Aquí van sus argumentos; los manejadores llegan con el agente.
+
 ## [2.0.0] — 2026-09-26
 
 ### Removed

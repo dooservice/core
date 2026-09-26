@@ -50,8 +50,8 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
     if total_workers >= 1:
         options["workers"]           = str(total_workers)
         options["gevent_port"]       = str(ODOO_GEVENT_PORT)
-        # El proceso de websockets es uno, atiende con gevent y sostiene la escucha del
-        # bus: no necesita más conexiones por cada worker HTTP que haya al lado.
+        # There is one websocket process, it serves with gevent and it holds the bus's
+        # listen: it needs no extra connections per HTTP worker standing beside it.
         options["db_maxconn_gevent"] = str(GEVENT_CONNECTIONS)
         options["websocket_keep_alive_timeout"] = "3600"
         options["websocket_rate_limit_burst"]   = "10"
@@ -77,12 +77,12 @@ CONNECTIONS_PER_PROCESS = 8
 
 
 def how_many_connections(workers: int, pool_size: int) -> int:
-    """Cuántas conexiones puede pedir cada proceso de este Odoo.
+    """How many connections each process of this Odoo may ask for.
 
-    Pedir más de las que el pooler puede dar no las consigue: en modo sesión una conexión
-    de cliente ocupa una del servidor mientras dure, así que un Odoo con `db_maxconn` por
-    encima del tamaño del pool lo llena él solo y deja fuera a todo lo demás. Un volcado
-    esperaba su turno los diez segundos del `checkout_timeout` y se lo encontraba cerrado.
+    Asking for more than the pooler can give does not get them: in session mode a client
+    connection holds a server one for as long as it lasts, so an Odoo whose `db_maxconn`
+    is above the pool size fills the pool by itself and shuts everything else out. A dump
+    waited its turn for the ten seconds of `checkout_timeout` and found it closed.
     """
     if pool_size <= 0:
         return CONNECTIONS_PER_PROCESS

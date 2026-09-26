@@ -67,11 +67,11 @@ class OdooResourceLimits:
 
 
 def container_name(environment: Environment) -> str:
-    """Cómo se llama el contenedor de este entorno.
+    """What this environment's container is called.
 
-    Derivado del entorno y no guardado en ninguna parte: el identificador que Docker le
-    da cambia cada vez que se rehace el contenedor, y una fila que se quedó con el
-    anterior sigue encontrándolo por el nombre.
+    Derived from the environment and stored nowhere: the id Docker gives it changes every
+    time the container is rebuilt, and a row left holding the old one still finds it by
+    name.
     """
     return f"odoo_{environment.id.hex}"
 
@@ -138,14 +138,14 @@ def build_cmd() -> list[str]:
 
 
 def where_the_database_is(environment: Environment) -> list[str]:
-    """Por dónde habla con la base todo lo que se ejecuta para un entorno.
+    """Where everything run for an environment reaches its database.
 
-    Por donde habla el propio entorno: el pooler. El volcado y la restauración iban
-    directos al PostgreSQL con el nombre escrito a mano, y eso, en un servidor cuyo
-    `max_connections` está bajo a propósito porque el pooler reparte, significa pedir una
-    conexión cruda que el pooler ya tiene tomada. La copia previa de un despliegue moría
-    con "remaining connection slots are reserved for roles with the SUPERUSER attribute",
-    que es lo que dice PostgreSQL cuando se le acaban.
+    Through the same door the environment itself uses: the pooler. Dumping and restoring
+    went straight to PostgreSQL with the host written by hand, and on a server whose
+    `max_connections` is deliberately low because the pooler shares them out, that means
+    asking for a raw connection the pooler already holds. A deployment's safety backup
+    died with "remaining connection slots are reserved for roles with the SUPERUSER
+    attribute", which is what PostgreSQL says when it runs out.
     """
     config = environment.config
     return [f"--db_host={config.pg_db_host}", f"--db_port={config.pg_db_port}"]

@@ -52,14 +52,14 @@ class ProxyDefaults:
 class PostgresSettings:
     superuser_password:                    str = DEFAULT_PG_SUPERUSER_PASSWORD
     max_connections:                       int = 450
-    #: Plazas que nadie más puede tomar, para poder entrar a mirar cuando está lleno.
+    #: Slots nobody else may take, so somebody can still get in and look when it is full.
     superuser_reserved_connections:        int = 5
     shared_buffers:                        str = "128MB"
     effective_cache_size:                  str = "512MB"
     work_mem:                              str = "8MB"
     maintenance_work_mem:                  str = "64MB"
-    #: Sin esto, cada worker de autovacuum hereda `maintenance_work_mem`: con ocho
-    #: workers y 2 GiB, el servidor puede pedir 16 GiB de golpe.
+    #: Without this each autovacuum worker inherits `maintenance_work_mem`: with eight
+    #: workers and 2 GiB, the server can claim 16 GiB at once.
     autovacuum_work_mem:                   str = "256MB"
     random_page_cost:                      str = "1.1"
     effective_io_concurrency:              int = 200
@@ -79,8 +79,8 @@ class PostgresSettings:
     # after ten minutes does not free anything worth freeing —the pooler opens
     # another— and the error surfaces to whoever asks next, which is Odoo.
     idle_session_timeout:                  str = "0"
-    #: Odoo mata a su worker a los 600 s, pero la consulta sigue viva en Postgres
-    #: reteniendo una plaza que ya no va a liberar nadie.
+    #: Odoo kills its own worker at 600 s, but the query stays alive in Postgres holding
+    #: a slot nobody is going to release.
     statement_timeout:                     str = "900s"
 
     @classmethod
@@ -146,17 +146,17 @@ class PostgresSettings:
 
 @dataclass(slots=True)
 class PgDogSettings:
-    """Cómo reparte el pooler las conexiones, y cuánto duran.
+    """How the pooler shares connections out, and how long they last.
 
-    `pooler_mode` es sesión y no se toca: el bus de websockets escucha con `LISTEN
-    imbus` y cada worker de cron con `LISTEN cron_trigger`, que son estado de la
-    sesión. En modo transacción la conexión vuelve al pool en cada commit, la escucha
-    se pierde y el aviso se entrega a otra conexión o a ninguna.
+    `pooler_mode` is session and stays that way: the websocket bus listens with `LISTEN
+    imbus` and each cron worker with `LISTEN cron_trigger`, and a listen is session state.
+    In transaction mode the connection goes back to the pool on every commit, the listen
+    is lost, and the notification is delivered to another connection or to none.
 
-    Por eso los dos tiempos de reciclado son altísimos: esas conexiones están ociosas
-    durante horas porque su trabajo es esperar, y cerrarlas por antigüedad apaga los
-    websockets de ese entorno sin decir nada. Una hora de `server_lifetime` bastaba
-    para tumbarlos una vez por hora.
+    That is why both recycling times are enormous: those connections sit idle for hours
+    because waiting is their job, and closing them by age turns off that environment's
+    websockets without saying anything. An hour of `server_lifetime` was enough to knock
+    them down once an hour.
     """
 
     workers:              int = 4
@@ -165,7 +165,7 @@ class PgDogSettings:
     maintenance_pool_size: int = 3
     min_pool_size:        int = 1
     connect_timeout:      int = 5000
-    #: En modo sesión esperar en cola es lo normal, y esperar es mejor que fallar.
+    #: Queueing is normal in session mode, and waiting beats failing.
     checkout_timeout:     int = 15000
     idle_timeout:         int = 86400000
     server_lifetime:      int = 604800000

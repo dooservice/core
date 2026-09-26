@@ -139,17 +139,17 @@ class PgDogConfig:
         path.write_text(dumps(data))
 
     def pool_size_for_workers(self, workers: int) -> int:
-        """Cuántas conexiones puede tener a la vez un entorno contra su propia base.
+        """How many connections one environment may hold against its own database.
 
-        Contadas por proceso y no a ojo: cada worker HTTP atiende una petición a la vez
-        y usa una o dos conexiones, el worker de cron sostiene su escucha más la del
-        trabajo que corre, el proceso de websockets abre las suyas y el master alguna
-        suelta. Son dos por worker sobre un suelo de diez, y el suelo es lo que hace que
-        un entorno sin workers —que atiende en hilos— siga teniendo con qué.
+        Counted per process rather than guessed: an HTTP worker serves one request at a
+        time and uses one or two, the cron worker holds its listen plus the job it runs,
+        the websocket process opens its own and the master a stray one. Two per worker on
+        a floor of ten, and the floor is what leaves an environment with no workers —one
+        that serves in threads— with something to work with.
 
-        Ocho por worker era lo de antes, y con veintitrés entornos pedía cuatro veces las
-        conexiones que el servidor tiene: un pool que no cabe no reparte nada, sólo mueve
-        el fallo al primero que llegue.
+        Eight per worker was the old number, and with twenty-three environments it asked
+        for four times the connections the server has: a pool that does not fit shares
+        nothing out, it only moves the failure to whoever arrives first.
         """
         return max(self.default_pool_size, workers * 2 + 10)
 
