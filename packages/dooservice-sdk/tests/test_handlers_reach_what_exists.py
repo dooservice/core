@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from dooservice_git.checkout import Git
+from dooservice_git.checkout import Fetched, Git
 
 import dooservice_db_agent
 
@@ -93,3 +93,36 @@ def test_the_repositories_the_sdk_names_are_repositories_the_agent_has() -> None
     unknown = sorted({name for name, _ in repository_calls() if not hasattr(dooservice_db_agent, name)})
 
     assert unknown == [], f"repositorios que no exporta dooservice_db_agent: {unknown}"
+
+
+def results_read(attribute: str) -> set[tuple[str, str]]:
+    """Cada `x = await ctx.sdk.<attribute>.algo(...)` y cada `x.campo` que se lee despues.
+
+    Lo que faltaba: la prueba de arriba mira los metodos del servicio y no lo que
+    devuelven. Renombrar un campo de un resultado dejaba los trabajos pidiendo el nombre
+    viejo, y eso no se ve hasta que un servidor hace un pull.
+    """
+    found: set[tuple[str, str]] = set()
+    for source in HANDLERS.glob("*.py"):
+        text = source.read_text()
+        for name, call in re.findall(rf"(\w+)\s*=\s*await ctx\.sdk\.{attribute}\.([a-z_.]+)\(", text):
+            found |= {(call, field) for field in re.findall(rf"\b{name}\.([a-z_]+)\b", text)}
+    return found
+
+
+def test_every_field_a_job_reads_off_a_git_result_is_a_field_that_exists() -> None:
+    git = Git(Path("/tmp/dooservice-does-not-matter"))
+    returns = {
+        "fetch.clone": Fetched(commit=""),
+        "fetch.pull": Fetched(commit=""),
+        "fetch.only_the_branch": "",
+    }
+
+    missing = sorted(
+        f"{call} → .{field}"
+        for call, field in results_read("git")
+        if call in returns and not hasattr(returns[call], field)
+    )
+
+    assert missing == [], f"los trabajos leen campos que no existen: {missing}"
+    assert leads_somewhere(git, "fetch.clone"), "y las llamadas que mira siguen existiendo"

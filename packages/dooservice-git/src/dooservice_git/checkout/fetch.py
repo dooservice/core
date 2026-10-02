@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import msgspec
 import pygit2
 
 from ..errors import CommitNotFoundError, RepositoryNotReadError
@@ -21,12 +22,17 @@ from .layout import Layout
 from .submodules import Submodules
 
 
-class Fetched:
-    """Where the repository ended up, and what could not be brought in with it."""
+class Fetched(msgspec.Struct):
+    """Where the repository ended up, and what could not be brought in with it.
 
-    def __init__(self, commit: str, pending: list[str]) -> None:
-        self.commit = commit
-        self.pending = pending
+    `pending_submodules` is named after what it is called on the wire, because that is
+    what the job's result carries, what the orchestrator reads and what a screen shows.
+    It was briefly `pending` here, and the handlers went on asking for the long name: the
+    pull stopped working the moment that version reached a server.
+    """
+
+    commit:             str
+    pending_submodules: list[str] = msgspec.field(default_factory=list)
 
 
 class Fetch:

@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.5.1] — 2026-10-02
+
+### Fixed
+- **El `git.pull` se caía antes de hacer nada.** Al partir `GitService` renombré el campo
+  `pending_submodules` del resultado a `pending`, y los trabajos siguieron pidiendo el
+  nombre largo: `AttributeError` en mitad del pull, con el submódulo ya sincronizado y la
+  copia de seguridad ya hecha. El renombrado no aportaba nada —`pending_submodules` es el
+  nombre que viaja en el resultado del trabajo, el que lee el orquestador y el que ve una
+  pantalla— así que vuelve, y `Fetched` es un struct como el resto.
+
+### Added
+- La prueba que lo habría cazado. `test_handlers_reach_what_exists` miraba los **métodos**
+  del servicio de git y no lo que **devuelven**: ahora lee cada
+  `x = await ctx.sdk.git.algo(...)` de los trabajos y comprueba que cada `x.campo` que
+  leen después existe de verdad. Verificada rompiéndolo a propósito.
+
 ## [2.5.0] — 2026-09-27
 
 ### Added
