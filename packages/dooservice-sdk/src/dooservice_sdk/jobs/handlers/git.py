@@ -126,7 +126,7 @@ class RepoProbeJob:
         found = []
         for url in args.urls[:MAX_PROBES]:
             keys = self.keys_for(ctx, args.project_name, url)
-            answer = await probe.probe(url, keys=keys, token=token)
+            answer = await probe(url, keys=keys, token=token)
             # Un renglón por pregunta, porque desde fuera esto es una palabra en una
             # pantalla: con qué proyecto se buscaron las claves, cuáles había y qué
             # contestó el servidor. Sin esto, "denegado" y "no encontré ninguna clave"

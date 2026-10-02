@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.5.2] — 2026-10-02
+
+### Fixed
+- **La sonda de repositorios reventaba en todos.** `'function' object has no attribute
+  'probe'`: al renombrar el módulo `repos.py` a `probe.py`, el paquete pasó a exportar
+  `probe` como **función**, y el manejador seguía llamándola como si fuera el módulo
+  —`probe.probe(...)`—. Así que cada repositorio de cada entorno contestaba con ese error
+  y la pantalla los dejaba en «sin comprobar», incluidos los que ya estaban comprobados.
+  Mismo fallo en el `dooservice-agent repo probe` de la línea de órdenes.
+
+### Added
+- **El trabajo de la sonda, ejecutado de verdad en una prueba.** Lo de alrededor
+  comprobaba que los métodos existen y que la sonda contesta bien, pero nadie ejecutaba
+  el manejador entero: un error que solo aparece al ejecutar la línea exige una prueba que
+  la ejecute. Verificada reproduciendo el `AttributeError` palabra por palabra.
+
 ## [2.5.1] — 2026-10-02
 
 ### Fixed
