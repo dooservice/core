@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.5.3] — 2026-10-02
+
+### Fixed
+- **La clave de un repositorio volvía a ser invisible para la sonda.** El manejador
+  construía su ruta con el nombre nuevo —por repositorio— en vez de preguntársela a
+  `Keys`, que es quien sabe leer los dos nombres. Así que toda clave emitida antes del
+  cambio quedaba fuera, y un submódulo que clona todos los días contestaba «esperando
+  clave» con su clave autorizada en GitHub desde hace meses. Lo mismo en
+  `dooservice-agent repo probe`, que además llamaba a un método que ya no existía.
+
+### Added
+- La prueba que lo fija: una clave escrita bajo el nombre antiguo se sigue ofreciendo, y
+  un repositorio sin clave propia solo ofrece la del proyecto.
+
 ## [2.5.2] — 2026-10-02
 
 ### Fixed

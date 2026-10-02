@@ -78,7 +78,14 @@ async def test_an_address_that_names_no_repository_is_answered_and_not_raised(tm
 
 
 async def test_the_keys_it_tries_are_the_ones_a_checkout_would_try(tmp_path: Path, answered) -> None:
-    """Su propia clave y luego la del proyecto: una se pega y la otra ya estaba pegada."""
+    """Su propia clave y luego la del proyecto: un submodulo puede tener la suya y abrirse
+    igual con la del proyecto, que es lo que pasa cuando la del proyecto es la que alguien
+    pego en GitHub. Preguntar solo con la primera decia «denegado» en repositorios que
+    clonan todos los dias."""
+    suya = tmp_path / "projects" / "acme" / "submodule_keys" / "github-com-acme-mine"
+    suya.mkdir(parents=True)
+    (suya / "repo.txt").write_text("https://github.com/acme/mine")
+    (suya / "id_ed25519").write_text("private")
     tried: list[list[Path]] = []
     original = RepoProbeJob.keys_for
 
@@ -100,3 +107,26 @@ async def test_the_keys_it_tries_are_the_ones_a_checkout_would_try(tmp_path: Pat
 async def test_over_https_no_key_is_offered_at_all(tmp_path: Path, answered) -> None:
     """Una clave no es una credencial ahi, y ofrecerla levantaba `invalid credential type`."""
     assert RepoProbeJob.keys_for(a_context(tmp_path), "acme", "https://github.com/OCA/web") == []
+
+
+async def test_a_key_written_before_they_were_named_by_repository_sigue_usandose(tmp_path: Path) -> None:
+    """Las claves de los servidores en marcha estan bajo el hash de la direccion.
+
+    Construir la ruta nueva a mano las dejaba invisibles, y un repositorio que clona todos
+    los dias contestaba «esperando clave» con su clave autorizada en GitHub hace meses.
+    """
+    antigua = tmp_path / "projects" / "acme" / "submodule_keys" / "a1b2c3d4e5f6a7b8"
+    antigua.mkdir(parents=True)
+    (antigua / "url.txt").write_text("git@github.com:acme/mine.git")
+    (antigua / "id_ed25519").write_text("private")
+
+    found = RepoProbeJob.keys_for(a_context(tmp_path), "acme", "git@github.com:acme/mine.git")
+
+    assert found[0] == antigua / "id_ed25519", "la suya, bajo el nombre con el que se escribio"
+    assert found[1].parent.name == "deploy_key", "y luego la del proyecto"
+
+
+async def test_without_its_own_key_only_the_project_key_is_offered(tmp_path: Path) -> None:
+    found = RepoProbeJob.keys_for(a_context(tmp_path), "acme", "git@github.com:acme/nueva.git")
+
+    assert [path.parent.name for path in found] == ["deploy_key"]

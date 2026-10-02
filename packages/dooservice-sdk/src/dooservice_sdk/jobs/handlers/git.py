@@ -163,14 +163,18 @@ class RepoProbeJob:
         "denied" for repositories that clone every day.
 
         Only for an SSH address: over HTTPS a key is not a credential at all.
+
+        The repository's own key is asked of `Keys`, which finds it under either naming —
+        by repository, and by the hashed address the older agents wrote. Building the path
+        here instead went looking only for the new name, so every key issued before the
+        change was invisible: a repository that clones every day reported "waiting for a
+        key" with its key authorized in GitHub since May.
         """
         named = Repo.of(url)
         if not project_name or named is None or not url.startswith("git@"):
             return []
-        return [
-            ctx.sdk.git.where.key_dir(project_name, named) / "id_ed25519",
-            ctx.sdk.git.where.project_key_path(project_name),
-        ]
+        own = ctx.sdk.git.keys.of_project(project_name).get(named)
+        return [path for path in (own, ctx.sdk.git.where.project_key_path(project_name)) if path]
 
 
 class GitPull:
