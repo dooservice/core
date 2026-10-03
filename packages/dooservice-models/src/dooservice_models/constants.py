@@ -40,8 +40,8 @@ TRAEFIK_CONTAINER_NAME = "dooservice-traefik"
 TRAEFIK_HTTP_PORT = 80
 TRAEFIK_HTTPS_PORT = 443
 
-# El servicio de capturas que llevaban los servidores. Ya no se instala; el nombre
-# se queda para poder quitarlo de las máquinas que aún lo tienen.
+# The snapshot service the servers used to carry. It is no longer installed; the name
+# stays so it can be removed from the machines that still have it.
 CAPTURE_CONTAINER_NAME = "dooservice-capture"
 
 # ── Odoo container ───────────────────────────────────────────────────────────

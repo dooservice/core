@@ -85,7 +85,7 @@ def test_an_environment_with_three_backups_loses_none() -> None:
     assert retirable(backups, protected=set()) == []
 
 
-# ── Lo que no se decide aquí ──────────────────────────────────────────────────
+# ── What is not decided here ─────────────────────────────────────────────────
 
 
 def test_backups_already_retired_are_left_alone() -> None:

@@ -22,7 +22,7 @@ from dooservice_sdk.bootstrap.pgdog import PgDogConfig
 from dooservice_sdk.config import PgDogSettings, PostgresSettings
 from dooservice_sdk.environments import odoo_conf
 
-#: Los que caben hoy en un servidor de los nuestros, con margen para el que venga.
+#: What fits today on one of our servers, with room for the next one.
 ENVIRONMENTS = 23
 
 

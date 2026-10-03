@@ -151,9 +151,9 @@ def listed(url: str, key: Path | None, token: str = "") -> RepoProbe:
         try:
             refs = remote.list_heads(callbacks=credentials(key, token, url))
         except (pygit2.GitError, TypeError, ValueError) as error:
-            # `TypeError` entra aquí a propósito: es lo que libgit2 levanta cuando la
-            # credencial no encaja con el transporte, y dejarlo salir tumbaba el trabajo
-            # entero en vez de contestar por esta dirección.
+            # `TypeError` is caught on purpose: it is what libgit2 raises when the
+            # credential does not fit the transport, and letting it out took the whole job
+            # down instead of answering for this one address.
             return RepoProbe(url, RepoAccess.DENIED, reason(error))
     return RepoProbe(url, RepoAccess.REACHABLE, branches=Refs.branches(refs), head=Refs.head(refs))
 

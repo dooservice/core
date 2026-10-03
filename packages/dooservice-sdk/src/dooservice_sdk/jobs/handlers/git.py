@@ -74,8 +74,8 @@ class SubmoduleSync:
         addons_tree = pygit2.Repository(str(ctx.sdk.git.where.addons_dir(project.name, env.name)))
 
         if args.fetch_repository:
-            # Un submódulo se declara en un commit, y hasta que ese commit está aquí el
-            # `.gitmodules` de esta copia no lo menciona: no habría nada que traer.
+            # A submodule is declared in a commit, and until that commit is here this
+            # copy's `.gitmodules` does not mention it: there would be nothing to fetch.
             await ctx.progress("Bringing the project's repository up to date", 0)
             await ctx.sdk.git.fetch.only_the_branch(project.name, env.name, env.branch or "")
 
@@ -127,10 +127,10 @@ class RepoProbeJob:
         for url in args.urls[:MAX_PROBES]:
             keys = self.keys_for(ctx, args.project_name, url)
             answer = await probe(url, keys=keys, token=token)
-            # Un renglón por pregunta, porque desde fuera esto es una palabra en una
-            # pantalla: con qué proyecto se buscaron las claves, cuáles había y qué
-            # contestó el servidor. Sin esto, "denegado" y "no encontré ninguna clave"
-            # se leen igual.
+            # One line per question, because from outside this is one word on a screen:
+            # which project the keys were looked up under, which ones were there, and what
+            # the server answered. Without it, "denied" and "I found no key at all" read
+            # the same.
             log.info(
                 "repo.probe %s (proyecto %r) claves=%s -> %s %s",
                 url,

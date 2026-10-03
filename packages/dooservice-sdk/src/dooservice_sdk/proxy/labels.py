@@ -102,8 +102,9 @@ class OdooRoutingLabels:
         }
         if self.longpolling_service:
             labels[f"traefik.http.services.{self.longpolling_service}.loadbalancer.server.port"] = "8072"
-            # Sin esto la respuesta se queda en el búfer del proxy hasta que el long-poll
-            # expira, que es justo lo que no puede esperar quien está esperando un aviso.
+            # Without this the answer sits in the proxy's buffer until the long poll
+            # expires, which is exactly what somebody waiting for a notification cannot wait
+            # for.
             labels[
                 f"traefik.http.services.{self.longpolling_service}"
                 ".loadbalancer.responseForwarding.flushInterval"

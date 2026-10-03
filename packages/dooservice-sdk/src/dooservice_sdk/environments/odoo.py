@@ -111,8 +111,8 @@ def build_spec(
         name=container_name(environment),
         env={
             "TZ": environment.config.timezone,
-            # Odoo cierra sus conexiones ociosas al cumplir esto y las devuelve al pooler:
-            # con diez minutos, un entorno poco usado retenía su sitio media mañana.
+            # Odoo closes its idle connections when this is reached and hands them back to
+            # the pooler: at ten minutes, a quiet environment held its place all morning.
             "ODOO_DB_MAX_IDLE_TIMEOUT": "300",
         },
         command=build_cmd(),

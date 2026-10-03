@@ -36,8 +36,8 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
         "addons_path":  ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
         "limit_time_cpu":   "600",
         "limit_time_real":  "600",
-        # Escrito aunque sea el valor de Odoo en solitario: sin la línea son dos, y cada
-        # uno retiene su `LISTEN cron_trigger` mientras viva el contenedor.
+        # Written even when it is Odoo's own default: without the line there are two, and
+        # each one holds its `LISTEN cron_trigger` for as long as the container lives.
         "max_cron_threads": "1",
         "limit_time_worker_cron": "1800",
         "http_interface":   "0.0.0.0",
@@ -62,17 +62,17 @@ def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str
     return out.getvalue()
 
 
-#: Lo que se le deja al pooler para lo que no es este Odoo: volcar la base, restaurarla,
-#: crearla. Son tareas cortas, pero si no cabe ninguna no ocurren.
+#: What is left to the pooler for what is not this Odoo: dumping the database, restoring
+#: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2
 
-#: Conexiones del proceso que atiende los websockets, el del puerto gevent.
+#: Connections of the process that serves the websockets, the one on the gevent port.
 GEVENT_CONNECTIONS = 6
 
-#: Techo del pool de cada proceso de Odoo, que no es una reserva: un worker atiende una
-#: petición a la vez y usa una o dos conexiones. Se multiplica por cuantos procesos haya
-#: —los workers, el cron y el master—, así que ponerlo por encima de lo que el pooler da
-#: no consigue nada y esconde el dimensionado.
+#: The pool ceiling of each Odoo process, which is not a reservation: a worker serves one
+#: request at a time and uses one or two connections. It multiplies by however many
+#: processes there are — the workers, the cron and the master — so setting it above what
+#: the pooler gives achieves nothing and hides the sizing.
 CONNECTIONS_PER_PROCESS = 8
 
 
