@@ -27,6 +27,14 @@ from dooservice_models import (
     BackupStatus,
 )
 
+PURGE_CAPABILITY = "retention/purge"
+"""Announced on the heartbeat by agents that understand `latest_only`.
+
+An older agent given the flag ignores it and runs the ordinary policy — harmless, but a
+report of what a purge would free would then be a report of something else. So the
+orchestrator only sends a purge to an agent that says it can do one.
+"""
+
 
 def taken_at(backup: Backup) -> datetime:
     """When it was taken. The struct carries an ISO string, not a datetime — the
@@ -57,7 +65,7 @@ def newest(backups: Iterable[Backup], limit: int) -> set[uuid.UUID]:
     return {backup.id for backup in sorted(backups, key=taken_at, reverse=True)[:limit]}
 
 
-def survivors(backups: Iterable[Backup], protected: set[uuid.UUID]) -> set[uuid.UUID]:
+def survivors(backups: Iterable[Backup], protected: set[uuid.UUID], latest_only: bool = False) -> set[uuid.UUID]:
     """Everything worth keeping, out of one environment's backups.
 
     `protected` are the ones a deployment still points at: retiring one of those
@@ -71,11 +79,18 @@ def survivors(backups: Iterable[Backup], protected: set[uuid.UUID]) -> set[uuid.
     A backup that falls in several windows is kept once. The Monday backup is both the
     newest of its day and the newest of its week; it is the same object either way,
     and the union says so without anything being copied or promoted.
+
+    `latest_only` is a one-off purge, not a policy: the newest completed backup stays,
+    and so do the ones a deployment still points at, because retiring those leaves a
+    revision that claims to be reversible and is not. The windows fill back up on their
+    own from the next night on.
     """
     alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
     scheduled = [backup for backup in alive if backup.source == BackupSource.SCHEDULED]
 
     keep = set(protected)
+    if latest_only:
+        return keep | newest(alive, 1)
     keep |= newest_per_bucket(scheduled, lambda when: when.date(), DAILY_BACKUPS_KEPT)
     keep |= newest_per_bucket(scheduled, lambda when: when.isocalendar()[:2], WEEKLY_BACKUPS_KEPT)
     keep |= newest_per_bucket(scheduled, lambda when: (when.year, when.month), MONTHLY_BACKUPS_KEPT)
@@ -84,8 +99,8 @@ def survivors(backups: Iterable[Backup], protected: set[uuid.UUID]) -> set[uuid.
     return keep
 
 
-def retirable(backups: Iterable[Backup], protected: set[uuid.UUID]) -> list[Backup]:
+def retirable(backups: Iterable[Backup], protected: set[uuid.UUID], latest_only: bool = False) -> list[Backup]:
     """The completed backups that the policy lets go, newest first."""
-    keep = survivors(backups, protected)
+    keep = survivors(backups, protected, latest_only)
     going = [b for b in backups if b.status == BackupStatus.COMPLETED and b.id not in keep]
     return sorted(going, key=taken_at, reverse=True)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import boto3
@@ -13,6 +15,15 @@ from botocore.exceptions import ClientError
 from dooservice_models import DOWNLOAD_CHUNK_SIZE
 
 from .error import S3BucketError, S3DeleteError, S3DownloadError, S3InspectError, S3MultipartError, S3UploadError
+
+
+@dataclass(frozen=True)
+class MultipartUpload:
+    """An upload begun in the bucket and not finished, with when it was begun."""
+
+    key: str
+    upload_id: str
+    started: datetime
 
 
 class StorageClient:
@@ -123,9 +134,9 @@ class StorageClient:
                 self._client.generate_presigned_url,
                 "upload_part",
                 Params={
-                    "Bucket":     self._bucket,
-                    "Key":        object_key,
-                    "UploadId":   upload_id,
+                    "Bucket": self._bucket,
+                    "Key": object_key,
+                    "UploadId": upload_id,
                     "PartNumber": part_number,
                 },
                 ExpiresIn=expires_in,
@@ -153,3 +164,22 @@ class StorageClient:
                 Key=object_key,
                 UploadId=upload_id,
             )
+
+    async def open_multipart_uploads(self) -> list[MultipartUpload]:
+        """Every multipart upload started and neither completed nor aborted.
+
+        Their parts occupy the bucket without being an object anyone can list, which is
+        how three and a half gigabytes went unnoticed in one of them: an upload that
+        failed partway and was never told to stop.
+        """
+
+        def _list() -> list[MultipartUpload]:
+            found: list[MultipartUpload] = []
+            for page in self._client.get_paginator("list_multipart_uploads").paginate(Bucket=self._bucket):
+                found += [
+                    MultipartUpload(key=upload["Key"], upload_id=upload["UploadId"], started=upload["Initiated"])
+                    for upload in page.get("Uploads", [])
+                ]
+            return found
+
+        return await asyncio.to_thread(_list)

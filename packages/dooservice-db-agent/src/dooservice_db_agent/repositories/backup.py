@@ -55,6 +55,26 @@ class BackupRepository:
         return [r.to_struct() for r in rows]
 
     @staticmethod
+    async def finished(environment_id: UUID) -> int:
+        """How many records of this environment describe a backup with no file left."""
+        return await BackupModel.filter(
+            environment_id=environment_id,
+            status__in=[BackupStatus.DROPPED.value, BackupStatus.FAILED.value],
+        ).count()
+
+    @staticmethod
+    async def forget_finished(environment_id: UUID) -> int:
+        """Delete the records of backups that no longer have a file: retired or failed.
+
+        They were kept as history, and history nobody reads is rows somebody has to
+        read past. What is left describes exactly what exists.
+        """
+        return await BackupModel.filter(
+            environment_id=environment_id,
+            status__in=[BackupStatus.DROPPED.value, BackupStatus.FAILED.value],
+        ).delete()
+
+    @staticmethod
     async def mark_dropped(backup_id: UUID) -> None:
         await BackupModel.filter(id=backup_id).update(status=BackupStatus.DROPPED.value)
 

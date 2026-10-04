@@ -4,6 +4,8 @@ from uuid import UUID
 
 import msgspec
 
+from dooservice_db_agent.repositories import BackupRepository
+
 from dooservice_models import BackupType
 from dooservice_protocol import (
     BackupCreateArgs,
@@ -81,9 +83,20 @@ class BackupRetention:
         env_id = UUID(args.environment_id)
         environment = await ctx.sdk.environments.get(env_id)
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
-        going = await ctx.sdk.backups.apply_retention(env_id, project.name, dry_run=args.dry_run)
+        going = await ctx.sdk.backups.apply_retention(
+            env_id, project.name, dry_run=args.dry_run, latest_only=args.latest_only
+        )
+        forgotten = 0
+        if args.forget_history:
+            forgotten = (
+                await BackupRepository.finished(env_id) + len(going)
+                if args.dry_run
+                else await BackupRepository.forget_finished(env_id)
+            )
         return {
             "dry_run": args.dry_run,
+            "latest_only": args.latest_only,
+            "forgotten": forgotten,
             "retired": len(going),
             "bytes": sum(backup.size_bytes for backup in going),
             "backups": [

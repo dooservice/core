@@ -105,7 +105,8 @@ class BackupService:
             stored_filename, storage_type = await self.store(backup, environment, host_dir, filename, size)
 
             await BackupRepository.update_status(
-                backup.id, BackupStatus.COMPLETED,
+                backup.id,
+                BackupStatus.COMPLETED,
                 filename=stored_filename,
                 size_bytes=size,
                 storage_type=storage_type,
@@ -203,7 +204,6 @@ class BackupService:
     async def list(self, environment_id: UUID) -> list[Backup]:
         return await BackupRepository.list_for_environment(environment_id)
 
-
     async def drop(self, backup: Backup, project_name: str) -> None:
         """Delete the physical file and mark the backup as DROPPED.
 
@@ -218,7 +218,7 @@ class BackupService:
         await BackupRepository.delete(backup.id)
 
     async def apply_retention(
-        self, environment_id: UUID, project_name: str, dry_run: bool = False
+        self, environment_id: UUID, project_name: str, dry_run: bool = False, latest_only: bool = False
     ) -> list[Backup]:
         """Let go of what the policy no longer keeps, and say what went.
 
@@ -239,7 +239,7 @@ class BackupService:
             if deployment.backup_id is not None
         }
 
-        going = retirable(backups, protected)
+        going = retirable(backups, protected, latest_only)
         if dry_run:
             return going
         for backup in going:

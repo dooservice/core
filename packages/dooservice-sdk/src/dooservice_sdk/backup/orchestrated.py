@@ -12,6 +12,7 @@ same way — with the identity this orchestrator signed for this agent.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 PLAN_TIMEOUT_SECONDS = 60
 PART_TIMEOUT_SECONDS = 900
 DOWNLOAD_TIMEOUT_SECONDS = 3600
+PART_ATTEMPTS = 4
 
 
 class OrchestratorStorage:
@@ -117,6 +119,16 @@ class OrchestratorStorage:
 
         The parts are read one at a time rather than held in memory: a backup is
         measured in gigabytes and this runs on a server that is also serving Odoo.
+
+        Each part is retried on its own. A six-gigabyte backup is a hundred and twenty
+        parts, and the upload used to be thrown away whole when any one of them met a
+        dropped connection: small backups always landed, large ones almost never did,
+        and every one that failed stayed on the server's disk as its only copy — ninety
+        gigabytes of them on one machine.
+
+        An upload that fails anyway is aborted, so the parts already sent do not sit in
+        the bucket as storage nobody can see, and the orchestrator forgets the copy it
+        was told to expect.
         """
         part_size = plan["part_size"]
         parts: list[dict] = []
@@ -127,11 +139,10 @@ class OrchestratorStorage:
                         chunk = handle.read(part_size)
                         if not chunk:
                             break
-                        response = await client.put(url, content=chunk)
-                        response.raise_for_status()
-                        parts.append({"PartNumber": number, "ETag": response.headers["ETag"]})
+                        parts.append({"PartNumber": number, "ETag": await self.put_part(client, url, chunk)})
         except Exception as error:
-            log.error("Upload to %s failed: %s", plan["destination"], error)
+            log.error("Upload to %s failed after %d parts: %s", plan["destination"], len(parts), error)
+            await self.abort(plan)
             return False
 
         try:
@@ -151,6 +162,43 @@ class OrchestratorStorage:
             log.error("Uploaded to %s but could not confirm it: %s", plan["destination"], error)
             return False
         return True
+
+    @staticmethod
+    async def put_part(client: httpx.AsyncClient, url: str, chunk: bytes) -> str:
+        """Send one part, trying again after a pause that grows, and return its ETag.
+
+        A part URL is signed for twelve hours, so waiting costs nothing but time; giving
+        up costs the whole upload.
+        """
+        for attempt in range(1, PART_ATTEMPTS):
+            try:
+                return await OrchestratorStorage.sent(client, url, chunk)
+            except (httpx.TransportError, httpx.HTTPStatusError) as error:
+                log.warning("Part upload failed (attempt %d of %d): %s", attempt, PART_ATTEMPTS, error)
+                await asyncio.sleep(2**attempt)
+        return await OrchestratorStorage.sent(client, url, chunk)
+
+    @staticmethod
+    async def sent(client: httpx.AsyncClient, url: str, chunk: bytes) -> str:
+        response = await client.put(url, content=chunk)
+        response.raise_for_status()
+        return response.headers["ETag"]
+
+    async def abort(self, plan: dict) -> None:
+        """Tell the orchestrator this upload is not coming. Never fatal."""
+        try:
+            await self.post(
+                "/agents/backup-storage/uploads/abort",
+                {
+                    "credential": self.credential(),
+                    "backup_id": plan["backup_id"],
+                    "destination": plan["destination"],
+                    "upload_id": plan["upload_id"],
+                },
+                PLAN_TIMEOUT_SECONDS,
+            )
+        except Exception as error:
+            log.error("Could not abort the upload to %s: %s", plan["destination"], error)
 
     async def download(self, backup_id: str, local_path: Path) -> bool:
         """Pull a backup back, for a restore."""

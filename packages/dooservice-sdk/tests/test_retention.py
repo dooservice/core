@@ -155,3 +155,44 @@ def test_each_source_is_counted_on_its_own() -> None:
     assert por_origen[BackupSource.PRE_DEPLOY] == 3
     assert por_origen[BackupSource.MANUAL] == 5
     assert por_origen[BackupSource.SCHEDULED] >= 7
+
+
+def test_the_purge_keeps_only_the_newest_backup() -> None:
+    """A one-off purge, not a policy: the windows fill back up from the next night on.
+    Ninety days of acme were sixty-two gigabytes; this leaves the one from today."""
+    backups = diarios(90)
+
+    going = retirable(backups, protected=set(), latest_only=True)
+
+    assert len(going) == 89
+    assert backups[0] not in going, "the newest is the one that stays"
+
+
+def test_the_purge_spares_what_a_deployment_points_at() -> None:
+    """Retiring it would leave a revision that claims to be reversible and is not."""
+    backups = diarios(30)
+    rollback = un_backup(AHORA - timedelta(days=10), source=BackupSource.PRE_DEPLOY)
+
+    kept = survivors([*backups, rollback], protected={rollback.id}, latest_only=True)
+
+    assert kept == {backups[0].id, rollback.id}
+
+
+def test_the_purge_keeps_the_newest_whatever_its_source() -> None:
+    """The newest copy is the newest copy, scheduled or taken by hand."""
+    manual = un_backup(AHORA + timedelta(hours=2), source=BackupSource.MANUAL)
+    backups = [manual, *diarios(10)]
+
+    kept = survivors(backups, protected=set(), latest_only=True)
+
+    assert kept == {manual.id}
+
+
+def test_the_purge_ignores_what_never_completed() -> None:
+    """A failed backup has no file and is not "the newest" of anything."""
+    failed = un_backup(AHORA + timedelta(hours=1), status=BackupStatus.FAILED)
+    backups = [failed, *diarios(5)]
+
+    kept = survivors(backups, protected=set(), latest_only=True)
+
+    assert kept == {backups[1].id}

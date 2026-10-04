@@ -240,10 +240,18 @@ class BackupRetentionArgs(msgspec.Struct):
 
     `dry_run` is what makes this safe to point at a fleet that has been keeping every
     backup it ever took: it answers with what it would let go, and touches nothing.
+
+    `latest_only` purges down to the newest backup once, keeping what a deployment still
+    points at. It is not a policy: the next night the windows start filling again.
+
+    `forget_history` deletes the records of backups that no longer have a file — retired
+    or failed — after the policy has run, so what is left describes what exists.
     """
 
     environment_id: str
     dry_run:        bool = True
+    latest_only:    bool = False
+    forget_history: bool = False
 
 
 class ProxyConfigureArgs(msgspec.Struct):

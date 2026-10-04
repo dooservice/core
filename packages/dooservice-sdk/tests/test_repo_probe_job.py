@@ -13,10 +13,11 @@ from __future__ import annotations
 from pathlib import Path
 from unittest import mock
 
-from dooservice_git.checkout import RepoAccess, RepoProbe
+from dooservice_git.checkout import Git, RepoAccess, RepoProbe
+import pytest
+
 from dooservice_sdk.jobs.context import JobContext
 from dooservice_sdk.jobs.handlers.git import RepoProbeJob
-import pytest
 
 
 class FakeConfig:
@@ -33,8 +34,6 @@ class FakeSDK:
 
     @property
     def git(self):
-        from dooservice_git.checkout import Git
-
         return Git(self.config.projects_dir)
 
 

@@ -3,6 +3,31 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.6.0] — 2026-10-04
+
+### Fixed
+- **Una copia grande ya no se pierde por una parte que falla.** La subida se tiraba
+  entera en cuanto cualquiera de sus partes de 50 MB fallaba: una copia de 6 GB son ciento
+  veinte partes, así que las pequeñas subían siempre y las grandes casi nunca, y cada una
+  que fallaba se quedaba en el disco del servidor como su única copia — noventa gigas en
+  una sola máquina. Ahora cada parte se reintenta hasta cuatro veces con una espera que
+  crece.
+- **Una subida que se abandona se aborta.** Sus partes ya enviadas se quedaban en el bucket
+  sin aparecer en ningún listado —tres gigas y medio en uno— y el orquestador seguía
+  esperando la copia para siempre. El agente avisa en `/agents/backup-storage/uploads/abort`.
+
+### Added
+- `BackupRetentionArgs.latest_only`: purga una vez cada entorno hasta su copia más
+  reciente, conservando las que señala un despliegue. No es una política: la noche
+  siguiente las ventanas vuelven a llenarse.
+- `BackupRetentionArgs.forget_history`: borra, después de la política, los registros de
+  copias que ya no tienen archivo —retiradas o fallidas—, para que lo que queda describa
+  exactamente lo que existe.
+- Los agentes anuncian `retention/purge` en el latido, para que el orquestador solo mande
+  una purga a quien la entiende: uno antiguo ignoraría la opción y aplicaría la política
+  normal.
+- `StorageClient.open_multipart_uploads()`, para encontrar las subidas que nadie terminó.
+
 ## [2.5.3] — 2026-10-02
 
 ### Fixed
