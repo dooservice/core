@@ -80,17 +80,20 @@ def survivors(backups: Iterable[Backup], protected: set[uuid.UUID], latest_only:
     newest of its day and the newest of its week; it is the same object either way,
     and the union says so without anything being copied or promoted.
 
-    `latest_only` is a one-off purge, not a policy: the newest completed backup stays,
-    and so do the ones a deployment still points at, because retiring those leaves a
-    revision that claims to be reversible and is not. The windows fill back up on their
-    own from the next night on.
+    `latest_only` is a one-off purge, not a policy: what stays is the newest backup and the
+    newest pre-deploy backup, two at most. Deployments older than that last pre-deploy stop
+    being reversible — deliberately, it is what the purge is for, and the screen asks for
+    a backup before it offers to revert one. The windows fill back up from the next night.
     """
     alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
     scheduled = [backup for backup in alive if backup.source == BackupSource.SCHEDULED]
 
-    keep = set(protected)
     if latest_only:
-        return keep | newest(alive, 1)
+        regular = [backup for backup in alive if backup.source != BackupSource.PRE_DEPLOY]
+        pre_deploy = [backup for backup in alive if backup.source == BackupSource.PRE_DEPLOY]
+        return newest(regular, 1) | newest(pre_deploy, 1)
+
+    keep = set(protected)
     keep |= newest_per_bucket(scheduled, lambda when: when.date(), DAILY_BACKUPS_KEPT)
     keep |= newest_per_bucket(scheduled, lambda when: when.isocalendar()[:2], WEEKLY_BACKUPS_KEPT)
     keep |= newest_per_bucket(scheduled, lambda when: (when.year, when.month), MONTHLY_BACKUPS_KEPT)

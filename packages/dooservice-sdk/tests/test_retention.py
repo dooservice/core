@@ -168,18 +168,27 @@ def test_the_purge_keeps_only_the_newest_backup() -> None:
     assert backups[0] not in going, "the newest is the one that stays"
 
 
-def test_the_purge_spares_what_a_deployment_points_at() -> None:
-    """Retiring it would leave a revision that claims to be reversible and is not."""
+def test_the_purge_keeps_the_newest_backup_and_the_newest_pre_deploy() -> None:
+    """Two at most: the last copy, and the last one taken before a deploy. Older pre-deploys
+    go even though a deployment points at them — that is what the purge is for."""
     backups = diarios(30)
-    rollback = un_backup(AHORA - timedelta(days=10), source=BackupSource.PRE_DEPLOY)
+    old_rollback = un_backup(AHORA - timedelta(days=20), source=BackupSource.PRE_DEPLOY)
+    last_rollback = un_backup(AHORA - timedelta(days=10), source=BackupSource.PRE_DEPLOY)
 
-    kept = survivors([*backups, rollback], protected={rollback.id}, latest_only=True)
+    kept = survivors([*backups, old_rollback, last_rollback], protected={old_rollback.id}, latest_only=True)
 
-    assert kept == {backups[0].id, rollback.id}
+    assert kept == {backups[0].id, last_rollback.id}
+
+
+def test_with_no_pre_deploy_the_purge_keeps_one() -> None:
+    backups = diarios(10)
+
+    assert survivors(backups, protected=set(), latest_only=True) == {backups[0].id}
 
 
 def test_the_purge_keeps_the_newest_whatever_its_source() -> None:
-    """The newest copy is the newest copy, scheduled or taken by hand."""
+    """The newest copy is the newest copy, scheduled or taken by hand; only a pre-deploy
+    is counted apart."""
     manual = un_backup(AHORA + timedelta(hours=2), source=BackupSource.MANUAL)
     backups = [manual, *diarios(10)]
 

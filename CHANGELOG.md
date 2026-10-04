@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.6.1] — 2026-10-04
+
+### Changed
+- **La purga deja dos copias por entorno: la última y la última pre-despliegue.** Antes
+  conservaba además todas las pre-despliegue que señalaba algún despliegue, y un entorno
+  con tres despliegues recientes se quedaba con cuatro copias después de «dejar solo la
+  última». Los despliegues anteriores a esa última pre-despliegue dejan de poder
+  deshacerse, que es justamente lo que se pide al purgar.
+
 ## [2.6.0] — 2026-10-04
 
 ### Fixed

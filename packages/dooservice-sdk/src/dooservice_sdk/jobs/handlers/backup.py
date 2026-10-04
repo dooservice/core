@@ -5,7 +5,6 @@ from uuid import UUID
 import msgspec
 
 from dooservice_db_agent.repositories import BackupRepository
-
 from dooservice_models import BackupType
 from dooservice_protocol import (
     BackupCreateArgs,
