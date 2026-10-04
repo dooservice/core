@@ -6,7 +6,7 @@ import uuid
 import msgspec
 import nats
 import nats.js
-from nats.js.api import RetentionPolicy, StorageType, StreamConfig
+from nats.js.api import DiscardPolicy, RetentionPolicy, StorageType, StreamConfig
 
 from . import subjects
 from .auth import auth_options
@@ -15,6 +15,12 @@ from .protocol.messages import JobSubmit, QueryRequest, QueryResponse
 from .subjects import JOBS_STREAM, RESULTS_STREAM
 
 log = logging.getLogger(__name__)
+
+JOBS_MAX_AGE_SECONDS     = 3 * 24 * 3600
+RESULTS_MAX_AGE_SECONDS  = 7 * 24 * 3600
+RESULTS_MAX_BYTES        = 512 * 1024 * 1024
+RESULT_MAX_MESSAGE_BYTES = 1024 * 1024
+DUPLICATE_WINDOW_SECONDS = 120
 
 
 class OrchestratorTransport:
@@ -33,6 +39,8 @@ class OrchestratorTransport:
     async def connect(self) -> None:
         self.nc = await nats.connect(
             self.nats_url,
+            max_reconnect_attempts=-1,
+            reconnect_time_wait=2,
             **auth_options(self.creds_path),
         )
         self.js = self.nc.jetstream()
@@ -61,13 +69,33 @@ class OrchestratorTransport:
         return job_id
 
     async def _provision_streams(self) -> None:
+        """The two streams, with limits, and the limits applied to streams made before them.
+
+        Without limits RESULTS grew until the account's storage was full, and then no
+        agent could report a result. A job left in JOBS for days is one nobody waits for
+        any more: a restore or a delete that runs the week after it was asked for is
+        worse than one that never ran, so jobs expire after three days. Results are kept
+        a week, which is longer than anybody follows one.
+        """
         assert self.js is not None
         streams = [
-            StreamConfig(name=JOBS_STREAM,    subjects=["jobs.>"],    retention=RetentionPolicy.WORK_QUEUE, storage=StorageType.FILE),
-            StreamConfig(name=RESULTS_STREAM, subjects=["results.>"], retention=RetentionPolicy.LIMITS,     storage=StorageType.FILE),
+            StreamConfig(
+                name=JOBS_STREAM, subjects=["jobs.>"], retention=RetentionPolicy.WORK_QUEUE, storage=StorageType.FILE,
+                max_age=JOBS_MAX_AGE_SECONDS, duplicate_window=DUPLICATE_WINDOW_SECONDS,
+            ),
+            StreamConfig(
+                name=RESULTS_STREAM, subjects=["results.>"], retention=RetentionPolicy.LIMITS, storage=StorageType.FILE,
+                max_age=RESULTS_MAX_AGE_SECONDS, max_bytes=RESULTS_MAX_BYTES, max_msg_size=RESULT_MAX_MESSAGE_BYTES,
+                discard=DiscardPolicy.OLD, duplicate_window=DUPLICATE_WINDOW_SECONDS,
+            ),
         ]
         for config in streams:
             try:
                 await self.js.stream_info(config.name)
             except nats.js.errors.NotFoundError:
                 await self.js.add_stream(config=config)
+                continue
+            try:
+                await self.js.update_stream(config=config)
+            except nats.js.errors.Error:
+                log.exception("could not apply the limits of stream %s", config.name)

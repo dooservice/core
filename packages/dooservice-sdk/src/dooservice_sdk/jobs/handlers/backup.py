@@ -40,11 +40,17 @@ class BackupRestore:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, BackupRestoreArgs)
-        env    = await ctx.sdk.environments.get(UUID(args.environment_id))
-        backup = await ctx.sdk.backups.get(UUID(args.backup_id))
-        await ctx.sdk.backups.restore(backup, env)
-        return {"restored": True, "backup_id": args.backup_id}
+        args    = msgspec.convert(ctx.args, BackupRestoreArgs)
+        env     = await ctx.sdk.environments.get(UUID(args.environment_id))
+        project = await ctx.sdk.projects.get_by_id(env.project_id)
+        backup  = await ctx.sdk.backups.get(UUID(args.backup_id))
+        await ctx.progress("Taking a backup of the environment as it is", 10)
+        safety  = await ctx.sdk.backups.restore(backup, env, project.name)
+        return {
+            "restored":         True,
+            "backup_id":        args.backup_id,
+            "safety_backup_id": str(safety.id) if safety else None,
+        }
 
 
 class BackupMultipartComplete:

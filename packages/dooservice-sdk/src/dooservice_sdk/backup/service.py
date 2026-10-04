@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 import uuid
 from uuid import UUID
+import zipfile
 
 from dooservice_db_agent import BackupRepository, DeploymentRepository
 from dooservice_docker import DockerClient
@@ -116,6 +117,7 @@ class BackupService:
             backup.size_bytes = size
             backup.status = BackupStatus.COMPLETED
         except Exception as exc:
+            (host_dir / filename).unlink(missing_ok=True)
             await BackupRepository.update_status(backup.id, BackupStatus.FAILED)
             backup.status = BackupStatus.FAILED
             if not isinstance(exc, BackupFailedError):
@@ -160,27 +162,78 @@ class BackupService:
         local_path.unlink(missing_ok=True)
         return plans[0]["object_key"], StorageType.S3
 
-    async def restore(self, backup: Backup, environment: Environment) -> None:
+    async def restore(
+        self, backup: Backup, environment: Environment, project_name: str, *, safety_copy: bool = True
+    ) -> Backup | None:
+        """Put a backup back into an environment, without ever losing what was there for nothing.
+
+        `odoo db load --force` drops the database and the filestore first and only then
+        looks at the file, so everything that can be checked is checked before anything
+        is touched: the backup is a completed one of this project, the file is here and
+        is a whole zip with a database dump in it. Then a full backup of the environment
+        as it is is taken, and if that fails nothing is restored. Says that backup.
+
+        A backup of the database only carries no filestore, and loading it used to delete
+        every attachment the environment had. The filestore is moved aside before the
+        load and put back after it, so a database-only restore leaves the files alone.
+        """
+        if backup.status is not BackupStatus.COMPLETED:
+            raise RestoreFailedError("only a completed backup can be restored")
+        if backup.project_name != project_name:
+            raise RestoreFailedError("that backup belongs to another project")
+
         host_dir = self.backups_dir(backup.project_name, backup.environment_name)
         host_dir.mkdir(parents=True, exist_ok=True)
-
-        if backup.storage_type == StorageType.S3:
+        fetched = backup.storage_type == StorageType.S3
+        if fetched:
             if self._storage is None:
                 raise RestoreFailedError("this server has nowhere to fetch stored backups from")
             local_path = host_dir / backup.filename.split("/")[-1]
             if not await self._storage.download(str(backup.id), local_path):
+                local_path.unlink(missing_ok=True)
                 raise RestoreFailedError("could not fetch that backup from where it is stored")
-            container_filename = local_path.name
         else:
-            container_filename = backup.filename
+            local_path = host_dir / backup.filename
 
-        container_path = f"{ODOO_BACKUPS_DIR}/{container_filename}"
+        try:
+            self.ensure_whole(local_path)
+            safety = None
+            if safety_copy:
+                safety = await self.create(
+                    environment,
+                    project_name,
+                    backup_type=BackupType.FULL,
+                    description=f"Before restoring the backup of {backup.created_at[:16]}",
+                )
+            await self.load(backup, environment, host_dir, local_path.name)
+        finally:
+            if fetched:
+                local_path.unlink(missing_ok=True)
+        return safety
 
+    @staticmethod
+    def ensure_whole(path: Path) -> None:
+        """The file is there, is a zip whose every member reads back, and holds a dump."""
+        if not path.is_file():
+            raise RestoreFailedError("the backup file is not on this server")
+        if not zipfile.is_zipfile(path):
+            raise RestoreFailedError("the backup file is not a zip")
+        with zipfile.ZipFile(path) as archive:
+            if archive.testzip() is not None:
+                raise RestoreFailedError("the backup file is damaged")
+            if "dump.sql" not in archive.namelist():
+                raise RestoreFailedError("the backup file holds no database dump")
+
+    async def load(self, backup: Backup, environment: Environment, host_dir: Path, filename: str) -> None:
+        container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
+        command = odoo.build_load_cmd(environment, container_path)
+        if backup.backup_type == BackupType.DATABASE:
+            command = odoo.keeping_the_filestore(environment, command)
         await self._docker.stop_container(environment.container_id)
         try:
             result = await self._docker.run_ephemeral(
                 image=f"{ODOO_IMAGE}:{environment.odoo_version}",
-                command=odoo.build_load_cmd(environment, container_path),
+                command=command,
                 network=DOOSERVICE_NETWORK_NAME,
                 volumes={
                     f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR,
@@ -188,10 +241,7 @@ class BackupService:
                 },
             )
         finally:
-            if backup.storage_type == StorageType.S3:
-                (host_dir / container_filename).unlink(missing_ok=True)
             await self._docker.start_container(environment.container_id)
-
         if result.exit_code != 0:
             raise RestoreFailedError(result.output.strip())
 

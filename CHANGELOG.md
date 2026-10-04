@@ -3,6 +3,33 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.7.0] — 2026-10-05
+
+### Fixed
+- **Restaurar ya no destruye producción por una copia mala.** Antes de parar nada se comprueba
+  que la copia está completada, es de ese proyecto, el fichero existe y es un zip íntegro con
+  `dump.sql`. Después se hace una copia completa del entorno tal como está; si esa copia
+  falla, no se restaura. Una copia de solo base de datos conserva el filestore: se aparta
+  antes de cargar y se devuelve después, salga bien o mal la carga.
+- **El rollback se niega si falta la copia de su revisión**, en lugar de revertir solo el
+  código en silencio, y solo vuelve a revisiones que se desplegaron. La restauración que
+  hace lleva su copia previa, así que un rollback se puede deshacer.
+- **Reconstruir producción hace antes una copia completa**; si no se puede, no reconstruye.
+- Un dump fallido ya no deja el zip a medias en el disco.
+
+### Security
+- **Los resultados llevan el id del agente**: `results.<job>.<agent>.<estado>`. Las
+  credenciales de un agente pueden limitarse a sus propios resultados (`agent_results`) y
+  quien los lee puede comprobar que ese agente ejecutó el trabajo. El navegador sigue
+  escuchando `results.<job>.>`.
+- **Prueba de posesión de la credencial**: `prove_possession` firma un instante con la seed,
+  que nunca sale de la máquina, y `possession_holds` lo verifica contra el usuario del JWT.
+
+### Changed
+- Los streams tienen límites: JOBS caduca a los 3 días y RESULTS a los 7, con 512 MB como
+  máximo; se aplican también a los streams ya creados. El orquestador reconecta a NATS sin
+  límite de intentos.
+
 ## [2.6.1] — 2026-10-04
 
 ### Changed

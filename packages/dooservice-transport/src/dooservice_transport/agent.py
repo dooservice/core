@@ -140,15 +140,15 @@ class AgentTransport:
 
     async def report_progress(self, job_id: str, stage: str, pct: int) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_progress(job_id), msgspec.json.encode(JobProgress(job_id=job_id, stage=stage, pct=pct)))
+        await self.js.publish(subjects.job_progress(job_id, self.agent_id), msgspec.json.encode(JobProgress(job_id=job_id, stage=stage, pct=pct)))
 
     async def report_completed(self, job_id: str, result: dict) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_completed(job_id), msgspec.json.encode(JobCompleted(job_id=job_id, result=result)))
+        await self.js.publish(subjects.job_completed(job_id, self.agent_id), msgspec.json.encode(JobCompleted(job_id=job_id, result=result)))
 
     async def report_failed(self, job_id: str, error: str) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_failed(job_id), msgspec.json.encode(JobFailed(job_id=job_id, error=error)))
+        await self.js.publish(subjects.job_failed(job_id, self.agent_id), msgspec.json.encode(JobFailed(job_id=job_id, error=error)))
 
     async def send_heartbeat(
         self,

@@ -5,14 +5,32 @@ from uuid import UUID
 import msgspec
 
 from dooservice_db_agent import BackupRepository, DeploymentRepository, EnvironmentRepository, ProjectRepository
-from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, DeploymentStatus, EnvironmentConfig, RuntimeState
+from dooservice_models import (
+    CONTAINER_STOP_TIMEOUT_SECONDS,
+    Backup,
+    BackupStatus,
+    DeploymentStatus,
+    EnvironmentConfig,
+    EnvironmentDeployment,
+    RuntimeState,
+)
 from dooservice_protocol import EnvRollbackArgs, QueryDeploymentsArgs
 
 from ...environments import modules as addons, odoo_conf
+from ...errors import RollbackRefusedError
 from ..context import JobContext
 
 
 class EnvRollback:
+    """Back to the code and the database of a revision, with a copy of today first.
+
+    Refused before anything is touched when the revision's backup is gone or unusable:
+    going back in code while keeping today's database is not going back, and doing it
+    in silence is how somebody believes their data was restored when it was not. The
+    restore itself takes a full backup of the environment as it is, so a rollback can be
+    undone.
+    """
+
     async def run(self, ctx: JobContext) -> dict:
         async with ctx.changing_code(ctx.args["environment_id"]):
             return await self.perform(ctx)
@@ -23,20 +41,19 @@ class EnvRollback:
         env        = await EnvironmentRepository.get(env_id)
         project    = await ProjectRepository.get_by_id(env.project_id)
         deployment = await DeploymentRepository.get_revision(env_id, args.revision)
+        backup     = await self.backup_of(deployment)
 
         await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.PROVISIONING)
         try:
-            await ctx.progress("Stopping container", 5)
+            if backup is not None:
+                await ctx.progress("Restoring database", 10)
+                await ctx.sdk.backups.restore(backup, env, project.name)
+
+            await ctx.progress("Stopping container", 50)
             if env.container_id:
                 await ctx.sdk.docker.stop_container(
                     env.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS,
                 )
-
-            if deployment.backup_id is not None:
-                await ctx.progress("Restoring database", 20)
-                backup = await BackupRepository.get(deployment.backup_id)
-                if backup is not None:
-                    await ctx.sdk.backups.restore(backup, env)
 
             if deployment.commit_before is not None and env.has_repository:
                 await ctx.progress("Reverting code", 60)
@@ -76,6 +93,17 @@ class EnvRollback:
         except Exception:
             await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.FAILED)
             raise
+
+    @staticmethod
+    async def backup_of(deployment: EnvironmentDeployment) -> Backup | None:
+        if deployment.status not in (DeploymentStatus.SUCCESS, DeploymentStatus.ROLLED_BACK):
+            raise RollbackRefusedError("only a revision that deployed can be gone back to")
+        if deployment.backup_id is None:
+            return None
+        backup = await BackupRepository.get(deployment.backup_id)
+        if backup is None or backup.status is not BackupStatus.COMPLETED:
+            raise RollbackRefusedError("the backup taken before that revision is gone")
+        return backup
 
 
 class QueryDeployments:

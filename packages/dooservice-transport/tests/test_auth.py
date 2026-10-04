@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import json
+
 from dooservice_transport.auth import auth_options
 from dooservice_transport.errors import MissingCredentialsError
 from dooservice_transport.subjects import agent_inbox_prefix
@@ -68,3 +71,25 @@ def test_every_transport_calls_auth_the_way_it_is_declared() -> None:
                 f"{module.__name__} calls auth_options with {given} arguments, "
                 f"but it takes {expected}"
             )
+
+
+def test_possession_is_proved_with_the_seed_and_not_the_jwt() -> None:
+    """The JWT travels in every connection; only the seed's holder can sign the moment."""
+    from dooservice_transport import credentials
+    import nkeys
+
+    user = nkeys.from_seed(b"SUAMLK2ZNL35WSMW37E7UD4VZ7ELPKW7DHC3BWBSD2GCZ7IUQQXZIORRBU")
+    header = base64.urlsafe_b64encode(b'{"alg":"ed25519-nkey"}').decode().rstrip("=")
+    body = base64.urlsafe_b64encode(
+        json.dumps({"sub": user.public_key.decode(), "name": "agent-vps-1"}).encode()
+    ).decode().rstrip("=")
+    jwt = f"{header}.{body}.signature"
+    document = credentials.render(jwt, user.seed.decode())
+
+    proof = credentials.prove_possession(document, 1790000000)
+
+    assert proof is not None
+    nonce, signature = proof
+    assert credentials.possession_holds(jwt, nonce, signature)
+    assert not credentials.possession_holds(jwt, "1790000001", signature)
+    assert credentials.prove_possession(jwt, 1790000000) is None, "a bare JWT carries no seed"

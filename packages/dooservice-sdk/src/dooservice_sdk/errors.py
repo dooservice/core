@@ -29,6 +29,11 @@ class RestoreFailedError(CoreError):
         super().__init__(f"Restore failed: {output}")
 
 
+class RollbackRefusedError(CoreError):
+    def __init__(self, why: str) -> None:
+        super().__init__(f"Rollback refused: {why}")
+
+
 class BackupNotFoundError(CoreError):
     def __init__(self, backup_id) -> None:
         super().__init__(f"Backup {backup_id} not found")

@@ -21,16 +21,26 @@ def job_results(job_id: str) -> str:
     return f"results.{job_id}.>"
 
 
-def job_progress(job_id: str) -> str:
-    return f"results.{job_id}.progress"
+def job_progress(job_id: str, agent_id: str) -> str:
+    return f"results.{job_id}.{agent_id}.progress"
 
 
-def job_completed(job_id: str) -> str:
-    return f"results.{job_id}.completed"
+def job_completed(job_id: str, agent_id: str) -> str:
+    return f"results.{job_id}.{agent_id}.completed"
 
 
-def job_failed(job_id: str) -> str:
-    return f"results.{job_id}.failed"
+def job_failed(job_id: str, agent_id: str) -> str:
+    return f"results.{job_id}.{agent_id}.failed"
+
+
+def agent_results(agent_id: str) -> str:
+    """Every result an agent may publish: its own id sits in the subject, after the job's.
+
+    The job's id stays first so that a browser following one job still subscribes to
+    `results.<job>.>`; the agent's id second lets its credentials name only results
+    that carry it, and lets whoever reads them check the agent ran that job.
+    """
+    return f"results.*.{agent_id}.>"
 
 
 # ── Heartbeat ─────────────────────────────────────────────────────────────────

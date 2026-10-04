@@ -13,9 +13,14 @@ one accepting a bare JWT and raising, the other refusing it and returning None.
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import os
 from pathlib import Path
+
+import nacl.exceptions
+import nacl.signing
+import nkeys
 
 JWT_HEADER = "-----BEGIN NATS USER JWT-----"
 JWT_FOOTER = "------END NATS USER JWT------"
@@ -122,3 +127,44 @@ def write(path: Path, document: str) -> None:
         staged.unlink(missing_ok=True)
         raise
     os.replace(staged, path)
+
+
+def read_seed(document: str) -> str | None:
+    """The seed half of a `.creds` document, or None if there is not one."""
+    inside = False
+    for line in document.strip().splitlines():
+        if line.startswith(SEED_HEADER[:20]):
+            inside = True
+            continue
+        if inside:
+            if line.startswith("---"):
+                break
+            if line.strip():
+                return line.strip()
+    return None
+
+
+def prove_possession(document: str, moment: int) -> tuple[str, str] | None:
+    """A moment and its signature with the seed: proof of holding the credential.
+
+    The JWT alone is the public half of an identity; it travels in every connection.
+    Signing the moment with the seed, which never leaves the machine, shows the one
+    asking for a new identity is the one that held the old one.
+    """
+    seed = read_seed(document)
+    if seed is None:
+        return None
+    nonce = str(moment)
+    signature = nkeys.from_seed(seed.encode()).sign(nonce.encode())
+    return nonce, base64.urlsafe_b64encode(signature).decode()
+
+
+def possession_holds(jwt: str, nonce: str, signature: str) -> bool:
+    """Whether `signature` is the seed of the user this JWT names, signing `nonce`."""
+    subject = str(claims_of(jwt).get("sub", ""))
+    try:
+        raw = base64.b32decode(subject + "=" * (-len(subject) % 8))[1:-2]
+        nacl.signing.VerifyKey(raw).verify(nonce.encode(), base64.urlsafe_b64decode(signature))
+    except (ValueError, binascii.Error, nacl.exceptions.BadSignatureError, nacl.exceptions.ValueError):
+        return False
+    return True

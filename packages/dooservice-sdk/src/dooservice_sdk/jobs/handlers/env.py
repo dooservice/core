@@ -6,7 +6,7 @@ from uuid import UUID
 import msgspec
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyConfigRepository
-from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, Environment, EnvironmentMode, RuntimeState
+from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, BackupType, Environment, EnvironmentMode, RuntimeState
 from dooservice_protocol import (
     BackupPolicyUpdateArgs,
     EnvCloneArgs,
@@ -177,6 +177,18 @@ class EnvRebuild:
             raise
 
     async def _rebuild(self, ctx: JobContext, env: Environment, project) -> dict:
+        """Start an environment over from an empty database, production with a copy first.
+
+        A rebuild drops the database and the filestore. On production that is the
+        business's data, so a full backup is taken before anything is dropped, and if it
+        cannot be taken the rebuild does not happen. A development environment is what a
+        rebuild is for and is started over as it is.
+        """
+        if env.mode == EnvironmentMode.PRODUCTION:
+            await ctx.progress("Taking a backup before rebuilding", 2)
+            await ctx.sdk.backups.create(
+                env, project.name, backup_type=BackupType.FULL, description="Before rebuilding the environment"
+            )
         await ctx.progress("Stopping container", 5)
         if env.container_id:
             await ctx.sdk.docker.stop_container(env.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)

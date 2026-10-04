@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+import shlex
 
 from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
@@ -197,6 +198,25 @@ def build_load_cmd(
         cmd.append("--neutralize")
     cmd += [config.pg_db_name, container_path]
     return cmd
+
+
+def keeping_the_filestore(environment: Environment, load_command: list[str]) -> list[str]:
+    """A load that leaves the environment's filestore where it was.
+
+    `load --force` deletes the filestore along with the database; a dump made without
+    one has nothing to put back. The filestore is moved aside first and returned after
+    the load, whether the load worked or not.
+    """
+    filestore = f"{ODOO_DATA_DIR}/filestore/{environment.config.pg_db_name}"
+    kept      = f"{filestore}.kept"
+    script    = (
+        f"set -u; fs={shlex.quote(filestore)}; kept={shlex.quote(kept)}; "
+        'if [ -d "$fs" ]; then rm -rf "$kept"; mv "$fs" "$kept"; fi; '
+        f"{shlex.join(load_command)}; status=$?; "
+        'if [ -d "$kept" ]; then rm -rf "$fs"; mv "$kept" "$fs"; fi; '
+        "exit $status"
+    )
+    return ["sh", "-c", script]
 
 
 def build_addons_path_option(addons_paths: list[str]) -> str:
