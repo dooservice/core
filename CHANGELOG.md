@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.9.0] — 2026-10-05
+
+### Added
+- **Manifiesto de releases firmado** (`dooservice_transport.releases`): versión actual,
+  versión mínima, urgencia, porcentaje de despliegue y servidores canario, firmado con
+  ed25519. El agente solo instala lo que firma una clave de confianza y el orquestador
+  lee de ahí la versión mínima. Admite varias claves públicas para rotarlas.
+- El latido lleva la versión del agente (`agent_version`) y la última versión de la que
+  tuvo que volver atrás (`update_failed`).
+- Trabajo `agent.update`: pide al actualizador del servidor que instale ya.
+
 ## [2.8.0] — 2026-10-05
 
 ### Security

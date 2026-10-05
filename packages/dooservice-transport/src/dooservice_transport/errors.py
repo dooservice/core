@@ -18,3 +18,10 @@ class MissingCredentialsError(RuntimeError):
             "no NATS credentials: an agent receives them at enrollment, the "
             "orchestrator is given them with the trust chain"
         )
+
+
+class ReleaseSignatureError(AgentError):
+    """A release manifest that no key the platform trusts signed, or that does not parse."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"the release manifest cannot be trusted: {reason}")

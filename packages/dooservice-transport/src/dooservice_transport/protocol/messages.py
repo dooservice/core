@@ -92,6 +92,11 @@ class AgentHeartbeat(msgspec.Struct):
     #: not a restored backup of the orchestrator's database. Empty on agents older than
     #: the field, and the orchestrator then sends no credential at all.
     sealing_key:       str = ""
+    #: The release this agent runs. Empty on agents older than the field.
+    agent_version:     str = ""
+    #: A release this server tried to update to and rolled back from, so the panel
+    #: can say so instead of showing an update that never arrives.
+    update_failed:     str = ""
 
 
 AgentResult = JobProgress | JobCompleted | JobFailed

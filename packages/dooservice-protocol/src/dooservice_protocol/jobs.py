@@ -59,6 +59,10 @@ class JobKind(StrEnum):
     TUNNEL_CONFIGURE     = "tunnel.configure"
     TUNNEL_FORGET        = "tunnel.forget"
     TUNNEL_STATUS        = "tunnel.status"
+    #: Asks the server's updater to install the current release now. The agent only
+    #: passes it on: the updater runs as its own root service and survives the
+    #: agent's restart.
+    AGENT_UPDATE         = "agent.update"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────

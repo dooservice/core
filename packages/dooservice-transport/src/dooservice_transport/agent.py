@@ -164,6 +164,8 @@ class AgentTransport:
         usage:          list[EnvironmentUsage] | None = None,
         capabilities:   list[str] | None = None,
         sealing_key:    str = "",
+        agent_version:  str = "",
+        update_failed:  str = "",
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -184,6 +186,8 @@ class AgentTransport:
                 usage=usage or [],
                 capabilities=capabilities or [],
                 sealing_key=sealing_key,
+                agent_version=agent_version,
+                update_failed=update_failed,
             )),
         )
 
