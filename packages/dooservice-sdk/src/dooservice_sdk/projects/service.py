@@ -13,6 +13,8 @@ from dooservice_models import (
     ProjectNameAlreadyExistsError,
 )
 
+from ..paths import ensure_valid_name, folder_within
+
 
 class ProjectService:
     def __init__(self, projects_dir: Path) -> None:
@@ -28,6 +30,7 @@ class ProjectService:
         timezone:       str        = "UTC",
         language:       str        = "en_US",
     ) -> Project:
+        ensure_valid_name(name)
         now = datetime.now(UTC)
         return Project(
             id=uuid.uuid4(),
@@ -78,6 +81,6 @@ class ProjectService:
         if await EnvironmentRepository.has_any_for_project(project.id):
             raise ProjectHasEnvironmentsError(project.name)
         await ProjectRepository.delete(project.id)
-        project_dir = self.projects_dir / project.name
+        project_dir = folder_within(self.projects_dir, project.name)
         if project_dir.exists():
             shutil.rmtree(project_dir)

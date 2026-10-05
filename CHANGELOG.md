@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `core/vX.Y.Z` tag.
 
+## [2.8.0] — 2026-10-05
+
+### Security
+- **Ningún nombre puede sacar un borrado de su carpeta.** Borrar un proyecto o un entorno
+  resuelve la ruta y se niega si no queda dentro de la carpeta de proyectos (`..`, barras,
+  enlaces simbólicos). Los proyectos nuevos solo admiten nombres en minúsculas, dígitos y
+  guiones sueltos, también en el agente y no solo en el orquestador.
+
+### Changed
+- El release del core pasa antes la suite de tests.
+
 ## [2.7.0] — 2026-10-05
 
 ### Fixed

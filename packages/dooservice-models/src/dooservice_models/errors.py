@@ -26,6 +26,13 @@ class ProjectNameAlreadyExistsError(ConflictError):
         super().__init__(f"project '{name}' already exists" if name else "project already exists")
 
 
+class InvalidNameError(ValueError):
+    """A project or environment name that would not be one folder under its parent."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"'{name}' is not a valid name: lower-case letters, digits and single hyphens")
+
+
 class ProjectHasEnvironmentsError(ConflictError):
     def __init__(self, name: str = "") -> None:
         msg = (

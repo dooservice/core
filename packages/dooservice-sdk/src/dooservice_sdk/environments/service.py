@@ -38,6 +38,7 @@ from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
+from ..paths import folder_within
 from . import modules as addons, odoo, odoo_conf
 
 log = logging.getLogger(__name__)
@@ -585,6 +586,6 @@ class EnvironmentService:
         await EnvironmentRepository.delete(env.id)
         if self._projects_dir is not None:
             project = await ProjectRepository.get_by_id(env.project_id)
-            env_dir = self._projects_dir / project.name / env.name
+            env_dir = folder_within(self._projects_dir, project.name, env.name)
             if env_dir.exists():
                 shutil.rmtree(env_dir)
