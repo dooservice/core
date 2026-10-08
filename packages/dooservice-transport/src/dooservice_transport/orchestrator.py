@@ -5,8 +5,10 @@ import uuid
 
 import msgspec
 import nats
+from nats.aio.client import Client as NatsClient
 import nats.js
 from nats.js.api import DiscardPolicy, RetentionPolicy, StorageType, StreamConfig
+from nats.js.errors import Error as JetStreamError, NotFoundError as StreamNotFoundError
 
 from . import subjects
 from .auth import auth_options
@@ -33,7 +35,7 @@ class OrchestratorTransport:
         self.nats_url    = nats_url
         self.nats_ws_url = nats_ws_url
         self.creds_path  = creds_path
-        self.nc: nats.NATS | None               = None
+        self.nc: NatsClient | None               = None
         self.js: nats.js.JetStreamContext | None = None
 
     async def connect(self) -> None:
@@ -44,7 +46,7 @@ class OrchestratorTransport:
             **auth_options(self.creds_path),
         )
         self.js = self.nc.jetstream()
-        await self._provision_streams()
+        await self.provision_streams()
         log.info("OrchestratorTransport connected at %s", self.nats_url)
 
     async def close(self) -> None:
@@ -68,7 +70,7 @@ class OrchestratorTransport:
         await self.js.publish(subjects.job_inbox_agent(agent_id), msgspec.json.encode(JobSubmit(job_id=job_id, kind=kind, args=args)))
         return job_id
 
-    async def _provision_streams(self) -> None:
+    async def provision_streams(self) -> None:
         """The two streams, with limits, and the limits applied to streams made before them.
 
         Without limits RESULTS grew until the account's storage was full, and then no
@@ -78,24 +80,24 @@ class OrchestratorTransport:
         a week, which is longer than anybody follows one.
         """
         assert self.js is not None
-        streams = [
-            StreamConfig(
+        streams = {
+            JOBS_STREAM: StreamConfig(
                 name=JOBS_STREAM, subjects=["jobs.>"], retention=RetentionPolicy.WORK_QUEUE, storage=StorageType.FILE,
                 max_age=JOBS_MAX_AGE_SECONDS, duplicate_window=DUPLICATE_WINDOW_SECONDS,
             ),
-            StreamConfig(
+            RESULTS_STREAM: StreamConfig(
                 name=RESULTS_STREAM, subjects=["results.>"], retention=RetentionPolicy.LIMITS, storage=StorageType.FILE,
                 max_age=RESULTS_MAX_AGE_SECONDS, max_bytes=RESULTS_MAX_BYTES, max_msg_size=RESULT_MAX_MESSAGE_BYTES,
                 discard=DiscardPolicy.OLD, duplicate_window=DUPLICATE_WINDOW_SECONDS,
             ),
-        ]
-        for config in streams:
+        }
+        for name, config in streams.items():
             try:
-                await self.js.stream_info(config.name)
-            except nats.js.errors.NotFoundError:
+                await self.js.stream_info(name)
+            except StreamNotFoundError:
                 await self.js.add_stream(config=config)
                 continue
             try:
                 await self.js.update_stream(config=config)
-            except nats.js.errors.Error:
-                log.exception("could not apply the limits of stream %s", config.name)
+            except JetStreamError:
+                log.exception("could not apply the limits of stream %s", name)

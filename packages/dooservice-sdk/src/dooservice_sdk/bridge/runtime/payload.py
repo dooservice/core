@@ -1,3 +1,4 @@
+# pyright: reportMissingImports=false
 """The program a bridge runs inside the environment's own container.
 
 It boots Odoo the way `odoo shell` boots it — read the environment's configuration, open
@@ -25,6 +26,7 @@ import argparse
 import json
 import sys
 import traceback
+from typing import Any
 
 from odoo.api import Environment
 from odoo.modules.registry import Registry
@@ -46,10 +48,10 @@ class Payload:
         self.config = config
         self.limits = limits
         self.statement_timeout = statement_timeout
-        self.registry = None
-        self.verbs = None
+        self.registry: Any = None
+        self.verbs: Any = None
         self.table: dict = {}
-        self.script_cursor = None
+        self.script_cursor: Any = None
         self.running = True
 
     @property

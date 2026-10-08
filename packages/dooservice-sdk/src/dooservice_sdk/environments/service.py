@@ -68,7 +68,7 @@ class EnvironmentService:
         self.docker = docker
         self.pgdog = pgdog
         self.pg = pg
-        self._projects_dir = projects_dir
+        self.projects_dir = projects_dir
 
     @staticmethod
     def build_environment(
@@ -194,10 +194,10 @@ class EnvironmentService:
         extra_dir: Path | None = None
         config_dir: Path | None = None
 
-        if self._projects_dir is not None:
+        if self.projects_dir is not None:
             try:
                 project = await ProjectRepository.get_by_id(environment.project_id)
-                env_root = self._projects_dir / project.name / environment.name
+                env_root = self.projects_dir / project.name / environment.name
                 config_dir = env_root / "config"
                 conf_path = config_dir / "odoo.conf"
                 if project.has_repository:
@@ -227,7 +227,7 @@ class EnvironmentService:
         return environment
 
     async def start_container(self, environment: Environment) -> None:
-        await self.docker.start_container(environment.container_id)
+        await self.docker.start_container(environment.container())
 
     async def remount_addons(self) -> list[Remount]:
         """Give the containers that predate the two addon trees the mounts they lack.
@@ -242,30 +242,30 @@ class EnvironmentService:
         useless the first time this ran: "nothing needed doing" and "nothing could be
         looked at" read identically in an empty log.
         """
-        if self._projects_dir is None:
+        if self.projects_dir is None:
             return []
         report: list[Remount] = []
         proxy_config = await ProxyConfigRepository.get_or_default()
         for environment in await EnvironmentRepository.list_all():
-            report.append(await self._remount_one(environment, proxy_config))
+            report.append(await self.remount_one(environment, proxy_config))
         log.info("Addon mounts: %s", Remount.tally(report))
         return report
 
-    async def _remount_one(self, environment: Environment, proxy_config: ProxyConfig) -> Remount:
-        container = await self._live_container(environment)
+    async def remount_one(self, environment: Environment, proxy_config: ProxyConfig) -> Remount:
+        container = await self.live_container(environment)
         if not container:
             return Remount(environment.name, "no container")
-        missing = await self._missing_mounts(environment, await self.docker.mounts_of(container))
+        missing = await self.missing_mounts(environment, await self.docker.mounts_of(container))
         if not missing:
             return Remount(environment.name, "already mounted")
         try:
-            await self._remount(environment, container, proxy_config)
+            await self.remount(environment, container, proxy_config)
         except Exception as error:
             log.warning("Could not remount the addons of env %s", environment.id, exc_info=True)
             return Remount(environment.name, "failed", str(error))
         return Remount(environment.name, "rebuilt", " ".join(sorted(missing)))
 
-    async def _live_container(self, environment: Environment) -> str:
+    async def live_container(self, environment: Environment) -> str:
         """This environment's container, by the id on file or by its name.
 
         The id changes every time the container is rebuilt and the row can be left
@@ -277,7 +277,7 @@ class EnvironmentService:
         name = odoo.container_name(environment)
         return name if await self.docker.container_present(name) else ""
 
-    async def _missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
+    async def missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
         """Which of the addon trees this environment should load are not mounted.
 
         Both are asked for: an environment whose repository was mounted as the only tree
@@ -295,16 +295,16 @@ class EnvironmentService:
             wanted.add(ODOO_ADDONS_DIR)
         return wanted - mounts
 
-    async def _remount(self, environment: Environment, container: str, proxy_config: ProxyConfig) -> None:
-        was_running = await self._is_running(container)
+    async def remount(self, environment: Environment, container: str, proxy_config: ProxyConfig) -> None:
+        was_running = await self.is_running(container)
         await self.docker.stop_container(container, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
         await self.docker.remove_container(container, volumes=False)
         environment = await self.create_container(environment, proxy_config)
-        await EnvironmentRepository.update_container_id(environment.id, environment.container_id)
+        await EnvironmentRepository.update_container_id(environment.id, environment.container())
         if was_running:
             await self.start_container(environment)
 
-    async def _is_running(self, container: str) -> bool:
+    async def is_running(self, container: str) -> bool:
         """Whether to start the replacement: a stopped environment stays stopped."""
         try:
             return (await self.docker.inspect_container(container)).state is ContainerState.RUNNING
@@ -324,13 +324,13 @@ class EnvironmentService:
         domain = environment.config.primary_domain
         deadline = asyncio.get_running_loop().time() + SSL_READINESS_TIMEOUT_SECONDS
         while asyncio.get_running_loop().time() < deadline:
-            if await self._health_check_passes(domain):
+            if await self.health_check_passes(domain):
                 return
             await asyncio.sleep(SSL_READINESS_POLL_INTERVAL_SECONDS)
         log.warning("Instance at %s not ready after %ds; continuing", domain, SSL_READINESS_TIMEOUT_SECONDS)
 
     @staticmethod
-    async def _health_check_passes(domain: str) -> bool:
+    async def health_check_passes(domain: str) -> bool:
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 response = await client.get(f"https://{domain}/web/health")
@@ -393,7 +393,7 @@ class EnvironmentService:
         neutralize: bool = True,
     ) -> None:
         container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
-        addons_dir, extra_dir, addons_paths = await self._addons_mount(target)
+        addons_dir, extra_dir, addons_paths = await self.addons_mount(target)
 
         volumes: dict[str, str] = {
             f"odoo_data_{target.id.hex}": ODOO_DATA_DIR,
@@ -416,21 +416,21 @@ class EnvironmentService:
         if load_result.exit_code != 0:
             raise CloneFailedError("load", load_result.output.strip())
 
-    async def _addons_mount(self, environment: Environment) -> tuple[Path | None, Path | None, list[str]]:
+    async def addons_mount(self, environment: Environment) -> tuple[Path | None, Path | None, list[str]]:
         """The two trees this environment loads from, and the paths inside them.
 
         Scanning beats reading `addons_path` back out of `odoo.conf`: it is the same
         function that writes that file in the first place, so it stays right even for an
         environment whose conf was never rewritten after a sync.
         """
-        if self._projects_dir is None:
+        if self.projects_dir is None:
             return None, None, []
         try:
             project = await ProjectRepository.get_by_id(environment.project_id)
         except Exception:
             log.warning("Could not resolve the addons of env %s", environment.id, exc_info=True)
             return None, None, []
-        env_dir = self._projects_dir / project.name / environment.name
+        env_dir = self.projects_dir / project.name / environment.name
         addons_dir = env_dir / "addons"
         extra_dir = env_dir / "extra-addons"
         if not addons_dir.exists() and not extra_dir.exists():
@@ -449,11 +449,11 @@ class EnvironmentService:
         that runs Odoo beside an environment rather than inside it.
         """
         config_dir: str | None = None
-        if self._projects_dir is not None:
+        if self.projects_dir is not None:
             project = await ProjectRepository.get_by_id(environment.project_id)
-            config_dir = str(self._projects_dir / project.name / environment.name / "config")
+            config_dir = str(self.projects_dir / project.name / environment.name / "config")
 
-        addons_dir, extra_dir, addons_paths = await self._addons_mount(environment)
+        addons_dir, extra_dir, addons_paths = await self.addons_mount(environment)
 
         volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
         if config_dir is not None:
@@ -505,14 +505,14 @@ class EnvironmentService:
 
     async def start(self, environment_id: UUID) -> Environment:
         env = await self.get(environment_id)
-        await self.docker.start_container(env.container_id)
+        await self.docker.start_container(env.container())
         env.start()
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
         return env
 
     async def stop(self, environment_id: UUID) -> Environment:
         env = await self.get(environment_id)
-        await self.docker.stop_container(env.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
+        await self.docker.stop_container(env.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
         env.stop()
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
         return env
@@ -556,11 +556,11 @@ class EnvironmentService:
         proxy_config = await ProxyConfigRepository.get_or_default()
         await EnvironmentRepository.update_runtime_state(environment_id, RuntimeState.PROVISIONING)
         try:
-            await self.docker.stop_container(environment.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
-            await self.docker.remove_container(environment.container_id)
+            await self.docker.stop_container(environment.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
+            await self.docker.remove_container(environment.container())
             environment = await self.create_container(environment, proxy_config)
             await self.start_container(environment)
-            await EnvironmentRepository.update_container_id(environment.id, environment.container_id)
+            await EnvironmentRepository.update_container_id(environment.id, environment.container())
             await EnvironmentRepository.update_runtime_state(environment_id, RuntimeState.RUNNING)
             return environment
         except Exception:
@@ -578,14 +578,14 @@ class EnvironmentService:
         env = await self.get(environment_id)
         # The records are the orchestrator's to remove — it owns the zone credentials.
         if env.container_id:
-            await self.docker.remove_container(env.container_id, force=True)
+            await self.docker.remove_container(env.container(), force=True)
         await self.docker.remove_volume(f"odoo_data_{env.id.hex}")
         await self.pgdog.remove_database(env.config.pg_db_name, env.config.pg_db_user)
         await self.pg.deprovision_environment(env.config.pg_db_name, env.config.pg_db_user)
         await self.pg.drop_role(self.former_case_role(env.config.pg_db_user))
         await EnvironmentRepository.delete(env.id)
-        if self._projects_dir is not None:
+        if self.projects_dir is not None:
             project = await ProjectRepository.get_by_id(env.project_id)
-            env_dir = folder_within(self._projects_dir, project.name, env.name)
+            env_dir = folder_within(self.projects_dir, project.name, env.name)
             if env_dir.exists():
                 shutil.rmtree(env_dir)

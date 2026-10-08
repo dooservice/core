@@ -7,9 +7,6 @@ class CoreError(Exception):
     """Base class for all errors surfaced by the core layer."""
 
 
-class DuplicateProductionEnvironmentError(CoreError):
-    def __init__(self) -> None:
-        super().__init__("project already has a production environment")
 
 
 class DatabaseInitializationFailedError(CoreError):
@@ -39,9 +36,6 @@ class BackupNotFoundError(CoreError):
         super().__init__(f"Backup {backup_id} not found")
 
 
-class BackupNotDownloadableError(CoreError):
-    def __init__(self, resource_id) -> None:
-        super().__init__(f"Backup {resource_id} is not stored in S3 and cannot be downloaded")
 
 
 class CloneFailedError(CoreError):
@@ -139,14 +133,17 @@ class BridgeVerbNotAvailableError(BridgeError):
         super().__init__(f"{verb} is not a verb of a bridge opened in {mode} mode")
 
 
-class SnapshotNotFoundError(CoreError):
-    def __init__(self, environment_id: str, snapshot_id: str) -> None:
-        self.environment_id = environment_id
-        self.snapshot_id = snapshot_id
-        super().__init__(f"environment {environment_id} has no snapshot {snapshot_id}")
 
 
-class ScriptStepError(CoreError):
-    def __init__(self, position: int, detail: str) -> None:
-        self.position = position
-        super().__init__(f"step {position} of the script is not one this bridge can run: {detail}")
+
+
+class SdkNotOpenError(CoreError):
+    def __init__(self) -> None:
+        super().__init__(
+            "the SDK is used outside `async with DooServiceSDK(...)`, where Docker and the database are not open"
+        )
+
+
+class RepositoryNotLinkedError(CoreError):
+    def __init__(self, project_name: str) -> None:
+        super().__init__(f"project '{project_name}' has no repository linked, so there is nothing to clone")

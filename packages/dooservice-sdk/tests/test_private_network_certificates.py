@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import subprocess
+import uuid
 
 import pytest
 
@@ -137,9 +138,9 @@ class TestTraefik:
 class TestRoutingLabels:
     def labels(self, from_file: bool) -> dict[str, str]:
         environment = Environment(
-            id="e1",
+            id=uuid.UUID(int=1),
             name="northwind",
-            project_id="p1",
+            project_id=uuid.UUID(int=2),
             mode=EnvironmentMode.PRODUCTION,
             config=EnvironmentConfig(primary_domain="northwind.interno.dooservice.sh", base_workers=2),
         )

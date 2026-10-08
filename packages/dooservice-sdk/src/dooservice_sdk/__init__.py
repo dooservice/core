@@ -12,12 +12,10 @@ from .domains import DomainService
 from .environments import EnvironmentService
 from .errors import (
     BackupFailedError,
-    BackupNotDownloadableError,
     BackupNotFoundError,
     CloneFailedError,
     CoreError,
     DatabaseInitializationFailedError,
-    DuplicateProductionEnvironmentError,
     RestoreFailedError,
 )
 from .jobs.dispatcher import WorkflowDispatcher
@@ -28,7 +26,6 @@ from .sdk import DooServiceSDK
 
 __all__ = [
     "BackupFailedError",
-    "BackupNotDownloadableError",
     "BackupNotFoundError",
     "BackupService",
     "Bootstrap",
@@ -38,7 +35,6 @@ __all__ = [
     "DatabaseInitializationFailedError",
     "DomainService",
     "DooServiceSDK",
-    "DuplicateProductionEnvironmentError",
     "EnvironmentService",
     "OdooRoutingLabels",
     "OrchestratorStorage",

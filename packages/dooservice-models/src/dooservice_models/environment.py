@@ -10,6 +10,7 @@ import msgspec
 
 from .constants import DOOSERVICE_NETWORK_NAME, PGDOG_CONTAINER_NAME, PGDOG_PORT
 from .domain import CustomDomain
+from .errors import EnvironmentWithoutContainerError
 from .project import ProjectId
 
 EnvironmentId = uuid.UUID
@@ -81,23 +82,29 @@ class Environment(msgspec.Struct):
     def touch(self) -> None:
         self.updated_at = datetime.now(UTC)
 
-    def _transition(self, runtime: RuntimeState) -> None:
+    def container(self) -> str:
+        """The container this environment runs in; asking before it has one is an error."""
+        if self.container_id is None:
+            raise EnvironmentWithoutContainerError(self.name)
+        return self.container_id
+
+    def transition(self, runtime: RuntimeState) -> None:
         self.runtime_state = runtime
         self.touch()
 
     def provision(self) -> None:
-        self._transition(RuntimeState.PROVISIONING)
+        self.transition(RuntimeState.PROVISIONING)
 
     def start(self) -> None:
-        self._transition(RuntimeState.RUNNING)
+        self.transition(RuntimeState.RUNNING)
 
     def stop(self) -> None:
-        self._transition(RuntimeState.STOPPED)
+        self.transition(RuntimeState.STOPPED)
 
     def fail(self) -> None:
-        self._transition(RuntimeState.FAILED)
+        self.transition(RuntimeState.FAILED)
 
     def archive(self) -> None:
-        self._transition(RuntimeState.STOPPED)
+        self.transition(RuntimeState.STOPPED)
         self.lifecycle_state = LifecycleState.ARCHIVED
         self.container_id = None

@@ -32,7 +32,6 @@ PGDOG_CONTAINER_NAME = "dooservice-pgdog"
 PGDOG_CONFIG_DIR = "/etc/pgdog"
 PGDOG_PORT = 6432
 PGDOG_DEFAULT_POOL_SIZE     = 10  # per (user, tenant_db): up to 10 workers per Odoo instance
-PGDOG_MAINTENANCE_POOL_SIZE = 3   # per (user, postgres): only used during db init/clone
 
 # ── Traefik proxy ────────────────────────────────────────────────────────────
 TRAEFIK_IMAGE = "traefik:latest"
@@ -61,18 +60,17 @@ ODOO_ADDONS_DIR = "/mnt/addons"
 ODOO_ADDONS_MOUNT = f"{ODOO_ADDONS_DIR}:ro"
 ODOO_EXTRA_ADDONS_DIR = "/mnt/extra-addons"
 ODOO_EXTRA_ADDONS_MOUNT = f"{ODOO_EXTRA_ADDONS_DIR}:ro"
-ODOO_HTTP_PORT = 8069
 ODOO_GEVENT_PORT = 8072
 
 # Resource limits per Odoo container.
 #
-# Memory — ceil to nearest GB: ceil((BASE + workers × PER_WORKER) × SAFETY / 1024)
+# Memory — ceil to nearest GB: ceil((BASE + workers x PER_WORKER) x SAFETY / 1024)
 #   workers=1 → 2 GB, workers=2 → 3 GB, workers=4 → 4 GB, workers=8 → 7 GB
 ODOO_WORKER_BASE_MB      = 1024   # master process + gevent + OS overhead
 ODOO_WORKER_SIZE_MB      = 512    # memory per HTTP worker process
 ODOO_MEMORY_SAFETY       = 1.25   # 25% headroom for memory spikes
 #
-# CPU shares — relative weight, not a hard cap (workers × SHARES_PER_WORKER).
+# CPU shares — relative weight, not a hard cap (workers x SHARES_PER_WORKER).
 # Default Docker value = 1024. Higher = more priority under contention.
 #   workers=1 → 512, workers=2 → 1024, workers=4 → 2048, workers=8 → 4096
 ODOO_CPU_SHARES_PER_WORKER = 512
@@ -83,14 +81,10 @@ LABEL_PROJECT_ID = "dooservice.project_id"
 LABEL_ENVIRONMENT_ID = "dooservice.environment_id"
 LABEL_TYPE = "dooservice.type"
 
-# ── Timeouts (seconds) ───────────────────────────────────────────────────────
-ODOO_HEALTH_TIMEOUT_SECONDS = 180
 CONTAINER_STOP_TIMEOUT_SECONDS = 10
 SSL_READINESS_TIMEOUT_SECONDS = 120
 SSL_READINESS_POLL_INTERVAL_SECONDS = 5
 
-# ── Backup storage ───────────────────────────────────────────────────────────
-MULTIPART_PART_SIZE  = 50 * 1024 * 1024  # 50 MB per upload part
 DOWNLOAD_CHUNK_SIZE  = 50 * 1024 * 1024  # 50 MB per download chunk
 
 # ── How many backups an environment keeps ────────────────────────────────────

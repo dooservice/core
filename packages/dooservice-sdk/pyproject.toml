@@ -10,7 +10,6 @@ dependencies = [
     "dooservice-dns",
     "dooservice-models",
     "dooservice-protocol",
-    "dooservice-s3",
     "dooservice-transport",
     "docker>=7.1",
     "dooservice-git[checkout]",
@@ -34,4 +33,3 @@ dooservice-dns = { workspace = true }
 dooservice-models = { workspace = true }
 dooservice-git      = { workspace = true }
 dooservice-protocol = { workspace = true }
-dooservice-s3 = { workspace = true }

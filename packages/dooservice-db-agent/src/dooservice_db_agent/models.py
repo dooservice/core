@@ -28,7 +28,7 @@ from dooservice_models import (
 
 
 class ProjectModel(Model):
-    id             = fields.UUIDField(pk=True)
+    id             = fields.UUIDField(primary_key=True)
     name           = fields.CharField(max_length=255, unique=True)
     has_repository = fields.BooleanField(default=False)
     repo_full_name = fields.CharField(max_length=512, null=True, default=None)
@@ -38,7 +38,7 @@ class ProjectModel(Model):
     created_at     = fields.DatetimeField()
     updated_at     = fields.DatetimeField()
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "projects"
 
     @classmethod
@@ -70,12 +70,13 @@ class ProjectModel(Model):
 
 
 class EnvironmentModel(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     project: fields.ForeignKeyRelation[ProjectModel] = fields.ForeignKeyField(
         "models.ProjectModel",
         related_name="environments",
         on_delete=fields.CASCADE,
     )
+    project_id: uuid.UUID
     name = fields.CharField(max_length=255)
     mode           = fields.CharEnumField(EnvironmentMode, max_length=32)
     odoo_version   = fields.CharField(max_length=32)
@@ -89,7 +90,7 @@ class EnvironmentModel(Model):
     created_at = fields.DatetimeField()
     updated_at = fields.DatetimeField()
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "environments"
         unique_together = (("project", "name"),)
 
@@ -132,7 +133,7 @@ class EnvironmentModel(Model):
 
 
 class BackupModel(Model):
-    id = fields.UUIDField(pk=True, default=uuid.uuid4)
+    id = fields.UUIDField(primary_key=True, default=uuid.uuid4)
     environment_id = fields.UUIDField()
     environment_name = fields.CharField(max_length=255)
     project_name = fields.CharField(max_length=255)
@@ -145,7 +146,7 @@ class BackupModel(Model):
     source = fields.CharField(max_length=20, default="manual")
     created_at = fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "backups"
         ordering: ClassVar = ["-created_at"]
 
@@ -167,7 +168,7 @@ class BackupModel(Model):
 
 
 class EnvironmentDeploymentModel(Model):
-    id              = fields.UUIDField(pk=True, default=uuid.uuid4)
+    id              = fields.UUIDField(primary_key=True, default=uuid.uuid4)
     environment_id  = fields.UUIDField()
     revision        = fields.IntField()
     triggered_by    = fields.CharField(max_length=64)
@@ -179,7 +180,7 @@ class EnvironmentDeploymentModel(Model):
     status          = fields.CharField(max_length=32)
     created_at      = fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table    = "environment_deployments"
         ordering: ClassVar = ["-revision"]
 
@@ -202,11 +203,11 @@ class EnvironmentDeploymentModel(Model):
 class ProxyConfigModel(Model):
     """Singleton (id=1) holding the global Traefik proxy config."""
 
-    id = fields.IntField(pk=True)
+    id = fields.IntField(primary_key=True)
     payload = fields.JSONField(default=dict)
     updated_at = fields.DatetimeField(auto_now=True)
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "proxy_config"
 
     @classmethod

@@ -10,6 +10,14 @@ import pygit2
 import pytest
 
 
+def named(url: str) -> Repo:
+    """The repository an address names, for a test that wrote one that names one."""
+    repo = Repo.of(url)
+    assert repo is not None, url
+    return repo
+
+
+
 @pytest.fixture(autouse=True)
 def allow_file_submodules(monkeypatch: pytest.MonkeyPatch) -> None:
     """These fixtures are repositories on this disk, which production never fetches.
@@ -134,19 +142,8 @@ async def test_a_submodule_that_cannot_be_fetched_costs_only_itself(tmp_path: Pa
 def test_a_key_is_found_by_which_repository_it_opens(tmp_path: Path, written: str) -> None:
     """Escrito como se escriba: la clave se guarda y se busca por el repositorio."""
     service = Git(tmp_path, accept_local=True)
-    service.keys.for_repo("acme", Repo.of(written))
+    service.keys.for_repo("acme", named(written))
 
     found = service.keys.of_project("acme")
 
-    assert found[Repo.of("https://github.com/org/lib")].exists()
-
-
-def test_a_key_written_before_they_were_named_by_repository_sigue_encontrandose(tmp_path: Path) -> None:
-    """Nombradas por el hash de la direccion: un servidor antiguo no remigra nada."""
-    service = Git(tmp_path, accept_local=True)
-    antigua = tmp_path / "acme" / "submodule_keys" / "a1b2c3d4e5f6a7b8"
-    antigua.mkdir(parents=True)
-    (antigua / "url.txt").write_text("git@github.com:org/lib.git")
-    (antigua / "id_ed25519").write_text("private")
-
-    assert service.keys.of_project("acme")[Repo.of("https://github.com/org/lib")] == antigua / "id_ed25519"
+    assert found[named("https://github.com/org/lib")].exists()

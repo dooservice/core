@@ -99,4 +99,3 @@ class AgentHeartbeat(msgspec.Struct):
     update_failed:     str = ""
 
 
-AgentResult = JobProgress | JobCompleted | JobFailed

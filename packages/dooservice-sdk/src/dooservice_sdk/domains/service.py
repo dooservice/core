@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from dooservice_db_agent import EnvironmentRepository, ProxyConfigRepository
+from dooservice_db_agent import EnvironmentRepository
 from dooservice_dns import verify_cname_record
 from dooservice_models import (
     CustomDomain,
@@ -26,13 +26,6 @@ from dooservice_models import (
 class DomainService:
     """Reads DNS, never writes it. Resolution needs no credentials."""
 
-    async def sync_primary(self, environment_id: UUID) -> Environment:
-        environment = await EnvironmentRepository.get(environment_id)
-        proxy = await ProxyConfigRepository.get()
-        environment.config.primary_domain = proxy.primary_domain_for(environment.name)
-        environment.config.proxy_network_name = proxy.network_name
-        await EnvironmentRepository.update_config(environment.id, environment.config)
-        return environment
 
     async def set_domain(self, environment_id: UUID, domain: str) -> Environment:
         environment = await EnvironmentRepository.get(environment_id)
@@ -74,9 +67,6 @@ class DomainService:
         await EnvironmentRepository.update_config(environment.id, environment.config)
         return environment
 
-    async def get_domain(self, environment_id: UUID) -> CustomDomain | None:
-        environment = await EnvironmentRepository.get(environment_id)
-        return environment.config.custom_domain
 
     @staticmethod
     def normalize(domain: str) -> str:

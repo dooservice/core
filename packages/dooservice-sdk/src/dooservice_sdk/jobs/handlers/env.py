@@ -19,6 +19,7 @@ from dooservice_protocol import (
 )
 
 from ...environments import modules as addons, odoo_conf
+from ...errors import RepositoryNotLinkedError
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ class ProvisionSupport:
     async def cleanup_failed_provision(ctx: JobContext, env: Environment) -> None:
         try:
             if env.container_id:
-                await ctx.sdk.docker.remove_container(env.container_id, force=True)
+                await ctx.sdk.docker.remove_container(env.container(), force=True)
             await ctx.sdk.environments.remove_pooler(env)
             await ctx.sdk.environments.deprovision_postgres(env)
         except Exception:
@@ -54,11 +55,16 @@ class ProvisionSupport:
         return env
 
     @staticmethod
-    async def clone_repo(ctx: JobContext, env: Environment, repo_full_name: str, branch: str) -> list[str]:
+    async def clone_repo(
+        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None
+    ) -> list[str]:
+        """Clone the project's repository; no branch means the repository's default one."""
         project  = await ProjectRepository.get_by_id(env.project_id)
+        if not repo_full_name:
+            raise RepositoryNotLinkedError(project.name)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        result   = await ctx.sdk.git.fetch.clone(project.name, env.name, repo_url, branch)
+        result   = await ctx.sdk.git.fetch.clone(project.name, env.name, repo_url, branch or "")
         env.branch = branch
         env.commit = result.commit
         odoo_conf.write(
@@ -171,12 +177,12 @@ class EnvRebuild:
         project = await ProjectRepository.get_by_id(env.project_id)
         await EnvironmentRepository.update_runtime_state(env.id, RuntimeState.PROVISIONING)
         try:
-            return await self._rebuild(ctx, env, project)
+            return await self.rebuild(ctx, env, project)
         except Exception:
             await EnvironmentRepository.update_runtime_state(env.id, RuntimeState.FAILED)
             raise
 
-    async def _rebuild(self, ctx: JobContext, env: Environment, project) -> dict:
+    async def rebuild(self, ctx: JobContext, env: Environment, project) -> dict:
         """Start an environment over from an empty database, production with a copy first.
 
         A rebuild drops the database and the filestore. On production that is the
@@ -191,8 +197,8 @@ class EnvRebuild:
             )
         await ctx.progress("Stopping container", 5)
         if env.container_id:
-            await ctx.sdk.docker.stop_container(env.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
-            await ctx.sdk.docker.remove_container(env.container_id, force=True)
+            await ctx.sdk.docker.stop_container(env.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
+            await ctx.sdk.docker.remove_container(env.container(), force=True)
 
         await ctx.progress("Dropping database", 20)
         await ctx.sdk.docker.remove_volume(f"odoo_data_{env.id.hex}")
@@ -229,7 +235,7 @@ class EnvRebuild:
         await ctx.progress("Starting container", 94)
         await ctx.sdk.environments.start_container(env)
 
-        await EnvironmentRepository.update_container_id(env.id, env.container_id)
+        await EnvironmentRepository.update_container_id(env.id, env.container())
         env.start()
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
         return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}

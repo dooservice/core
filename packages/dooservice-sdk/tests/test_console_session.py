@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 import uuid
 
 import msgspec
@@ -24,6 +24,7 @@ from dooservice_sdk.console import (
     EndReason,
     session as session_module,
 )
+from dooservice_sdk.console.target import OperatorTarget
 from dooservice_sdk.errors import ConsoleLimitReachedError, ConsoleNotAllowedError, EnvironmentNotRunningError
 from dooservice_sdk.jobs.handlers.console import ConsoleOpen
 
@@ -275,11 +276,11 @@ async def test_opening_is_answered_before_the_session_is_ready() -> None:
 
     args = ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4()))
 
-    result = await manager.open(args, FakeTarget())
+    result = await manager.open(args, cast("OperatorTarget", FakeTarget()))
 
     assert result == {"accepted": True}
     assert subject("in") in bus.callbacks
-    again = await manager.open(args, FakeTarget())
+    again = await manager.open(args, cast("OperatorTarget", FakeTarget()))
     assert again == {"accepted": True}
     await manager.shutdown()
 
@@ -289,10 +290,10 @@ async def test_a_server_holds_only_so_many_consoles(monkeypatch: pytest.MonkeyPa
     manager = ConsoleManager(AGENT, FakeBus(), FakeDocker())  # type: ignore[arg-type]
     first = ConsoleOpenArgs(session_id="s1", environment_id="e")
     second = ConsoleOpenArgs(session_id="s2", environment_id="e")
-    await manager.open(first, FakeTarget())
+    await manager.open(first, cast("OperatorTarget", FakeTarget()))
 
     with pytest.raises(ConsoleLimitReachedError):
-        await manager.open(second, FakeTarget())
+        await manager.open(second, cast("OperatorTarget", FakeTarget()))
     await manager.shutdown()
 
 

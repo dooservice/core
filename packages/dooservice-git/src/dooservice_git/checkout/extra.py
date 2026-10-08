@@ -19,8 +19,8 @@ import msgspec
 import pygit2
 
 from ..repo import Repo
-from . import probe
 from .layout import Layout
+from .probe import UNREADABLE_ADDRESS, credentials, reason
 
 log = logging.getLogger(__name__)
 
@@ -97,13 +97,13 @@ class ExtraAddons:
         Nobody edits this working copy, so there is nothing to merge.
         """
         if Repo.of(addon.url) is None and not (self.local and addon.url.startswith("file://")):
-            return ExtraAddonResult(addon.url, ok=False, detail=probe.UNREADABLE_ADDRESS)
-        callbacks = probe.credentials(token=token, url=addon.url)
+            return ExtraAddonResult(addon.url, ok=False, detail=UNREADABLE_ADDRESS)
+        callbacks = credentials(token=token, url=addon.url)
         try:
             repository = self.bring_in(target, addon, callbacks)
         except (pygit2.GitError, KeyError, TypeError, ValueError) as error:
             shutil.rmtree(target, ignore_errors=True)
-            return ExtraAddonResult(addon.url, ok=False, detail=probe.reason(error))
+            return ExtraAddonResult(addon.url, ok=False, detail=reason(error))
         return ExtraAddonResult(addon.url, ok=True, commit=str(repository.head.target)[:12])
 
     def bring_in(

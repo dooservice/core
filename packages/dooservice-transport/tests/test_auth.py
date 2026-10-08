@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import ast
 import base64
+import inspect
 import json
 
+from dooservice_transport import agent, credentials, orchestrator
 from dooservice_transport.auth import auth_options
 from dooservice_transport.errors import MissingCredentialsError
 from dooservice_transport.subjects import agent_inbox_prefix
+import nkeys
 import pytest
 
 
@@ -27,8 +31,6 @@ def test_connecting_without_credentials_is_refused_here() -> None:
 def test_the_credentials_path_is_actually_importable() -> None:
     """nats-py imports nkeys lazily, so a missing dependency only surfaces at
     connect time — and in a frozen binary, on a server, with no way to install it."""
-    import nkeys
-
     assert hasattr(nkeys, "from_seed")
 
 
@@ -47,16 +49,10 @@ def test_every_transport_calls_auth_the_way_it_is_declared() -> None:
     1 positional argument but 3 were given", and the only place that was visible was
     journalctl on the machine.
     """
-    import ast
-    import inspect
-    from pathlib import Path
-
-    from dooservice_transport import agent, orchestrator
-
     expected = len(inspect.signature(auth_options).parameters)
 
     for module in (agent, orchestrator):
-        tree = ast.parse(Path(module.__file__).read_text())
+        tree = ast.parse(inspect.getsource(module))
         calls = [
             node
             for node in ast.walk(tree)
@@ -75,16 +71,14 @@ def test_every_transport_calls_auth_the_way_it_is_declared() -> None:
 
 def test_possession_is_proved_with_the_seed_and_not_the_jwt() -> None:
     """The JWT travels in every connection; only the seed's holder can sign the moment."""
-    from dooservice_transport import credentials
-    import nkeys
-
-    user = nkeys.from_seed(b"SUAMLK2ZNL35WSMW37E7UD4VZ7ELPKW7DHC3BWBSD2GCZ7IUQQXZIORRBU")
+    seed = b"SUAMLK2ZNL35WSMW37E7UD4VZ7ELPKW7DHC3BWBSD2GCZ7IUQQXZIORRBU"
+    user = nkeys.from_seed(seed)
     header = base64.urlsafe_b64encode(b'{"alg":"ed25519-nkey"}').decode().rstrip("=")
     body = base64.urlsafe_b64encode(
-        json.dumps({"sub": user.public_key.decode(), "name": "agent-vps-1"}).encode()
+        json.dumps({"sub": user.public_key.decode(), "name": "agent-vps-1"}).encode()  # pyright: ignore[reportAttributeAccessIssue]
     ).decode().rstrip("=")
     jwt = f"{header}.{body}.signature"
-    document = credentials.render(jwt, user.seed.decode())
+    document = credentials.render(jwt, seed.decode())
 
     proof = credentials.prove_possession(document, 1790000000)
 

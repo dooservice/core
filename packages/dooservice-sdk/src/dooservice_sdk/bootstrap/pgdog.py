@@ -127,15 +127,15 @@ class PgDogConfig:
         self.backend_port         = backend_port
         self.default_pool_size    = default_pool_size
         self.maintenance_pool_size = maintenance_pool_size
-        self._pgdog_toml = config_dir / "pgdog.toml"
-        self._users_toml = config_dir / "users.toml"
+        self.pgdog_toml = config_dir / "pgdog.toml"
+        self.users_toml = config_dir / "users.toml"
 
     @staticmethod
-    def _load(path: Path):
+    def load(path: Path):
         return parse(path.read_text()) if path.exists() else document()
 
     @staticmethod
-    def _save(path: Path, data) -> None:
+    def save(path: Path, data) -> None:
         path.write_text(dumps(data))
 
     def pool_size_for_workers(self, workers: int) -> int:
@@ -154,7 +154,7 @@ class PgDogConfig:
         return max(self.default_pool_size, workers * 2 + 10)
 
     def set_user_pool_size(self, users_doc, user: str, db_name: str, pool_size: int) -> None:
-        for entry in self._aot(users_doc, "users"):
+        for entry in self.aot(users_doc, "users"):
             if entry.get("name") == user and entry.get("database") == db_name:
                 entry["pool_size"] = pool_size
                 return
@@ -162,8 +162,8 @@ class PgDogConfig:
     async def add_database(self, database: str, user: str, password: str, workers: int = 1) -> None:
         tenant_pool = self.pool_size_for_workers(workers)
 
-        config = self._load(self._pgdog_toml)
-        databases = self._aot(config, "databases")
+        config = self.load(self.pgdog_toml)
+        databases = self.aot(config, "databases")
         existing_db_names = {item.get("name") for item in databases}
         for db_name in (database, "postgres"):
             if db_name in existing_db_names:
@@ -173,8 +173,8 @@ class PgDogConfig:
             entry["host"] = self.backend_host
             entry["port"] = self.backend_port
             databases.append(entry)
-        users = self._load(self._users_toml)
-        user_entries = self._aot(users, "users")
+        users = self.load(self.users_toml)
+        user_entries = self.aot(users, "users")
         existing_user_keys = {(item.get("name"), item.get("database")) for item in user_entries}
         for db_name in (database, "postgres"):
             pool = tenant_pool if db_name == database else self.maintenance_pool_size
@@ -187,72 +187,50 @@ class PgDogConfig:
             entry["password"]  = password
             entry["pool_size"] = pool
             user_entries.append(entry)
-        self._save(self._users_toml, users)
-        self._save(self._pgdog_toml, config)
-        await self._reload()
+        self.save(self.users_toml, users)
+        self.save(self.pgdog_toml, config)
+        await self.reload()
 
     async def remove_database(self, database: str, user: str) -> None:
-        config = self._load(self._pgdog_toml)
-        kept_dbs = [item for item in self._aot(config, "databases") if item.get("name") != database]
-        config["databases"] = aot()
+        config = self.load(self.pgdog_toml)
+        kept_dbs = [item for item in self.aot(config, "databases") if item.get("name") != database]
+        databases = aot()
         for item in kept_dbs:
-            config["databases"].append(item)
+            databases.append(item)
+        config["databases"] = databases
 
-        users = self._load(self._users_toml)
+        users = self.load(self.users_toml)
         kept_users = [
             item
-            for item in self._aot(users, "users")
+            for item in self.aot(users, "users")
             if item.get("database") != database
             and not (item.get("name") == user and item.get("database") == "postgres")
         ]
-        users["users"] = aot()
+        user_entries = aot()
         for item in kept_users:
-            users["users"].append(item)
-        self._save(self._users_toml, users)
-        self._save(self._pgdog_toml, config)
-        await self._reload()
+            user_entries.append(item)
+        users["users"] = user_entries
+        self.save(self.users_toml, users)
+        self.save(self.pgdog_toml, config)
+        await self.reload()
 
-    async def add_reader(self, database: str, user: str, password: str, pool_size: int) -> None:
-        """A second user on a database that already has its own, for reading only.
-
-        Nothing is written or reloaded when the entry is already there as asked: this runs
-        before every AI turn, and a reload is not free for the connections it touches.
-        """
-        users = self._load(self._users_toml)
-        user_entries = self._aot(users, "users")
-        for item in user_entries:
-            if item.get("name") == user and item.get("database") == database:
-                if item.get("password") == password and item.get("pool_size") == pool_size:
-                    return
-                item["password"] = password
-                item["pool_size"] = pool_size
-                break
-        else:
-            entry = table()
-            entry["name"]      = user
-            entry["database"]  = database
-            entry["password"]  = password
-            entry["pool_size"] = pool_size
-            user_entries.append(entry)
-        self._save(self._users_toml, users)
-        await self._reload()
 
     async def update_pool_size(self, database: str, user: str, workers: int) -> None:
         """Recalculate and apply pool_size after a worker count change."""
         tenant_pool = self.pool_size_for_workers(workers)
-        users = self._load(self._users_toml)
+        users = self.load(self.users_toml)
         self.set_user_pool_size(users, user, database, tenant_pool)
         self.set_user_pool_size(users, user, "postgres", self.maintenance_pool_size)
-        self._save(self._users_toml, users)
-        await self._reload()
+        self.save(self.users_toml, users)
+        await self.reload()
 
     @staticmethod
-    def _aot(doc, key: str):
+    def aot(doc, key: str):
         if key not in doc:
             doc[key] = aot()
         return doc[key]
 
-    async def _reload(self) -> None:
+    async def reload(self) -> None:
         try:
             await self.docker.run_command(PGDOG_CONTAINER_NAME, ["kill", "-HUP", "1"])
         except NotFound:

@@ -5,9 +5,6 @@ class S3Error(Exception):
     pass
 
 
-class S3BucketError(S3Error):
-    def __init__(self, bucket: str) -> None:
-        super().__init__(f"Failed to access or create bucket '{bucket}'")
 
 
 class S3UploadError(S3Error):

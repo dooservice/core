@@ -105,6 +105,7 @@ class ControlServer:
 
     async def accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         task = asyncio.current_task()
+        assert task is not None, "asyncio runs each connection in its own task"
         self.connections.add(task)
         try:
             await self.serve(reader, writer)

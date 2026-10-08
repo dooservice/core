@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest import mock
 
 from dooservice_git import Repo
@@ -17,6 +18,14 @@ from dooservice_git.checkout.probe import Refs, RepoAccess, RepoProbe, credentia
 from dooservice_git.errors import ProjectKeyMissingError, RepositoryNotReadError
 import pygit2
 import pytest
+
+
+def named(url: str) -> Repo:
+    """The repository an address names, for a test that wrote one that names one."""
+    repo = Repo.of(url)
+    assert repo is not None, url
+    return repo
+
 
 
 def test_a_token_and_a_key_are_objects_rather_than_strings_on_a_command_line() -> None:
@@ -46,8 +55,9 @@ async def test_an_address_nobody_accepts_is_refused_without_reaching_the_network
     assert "git@host:owner/repo" in answer.detail
 
 
-def ref(name: str, symref_target: str | None = None) -> SimpleNamespace:
-    return SimpleNamespace(name=name, symref_target=symref_target)
+def ref(name: str, symref_target: str | None = None) -> pygit2.remotes.RemoteHead:
+    """What `ls_remotes` hands back, carrying only the two fields `Refs` reads."""
+    return cast("pygit2.remotes.RemoteHead", SimpleNamespace(name=name, symref_target=symref_target))
 
 
 REFS = [
@@ -109,7 +119,7 @@ def test_a_key_says_which_project_it_belongs_to(tmp_path: Path) -> None:
     service = Git(tmp_path)
 
     project = service.keys.for_project("acme")
-    submodule = service.keys.for_repo("acme", Repo.of("git@github.com:acme/mine.git"))
+    submodule = service.keys.for_repo("acme", named("git@github.com:acme/mine.git"))
 
     assert project["public_key"].endswith("dooservice-acme-deploy")
     assert submodule["public_key"].endswith("dooservice-acme-deploy")

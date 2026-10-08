@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from typing import cast
 
 import docker
 from docker.errors import ImageNotFound, NotFound
@@ -48,7 +49,7 @@ class DockerClient:
     async def create_container(self, spec: ContainerSpec) -> str:
         kwargs = container_spec_to_kwargs(spec)
         container = await asyncio.to_thread(self.docker.containers.create, **kwargs)
-        return container.id
+        return container.attrs["Id"]
 
     async def start_container(self, container_id: str) -> None:
         container = await self.fetch_container(container_id)
@@ -114,8 +115,8 @@ class DockerClient:
         container = await self.fetch_container(container_id)
         result = await asyncio.to_thread(container.exec_run, command)
         return ExecResult(
-            exit_code=result.exit_code,
-            output=result.output.decode("utf-8", errors="replace"),
+            exit_code=cast("int", result.exit_code),
+            output=cast("bytes", result.output).decode("utf-8", errors="replace"),
         )
 
     async def run_ephemeral(
@@ -247,12 +248,12 @@ class DockerClient:
             privileged=False,
             init=False,
         )
-        return container.id
+        return container.attrs["Id"]
 
     async def find_containers(self, label: str) -> list[tuple[str, dict[str, str]]]:
         """Every container carrying a label, running or not, with all its labels."""
         found = await asyncio.to_thread(self.docker.containers.list, all=True, filters={"label": label})
-        return [(container.id, dict(container.labels)) for container in found]
+        return [(container.attrs["Id"], dict(container.labels)) for container in found]
 
     async def read_logs(self, container_id: str, tail: int = 100) -> str:
         container = await self.fetch_container(container_id)
@@ -262,17 +263,12 @@ class DockerClient:
     async def fetch_container(self, container_id: str) -> Container:
         return await asyncio.to_thread(self.docker.containers.get, container_id)
 
-    async def wait_container(self, container_id: str) -> int:
-        """Block until the container's process exits, and return its exit code."""
-        container = await self.fetch_container(container_id)
-        result = await asyncio.to_thread(container.wait)
-        return int(result.get("StatusCode", -1))
 
     async def inspect_container(self, container_id: str) -> ContainerInfo:
         container = await self.fetch_container(container_id)
         return ContainerInfo(
-            id=container.id,
-            name=container.name,
+            id=container.attrs["Id"],
+            name=container.attrs["Name"].lstrip("/"),
             image=container.image.tags[0] if container.image and container.image.tags else "",
             state=ContainerState(container.status),
             status=container.status,

@@ -15,6 +15,8 @@ from pathlib import Path
 import re
 
 from dooservice_git.checkout import Fetched, Git
+from dooservice_git.errors import UnreadableAddressError
+import pytest
 
 import dooservice_db_agent
 
@@ -126,3 +128,12 @@ def test_every_field_a_job_reads_off_a_git_result_is_a_field_that_exists() -> No
 
     assert missing == [], f"los trabajos leen campos que no existen: {missing}"
     assert leads_somewhere(git, "fetch.clone"), "y las llamadas que mira siguen existiendo"
+
+
+async def test_a_clone_refuses_an_address_before_reaching_git(tmp_path: Path) -> None:
+    """Nothing reaches pygit2 when the address names no repository: `ext::` would run a shell."""
+    service = Git(tmp_path).fetch
+
+    with pytest.raises(UnreadableAddressError):
+        await service.clone("acme", "dev", "ext::sh -c evil", "main")
+    assert not (tmp_path / "acme").exists()

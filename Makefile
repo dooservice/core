@@ -45,7 +45,7 @@ format-check: ## Check formatting without changes
 typecheck: ## Run basedpyright
 	$(UV) run basedpyright packages/
 
-check: lint format-check ## Lint + format check
+check: lint typecheck test ## Lint, types and tests, as the release runs them
 
 bump-patch: ## Bump patch version (1.0.0 → 1.0.1) and release
 	@CURRENT=$(CURRENT_VERSION) ; \

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from typing import Any
 
 from dooservice_transport.errors import ReleaseSignatureError
 from dooservice_transport.releases import AgentBinary, AgentVersion, ReleaseManifest, ReleaseSignature
@@ -14,8 +15,8 @@ def keypair() -> tuple[str, str]:
     return base64.b64encode(bytes(key)).decode(), base64.b64encode(bytes(key.verify_key)).decode()
 
 
-def manifest(**fields: object) -> bytes:
-    defaults: dict[str, object] = {
+def manifest(**fields: Any) -> bytes:
+    defaults: dict[str, Any] = {
         "version": "1.85.0",
         "binaries": {"linux-amd64": AgentBinary(path="agent/1.85.0/dooservice-agent", sha256="ab" * 32)},
     }

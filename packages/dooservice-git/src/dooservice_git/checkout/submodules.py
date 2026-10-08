@@ -69,7 +69,7 @@ class Submodules:
         for submodule in repo.submodules:
             url = submodule.url or ""
             named = Repo.of(url)
-            if not self.fetchable(url) or (only is not None and named != only):
+            if not submodule.path or not self.fetchable(url) or (only is not None and named != only):
                 continue
             key = keys.get(named, self.where.project_key_path(project_name)) if named else None
             try:
@@ -115,7 +115,7 @@ class Submodules:
                 "commit": commit_of(repository / submodule.path),
             }
             for submodule in repo.submodules
-            if submodule.url
+            if submodule.url and submodule.path
         ]
 
 

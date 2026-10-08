@@ -13,6 +13,7 @@ from .bootstrap import Bootstrap, PgDogConfig, PostgresProvisioning
 from .config import Config
 from .domains import DomainService
 from .environments import EnvironmentService
+from .errors import SdkNotOpenError
 from .health import DatabaseHealth
 from .projects import ProjectService
 from .proxy import ProxyService
@@ -20,33 +21,48 @@ from .tunnel import TunnelService
 from .usage import UsageCollector
 
 
+class OpenServices:
+    """What exists only between entering the SDK and leaving it: they need Docker and the database."""
+
+    def __init__(
+        self, docker: DockerClient, pgdog: PgDogConfig, pg: PostgresProvisioning, bootstrap: Bootstrap
+    ) -> None:
+        self.docker = docker
+        self.pgdog = pgdog
+        self.pg = pg
+        self.bootstrap = bootstrap
+
+
 class DooServiceSDK:
     def __init__(self, config: Config) -> None:
-        self._config = config
-        self._docker: DockerClient | None = None
-        self._usage: UsageCollector | None = None
-        self._pgdog: PgDogConfig | None = None
-        self._pg: PostgresProvisioning | None = None
-        self._bootstrap: Bootstrap | None = None
+        self.agent_config = config
+        self.open_services: OpenServices | None = None
+        self.usage_collector: UsageCollector | None = None
 
     @classmethod
     def from_env(cls) -> DooServiceSDK:
         return cls(Config.from_env())
 
     async def __aenter__(self) -> DooServiceSDK:
-        await self._open()
+        await self.open()
         return self
 
     async def __aexit__(self, *_) -> None:
-        await self._close()
+        await self.close()
+
+    @property
+    def services(self) -> OpenServices:
+        if self.open_services is None:
+            raise SdkNotOpenError()
+        return self.open_services
 
     @property
     def config(self) -> Config:
-        return self._config
+        return self.agent_config
 
     @property
     def bootstrap(self) -> Bootstrap:
-        return self._bootstrap
+        return self.services.bootstrap
 
     @property
     def tunnel(self) -> TunnelService:
@@ -55,15 +71,15 @@ class DooServiceSDK:
         Built per call like the other stateless services: it owns a file and a
         network interface, and holding one would only mean holding a path.
         """
-        return TunnelService(self._config.data_dir)
+        return TunnelService(self.agent_config.data_dir)
 
     @property
     def projects(self) -> ProjectService:
-        return ProjectService(self._config.projects_dir)
+        return ProjectService(self.agent_config.projects_dir)
 
     @property
     def environments(self) -> EnvironmentService:
-        return EnvironmentService(self._docker, self._pgdog, self._pg, self._config.projects_dir)
+        return EnvironmentService(self.docker, self.pgdog, self.services.pg, self.agent_config.projects_dir)
 
     @property
     def backups(self) -> BackupService:
@@ -73,23 +89,23 @@ class DooServiceSDK:
         URLs and uploads with those. A server with no orchestrator to ask keeps its
         backups on its own disk.
         """
-        storage = OrchestratorStorage(self._config.orchestrator_url, self._config.nats_creds_path)
-        return BackupService(self._docker, self._config.projects_dir, storage)
+        storage = OrchestratorStorage(self.agent_config.orchestrator_url, self.agent_config.nats_creds_path)
+        return BackupService(self.docker, self.agent_config.projects_dir, storage)
 
     @property
     def health(self) -> DatabaseHealth:
         """Read-only inspection of an environment's database. Holds nothing, so it is
         built per call rather than cached like the collector, which keeps gauges."""
-        return DatabaseHealth(self._docker)
+        return DatabaseHealth(self.docker)
 
     @property
     def usage(self) -> UsageCollector:
         """Held rather than rebuilt, unlike the services above: it carries the cached
         measurements, and a fresh one every heartbeat would re-walk every filestore
         once a minute."""
-        if self._usage is None:
-            self._usage = UsageCollector(self._docker)
-        return self._usage
+        if self.usage_collector is None:
+            self.usage_collector = UsageCollector(self.docker)
+        return self.usage_collector
 
     @property
     def proxy(self) -> ProxyService:
@@ -102,32 +118,31 @@ class DooServiceSDK:
     @property
     def git(self) -> Git:
         """Everything this server does with git, for this agent's projects directory."""
-        return Git(self._config.projects_dir)
+        return Git(self.agent_config.projects_dir)
 
     @property
     def docker(self) -> DockerClient:
-        return self._docker
+        return self.services.docker
 
     @property
     def pgdog(self) -> PgDogConfig:
-        return self._pgdog
+        return self.services.pgdog
 
-    async def _open(self) -> None:
-        self._config.db_path.parent.mkdir(parents=True, exist_ok=True)
-        await init_db(f"sqlite://{self._config.db_path}")
-        self._docker = DockerClient(docker_sdk.from_env())
-        self._pgdog = PgDogConfig(
-            self._docker,
-            self._config.pgdog_config_dir,
-            default_pool_size=self._config.pgdog.default_pool_size,
-            maintenance_pool_size=self._config.pgdog.maintenance_pool_size,
+    async def open(self) -> None:
+        self.agent_config.db_path.parent.mkdir(parents=True, exist_ok=True)
+        await init_db(f"sqlite://{self.agent_config.db_path}")
+        docker = DockerClient(docker_sdk.from_env())
+        pgdog = PgDogConfig(
+            docker,
+            self.agent_config.pgdog_config_dir,
+            default_pool_size=self.agent_config.pgdog.default_pool_size,
+            maintenance_pool_size=self.agent_config.pgdog.maintenance_pool_size,
         )
-        self._pg = PostgresProvisioning(self._docker)
-
         proxy_config = await ProxyConfigRepository.get_or_default()
-        self._bootstrap = Bootstrap(self._docker, self._config, proxy_config)
+        bootstrap = Bootstrap(docker, self.agent_config, proxy_config)
+        self.open_services = OpenServices(docker, pgdog, PostgresProvisioning(docker), bootstrap)
 
-    async def _close(self) -> None:
-        if self._docker:
-            self._docker.close()
+    async def close(self) -> None:
+        if self.open_services is not None:
+            self.open_services.docker.close()
         await close_db()

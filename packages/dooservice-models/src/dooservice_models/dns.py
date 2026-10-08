@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from enum import StrEnum
 
 import msgspec
 
@@ -77,9 +76,6 @@ AnyDnsProvider = (
 )
 
 
-class DnsRecordType(StrEnum):
-    A = "A"
-    CNAME = "CNAME"
 
 
 class DomainVerificationResult(msgspec.Struct):

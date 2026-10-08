@@ -48,12 +48,12 @@ class BackupService:
         projects_dir: Path,
         storage: OrchestratorStorage | None = None,
     ) -> None:
-        self._docker = docker
-        self._projects_dir = projects_dir
-        self._storage = storage
+        self.docker = docker
+        self.projects_dir = projects_dir
+        self.storage = storage
 
     def backups_dir(self, project_name: str, env_name: str) -> Path:
-        return self._projects_dir / project_name / env_name / "backups"
+        return self.projects_dir / project_name / env_name / "backups"
 
     async def create(
         self,
@@ -86,7 +86,7 @@ class BackupService:
         await BackupRepository.save(backup)
 
         try:
-            result = await self._docker.run_ephemeral(
+            result = await self.docker.run_ephemeral(
                 image=f"{ODOO_IMAGE}:{environment.odoo_version}",
                 command=odoo.build_dump_cmd(
                     environment,
@@ -140,10 +140,10 @@ class BackupService:
         alternative. If none answer the file stays here, which is where every backup
         lived before there was anywhere else to put one.
         """
-        if self._storage is None:
+        if self.storage is None:
             return filename, StorageType.LOCAL
 
-        plans = await self._storage.plan_upload(
+        plans = await self.storage.plan_upload(
             str(backup.id), str(environment.id), backup.project_name, environment.name, filename, size
         )
         if not plans:
@@ -153,7 +153,7 @@ class BackupService:
         stored = 0
         for plan in plans:
             plan["backup_id"] = str(backup.id)
-            if await self._storage.upload(local_path, plan):
+            if await self.storage.upload(local_path, plan):
                 stored += 1
 
         if stored == 0:
@@ -186,10 +186,10 @@ class BackupService:
         host_dir.mkdir(parents=True, exist_ok=True)
         fetched = backup.storage_type == StorageType.S3
         if fetched:
-            if self._storage is None:
+            if self.storage is None:
                 raise RestoreFailedError("this server has nowhere to fetch stored backups from")
             local_path = host_dir / backup.filename.split("/")[-1]
-            if not await self._storage.download(str(backup.id), local_path):
+            if not await self.storage.download(str(backup.id), local_path):
                 local_path.unlink(missing_ok=True)
                 raise RestoreFailedError("could not fetch that backup from where it is stored")
         else:
@@ -229,9 +229,9 @@ class BackupService:
         command = odoo.build_load_cmd(environment, container_path)
         if backup.backup_type == BackupType.DATABASE:
             command = odoo.keeping_the_filestore(environment, command)
-        await self._docker.stop_container(environment.container_id)
+        await self.docker.stop_container(environment.container())
         try:
-            result = await self._docker.run_ephemeral(
+            result = await self.docker.run_ephemeral(
                 image=f"{ODOO_IMAGE}:{environment.odoo_version}",
                 command=command,
                 network=DOOSERVICE_NETWORK_NAME,
@@ -241,7 +241,7 @@ class BackupService:
                 },
             )
         finally:
-            await self._docker.start_container(environment.container_id)
+            await self.docker.start_container(environment.container())
         if result.exit_code != 0:
             raise RestoreFailedError(result.output.strip())
 
@@ -308,8 +308,8 @@ class BackupService:
         if backup.storage_type == StorageType.LOCAL:
             host_dir = self.backups_dir(project_name, backup.environment_name)
             (host_dir / backup.filename).unlink(missing_ok=True)
-        elif self._storage is not None:
-            await self._storage.forget(str(backup.id))
+        elif self.storage is not None:
+            await self.storage.forget(str(backup.id))
 
     async def register_uploaded(
         self,

@@ -59,12 +59,7 @@ class Keys:
             shutil.rmtree(key_dir)
 
     def of_project(self, project_name: str) -> dict[Repo, Path]:
-        """Every repository key on this disk, by the repository it opens.
-
-        Directories written before keys were named by repository carry the address they
-        were made for in `url.txt`; the ones written since carry the repository in
-        `repo.txt`. Both are read, so an upgrade needs nothing done to a server.
-        """
+        """Every repository key on this disk, by the repository it opens."""
         keys_dir = self.layout.keys_dir(project_name)
         if not keys_dir.exists():
             return {}
@@ -78,14 +73,11 @@ class Keys:
 
     @staticmethod
     def repo_of(key_dir: Path) -> Repo | None:
-        for name in ("repo.txt", "url.txt"):
-            written = key_dir / name
-            if written.exists():
-                return Repo.of(written.read_text().strip())
-        return None
+        written = key_dir / "repo.txt"
+        return Repo.of(written.read_text().strip()) if written.exists() else None
 
     def directories_of(self, project_name: str, repo: Repo) -> list[Path]:
-        """Every directory holding a key for this repository, old naming included."""
+        """Every directory holding a key for this repository."""
         keys_dir = self.layout.keys_dir(project_name)
         if not keys_dir.exists():
             return []

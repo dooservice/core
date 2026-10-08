@@ -21,6 +21,13 @@ class EnvironmentNotFoundError(NotFoundError):
         super().__init__(f"environment '{identifier}' not found" if identifier else "environment not found")
 
 
+class EnvironmentWithoutContainerError(NotFoundError):
+    """Asked to act on a container an environment does not have yet, or no longer has."""
+
+    def __init__(self, environment_name: str) -> None:
+        super().__init__(f"environment '{environment_name}' has no container: provision or rebuild it first")
+
+
 class ProjectNameAlreadyExistsError(ConflictError):
     def __init__(self, name: str = "") -> None:
         super().__init__(f"project '{name}' already exists" if name else "project already exists")

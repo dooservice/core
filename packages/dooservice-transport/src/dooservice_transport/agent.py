@@ -8,6 +8,8 @@ from typing import Any
 
 import msgspec
 import nats
+from nats.aio.client import Client as NatsClient
+from nats.aio.msg import Msg
 import nats.js
 
 from . import credentials, subjects
@@ -45,7 +47,7 @@ class AgentTransport:
         self.server_ip         = server_ip
         self.creds_path   = creds_path
         self.inbox_prefix = inbox_prefix
-        self.nc: nats.NATS | None                = None
+        self.nc: NatsClient | None                = None
         self.js: nats.js.JetStreamContext | None  = None
         self.connected_jwt: str                   = ""
 
@@ -59,9 +61,9 @@ class AgentTransport:
             **options,
             reconnect_time_wait=2,
             max_reconnect_attempts=-1,
-            error_cb=self._on_error,
-            disconnected_cb=self._on_disconnect,
-            reconnected_cb=self._on_reconnect,
+            error_cb=self.on_error,
+            disconnected_cb=self.on_disconnect,
+            reconnected_cb=self.on_reconnect,
         )
         self.nc = nc
         self.js = nc.jetstream()
@@ -97,14 +99,14 @@ class AgentTransport:
 
         pending_jobs: set[asyncio.Task] = set()
 
-        async def on_async_job(msg: nats.Msg) -> None:
+        async def on_async_job(msg: Msg) -> None:
             job = msgspec.json.decode(msg.data, type=JobSubmit)
             await msg.ack()
             task = asyncio.create_task(async_handler(job))
             pending_jobs.add(task)
             task.add_done_callback(pending_jobs.discard)
 
-        async def answer_query(msg: nats.Msg) -> None:
+        async def answer_query(msg: Msg) -> None:
             query = msgspec.json.decode(msg.data, type=QueryRequest)
             try:
                 data = await sync_handler(query.kind, query.args)
@@ -112,7 +114,7 @@ class AgentTransport:
             except Exception as error:
                 await msg.respond(msgspec.json.encode(QueryResponse(ok=False, error=str(error))))
 
-        async def on_sync_query(msg: nats.Msg) -> None:
+        async def on_sync_query(msg: Msg) -> None:
             """Each query in its own task.
 
             The client runs one subscription's callbacks one after another, so awaiting
@@ -191,12 +193,12 @@ class AgentTransport:
             )),
         )
 
-    async def _on_error(self, error: Exception) -> None:
+    async def on_error(self, error: Exception) -> None:
         log.error("NATS error on agent %s: %s", self.agent_id, error)
 
-    async def _on_disconnect(self) -> None:
+    async def on_disconnect(self) -> None:
         log.warning("Agent %s disconnected from NATS", self.agent_id)
 
-    async def _on_reconnect(self) -> None:
+    async def on_reconnect(self) -> None:
         self.remember_identity()
         log.info("Agent %s reconnected to NATS", self.agent_id)

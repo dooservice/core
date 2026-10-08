@@ -20,7 +20,7 @@ from dooservice_docker import DockerClient
 from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
 from dooservice_protocol import ConsoleOpenArgs
 
-from ..errors import ConsoleLimitReachedError
+from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
 from .control import ControlServer
 from .holds import EnvironmentHolds
 from .images import OperatorImages
@@ -62,16 +62,26 @@ class ConsoleManager:
     def serves_operators(self) -> bool:
         return self.consoles_dir is not None and self.images is not None
 
+    def operator_images(self) -> OperatorImages:
+        if self.images is None:
+            raise ConsolesUnavailableError()
+        return self.images
+
+    def sessions_dir(self) -> Path:
+        if self.consoles_dir is None:
+            raise ConsolesUnavailableError()
+        return self.consoles_dir
+
     def capabilities(self) -> list[str]:
         """`console/1`, and one `operator/{version}` for each operator image on this server."""
         if not self.serves_operators:
             return [CAPABILITY]
-        return [CAPABILITY, *self.images.capabilities()]
+        return [CAPABILITY, *self.operator_images().capabilities()]
 
     def operator_target(
         self, args: ConsoleOpenArgs, workspace: OperatorWorkspace, remote_url: str | None,
     ) -> OperatorTarget:
-        control_dir = self.consoles_dir / args.session_id
+        control_dir = self.sessions_dir() / args.session_id
         control = ControlServer(
             control_dir / OPERATOR_CONTROL_SOCKET,
             args.session_id,

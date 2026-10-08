@@ -129,9 +129,6 @@ class BackupRestoreArgs(msgspec.Struct):
     backup_id: str
 
 
-class BackupDownloadUrlArgs(msgspec.Struct):
-    backup_id:  str
-    expires_in: int = 3600
 
 
 class MultipartPart(msgspec.Struct):
@@ -139,10 +136,6 @@ class MultipartPart(msgspec.Struct):
     ETag:       str
 
 
-class BackupMultipartUrlArgs(msgspec.Struct):
-    environment_id: str
-    file_size:      int
-    expires_in:     int = 3600
 
 
 class BackupMultipartCompleteArgs(msgspec.Struct):
@@ -209,18 +202,6 @@ class DomainVerifyArgs(msgspec.Struct):
     environment_id: str
 
 
-class AiAccount(msgspec.Struct):
-    """Whose account the model is asked with, and which model.
-
-    It travels with the job and is never written down on the server: the key belongs to
-    the organization that pays for the tokens, and a copy of it on every machine that runs
-    an environment is a copy nobody asked for. The agent holds it for the length of one
-    turn, inside the container that talks to the provider.
-    """
-
-    provider: str = "anthropic"
-    api_key:  str = ""
-    model:    str = ""
 
 
 class EnvLogsArgs(msgspec.Struct):
@@ -280,7 +261,6 @@ class ProxyConfigureArgs(msgspec.Struct):
     tls_mode:          str       = "acme_http"
 
 
-TLS_MODES = ("acme_http", "supplied", "none")
 
 
 class ProxyCertificateRequestArgs(msgspec.Struct):
@@ -445,19 +425,5 @@ class TunnelConnectArgs(msgspec.Struct):
     tunnel_ip:        str
 
 
-class TunnelConfigureArgs(msgspec.Struct):
-    """Told to a relay: one server, and the names it answers for.
-
-    Sent again in full whenever the names change, and again when a relay is
-    being repaired, so applying it twice has to leave the same machine.
-    """
-
-    public_key: str
-    tunnel_ip:  str
-    hostnames:  list[str] = msgspec.field(default_factory=list)
 
 
-class TunnelForgetArgs(msgspec.Struct):
-    """Told to a relay when a server stops being carried through it."""
-
-    public_key: str

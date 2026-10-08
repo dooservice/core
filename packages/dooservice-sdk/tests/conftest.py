@@ -8,6 +8,7 @@ docker marker is selected.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import suppress
 import os
 from pathlib import Path
@@ -123,7 +124,7 @@ class Odoo19:
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
-async def odoo() -> Odoo19:
+async def odoo() -> AsyncIterator[Odoo19]:
     instance = Odoo19()
     await instance.start()
     yield instance

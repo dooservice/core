@@ -12,10 +12,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 import uuid
 
 import pytest
 
+from dooservice_docker import DockerClient
 from dooservice_models import (
     ODOO_ADDONS_DIR,
     ODOO_EXTRA_ADDONS_DIR,
@@ -25,6 +27,7 @@ from dooservice_models import (
     Project,
     ProxyConfig,
 )
+from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
 from dooservice_sdk.environments import service as service_module
 from dooservice_sdk.environments.odoo_conf import read_addons_path
 from dooservice_sdk.environments.service import EnvironmentService
@@ -114,7 +117,12 @@ def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     (env_dir / "extra-addons" / "ventas" / "__manifest__.py").write_text("{}")
 
     def servicio(docker: DockerDoble) -> EnvironmentService:
-        return EnvironmentService(docker, pgdog=None, pg=None, projects_dir=tmp_path)
+        return EnvironmentService(
+            cast("DockerClient", docker),
+            pgdog=cast("PgDogConfig", None),
+            pg=cast("PostgresProvisioning", None),
+            projects_dir=tmp_path,
+        )
 
     return SimpleNamespace(
         project=project,

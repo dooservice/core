@@ -8,6 +8,8 @@ picks one.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from dooservice_sdk.bridge.runtime.verbs import Limits, VerbError, VerbTable
@@ -127,7 +129,8 @@ def taxes() -> FakeModel:
     )
 
 
-def bridge(mode: str, models: dict[str, FakeModel], **limits):
+def bridge(mode: str, models: dict[str, FakeModel], **limits) -> tuple[Any, dict]:
+    """The verbs of the mode asked for, which is why they are not typed as the read ones."""
     settings = Limits(
         max_rows=limits.get("max_rows", 200),
         max_groups=limits.get("max_groups", 100),

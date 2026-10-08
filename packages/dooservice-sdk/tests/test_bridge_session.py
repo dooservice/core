@@ -9,9 +9,11 @@ not be used again as if it were fine.
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import pytest
 
+from dooservice_docker import DockerClient
 from dooservice_models import BRIDGE_DIR
 from dooservice_sdk.bridge import BridgeMode, BridgeSession, BridgeSpec, FrameReader
 from dooservice_sdk.errors import (
@@ -104,7 +106,7 @@ def spec(mode: BridgeMode = BridgeMode.READ) -> BridgeSpec:
 async def opened(answers: dict | None = None, greeting: dict | None = GREETING):
     stream = FakeStream(answers, greeting)
     docker = FakeDocker(stream)
-    session = await BridgeSession.start(docker, spec())
+    session = await BridgeSession.start(cast("DockerClient", docker), spec())
     return session, docker, stream
 
 
@@ -186,7 +188,7 @@ async def test_a_bridge_that_never_greets_is_not_left_running() -> None:
     docker = FakeDocker(stream)
 
     with pytest.raises(BridgeStartFailedError):
-        await BridgeSession.start(docker, spec())
+        await BridgeSession.start(cast("DockerClient", docker), spec())
 
     assert docker.removed == ["container-1"]
 
@@ -223,7 +225,7 @@ async def test_a_traceback_on_the_other_stream_does_not_corrupt_an_answer() -> N
     )
     docker = FakeDocker(stream)
 
-    session = await BridgeSession.start(docker, spec())
+    session = await BridgeSession.start(cast("DockerClient", docker), spec())
 
     assert session.odoo_version == "19.0"
 

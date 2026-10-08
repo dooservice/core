@@ -25,21 +25,18 @@ async def verify_cname_record(domain: str, expected_target: str) -> DomainVerifi
     except DNSException as error:
         raise DnsResolutionError(domain, str(error)) from error
 
-    for answer in answers:
-        resolved = str(answer.target).rstrip(".")
-        if resolved == expected:
-            return DomainVerificationResult(
-                domain=domain,
-                expected_target=expected,
-                verified=True,
-                resolved_target=resolved,
-            )
-
-    first = str(answers[0].target).rstrip(".") if answers else None
+    resolved = [str(answer.target).rstrip(".") for answer in answers]
+    if expected in resolved:
+        return DomainVerificationResult(
+            domain=domain,
+            expected_target=expected,
+            verified=True,
+            resolved_target=expected,
+        )
     return DomainVerificationResult(
         domain=domain,
         expected_target=expected,
         verified=False,
-        resolved_target=first,
+        resolved_target=resolved[0] if resolved else None,
         reason="target mismatch",
     )

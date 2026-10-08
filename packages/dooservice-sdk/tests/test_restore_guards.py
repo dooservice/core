@@ -9,12 +9,22 @@ environment as it is comes first.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, cast
 import uuid
 import zipfile
 
 import pytest
 
-from dooservice_models import Backup, BackupStatus, BackupType, Environment, EnvironmentConfig, StorageType
+from dooservice_docker import DockerClient
+from dooservice_models import (
+    Backup,
+    BackupStatus,
+    BackupType,
+    Environment,
+    EnvironmentConfig,
+    EnvironmentMode,
+    StorageType,
+)
 from dooservice_sdk.backup.service import BackupService
 from dooservice_sdk.errors import BackupFailedError, RestoreFailedError
 
@@ -26,7 +36,7 @@ class Finished:
 
 class FakeDocker:
     def __init__(self) -> None:
-        self.calls: list[tuple[str, object]] = []
+        self.calls: list[tuple[str, Any]] = []
 
     async def stop_container(self, container_id, **_) -> None:
         self.calls.append(("stop", container_id))
@@ -43,7 +53,7 @@ class Restorer(BackupService):
     """The real restore, with the safety backup recorded instead of dumped."""
 
     def __init__(self, docker: FakeDocker, projects_dir: Path, safety_fails: bool = False) -> None:
-        super().__init__(docker, projects_dir)
+        super().__init__(cast("DockerClient", docker), projects_dir)
         self.safety_fails = safety_fails
         self.safety_taken = 0
 
@@ -70,7 +80,7 @@ def a_backup(status: BackupStatus, filename: str, backup_type: BackupType = Back
 
 def an_environment() -> Environment:
     return Environment(
-        id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode="production",
+        id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode=EnvironmentMode.PRODUCTION,
         container_id="odoo-shop", config=EnvironmentConfig(pg_db_name="shop"),
     )
 

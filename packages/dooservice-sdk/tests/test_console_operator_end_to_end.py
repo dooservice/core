@@ -24,9 +24,11 @@ import tempfile
 import uuid
 
 import docker
+import docker.errors
 from dooservice_transport import subjects
 import msgspec
 import nats
+from nats.aio.client import Client as NatsClient
 import pytest
 
 from dooservice_docker import DockerClient
@@ -122,7 +124,7 @@ def repositories(tmp_path: Path, daemon, monkeypatch: pytest.MonkeyPatch):
     run_as_root(daemon, tmp_path, f"chown -R {me} /w")
 
 
-async def connect(url: str) -> nats.NATS:
+async def connect(url: str) -> NatsClient:
     async with asyncio.timeout(10):
         while True:
             try:

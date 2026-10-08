@@ -15,7 +15,7 @@ from pathlib import Path
 import msgspec
 import pygit2
 
-from ..errors import CommitNotFoundError, RepositoryNotReadError
+from ..errors import CommitNotFoundError, RepositoryNotReadError, UnreadableAddressError
 from ..repo import Repo
 from .keys import Keys
 from .layout import Layout
@@ -47,6 +47,8 @@ class Fetch:
         return Repo.of(url) is not None or (self.accept_local and url.startswith("file://"))
 
     async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str) -> Fetched:
+        if not self.may_fetch(repo_url):
+            raise UnreadableAddressError(repo_url)
         try:
             repo = await asyncio.to_thread(
                 pygit2.clone_repository,

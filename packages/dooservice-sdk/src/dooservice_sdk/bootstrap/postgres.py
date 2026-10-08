@@ -31,7 +31,7 @@ class SharedPostgresService:
         self.settings = settings
         self.network_name = network_name
 
-    def _pg_args(self) -> list[str]:
+    def pg_args(self) -> list[str]:
         pg = self.settings
         params: dict[str, str] = {
             "max_connections":                     str(pg.max_connections),
@@ -72,7 +72,7 @@ class SharedPostgresService:
                 "POSTGRES_PASSWORD": self.settings.superuser_password,
                 "POSTGRES_DB":       "postgres",
             },
-            command=self._pg_args(),
+            command=self.pg_args(),
             volumes={POSTGRES_VOLUME_NAME: POSTGRES_DATA_DIR},
             network=self.network_name,
             healthcheck=Healthcheck(
@@ -114,24 +114,24 @@ class SharedPostgresService:
 
 class PostgresProvisioning:
     def __init__(self, docker: DockerClient) -> None:
-        self._docker = docker
+        self.docker = docker
 
     async def provision_environment(self, role: str, password: str) -> None:
-        await self._sql(f"CREATE ROLE {role} WITH LOGIN CREATEDB PASSWORD '{password}'")
+        await self.sql(f"CREATE ROLE {role} WITH LOGIN CREATEDB PASSWORD '{password}'")
 
     async def deprovision_environment(self, database: str, role: str) -> None:
-        await self._sql(
+        await self.sql(
             f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
             f"WHERE datname = '{database}' AND pid <> pg_backend_pid()"
         )
-        await self._sql(f"DROP DATABASE IF EXISTS {database}")
-        await self._sql(f"DROP ROLE IF EXISTS {role}")
+        await self.sql(f"DROP DATABASE IF EXISTS {database}")
+        await self.sql(f"DROP ROLE IF EXISTS {role}")
 
     async def drop_role(self, role: str) -> None:
-        await self._sql(f"DROP ROLE IF EXISTS {role}")
+        await self.sql(f"DROP ROLE IF EXISTS {role}")
 
-    async def _sql(self, statement: str) -> None:
-        result = await self._docker.run_command(
+    async def sql(self, statement: str) -> None:
+        result = await self.docker.run_command(
             POSTGRES_CONTAINER_NAME,
             ["psql", "-U", POSTGRES_SUPERUSER, "-d", "postgres", "-c", statement],
         )

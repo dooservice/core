@@ -50,9 +50,10 @@ class OperatorTarget:
 
     async def prepare(self) -> str:
         """Working copy, then socket, then container: nothing runs before it is safe to."""
-        if self.guard is not None:
+        guard = self.guard
+        if guard is not None:
             await self.holds.acquire(
-                self.workspace.environment_id, self.session_id, lambda: asyncio.to_thread(self.guard.lend),
+                self.workspace.environment_id, self.session_id, lambda: asyncio.to_thread(guard.lend),
             )
         await self.control.start()
         return await self.sidecar.start(self.workspace, self.remote_url)

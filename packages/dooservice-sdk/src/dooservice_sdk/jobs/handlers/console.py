@@ -46,7 +46,7 @@ class ConsoleOpen:
 
         if not ctx.consoles.serves_operators:
             raise ConsolesUnavailableError()
-        if not ctx.consoles.images.has(environment.odoo_version):
+        if not ctx.consoles.operator_images().has(environment.odoo_version):
             raise OperatorImageMissingError(environment.odoo_version)
         workspace, remote_url = await self.workspace(ctx, environment)
         workspace.language = args.language if LANGUAGE.match(args.language) else ""
@@ -75,7 +75,7 @@ class ConsoleOpen:
             addons_path=odoo_conf.read_addons_path(env_root / "config" / "odoo.conf"),
             addons_dir=str(addons_dir) if has_repository else None,
             filestore_volume=f"odoo_data_{environment.id.hex}",
-            environment_container=environment.container_id,
+            environment_container=environment.container(),
         )
         return workspace, remote_url
 

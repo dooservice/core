@@ -75,9 +75,6 @@ class ProxyConfig(msgspec.Struct):
         root = base_domain or self.base_domain
         return f"{environment_name}.{root}" if root else ""
 
-    def all_base_domains(self) -> list[str]:
-        domains = [self.base_domain] if self.base_domain else []
-        return domains + self.secondary_domains
 
     def dashboard_host(self) -> str:
         if self.dashboard_domain:

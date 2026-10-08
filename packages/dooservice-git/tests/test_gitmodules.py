@@ -19,6 +19,13 @@ DECLARED = '''# nuestros addons
 \turl = git@github.com:OCA/queue.git
 '''
 
+def named(url: str) -> Repo:
+    """The repository an address names, for a test that wrote one that names one."""
+    repo = Repo.of(url)
+    assert repo is not None, url
+    return repo
+
+
 
 def test_it_reads_every_entry_in_the_order_the_file_declares_them() -> None:
     entries = GitModules.read(DECLARED)
@@ -37,12 +44,14 @@ def test_a_section_without_a_path_or_a_url_is_not_a_submodule() -> None:
 
 def test_a_submodule_is_found_by_which_repository_it_is() -> None:
     """Como lo escribio el cliente es cosa suya, y no algo contra lo que comparar texto."""
-    found = GitModules.find(DECLARED, Repo.of("git@github.com:OCA/web.git"))
+    found = GitModules.find(DECLARED, named("git@github.com:OCA/web.git"))
 
     assert found is not None
     assert found.path == "addons/web"
-    assert GitModules.find(DECLARED, Repo.of("https://github.com/oca/queue")).path == "addons/queue"
-    assert GitModules.find(DECLARED, Repo.of("https://github.com/acme/otro")) is None
+    queue = GitModules.find(DECLARED, named("https://github.com/oca/queue"))
+    assert queue is not None
+    assert queue.path == "addons/queue"
+    assert GitModules.find(DECLARED, named("https://github.com/acme/otro")) is None
 
 
 def test_declaring_one_leaves_everything_else_exactly_as_estaba() -> None:

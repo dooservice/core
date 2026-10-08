@@ -44,22 +44,22 @@ class SlowGauge:
 
     def __init__(self, ttl_seconds: int = MEASUREMENT_TTL_SECONDS) -> None:
         self.ttl = ttl_seconds
-        self._values: dict[str, tuple[int, float]] = {}
+        self.values: dict[str, tuple[int, float]] = {}
 
     def stale(self, key: str) -> bool:
-        cached = self._values.get(key)
+        cached = self.values.get(key)
         return cached is None or (time.monotonic() - cached[1]) >= self.ttl
 
     def put(self, key: str, value: int) -> None:
-        self._values[key] = (value, time.monotonic())
+        self.values[key] = (value, time.monotonic())
 
     def get(self, key: str) -> int:
-        cached = self._values.get(key)
+        cached = self.values.get(key)
         return cached[0] if cached else 0
 
     def measured_at(self, key: str) -> str:
         """When this reading was taken, in wall-clock terms the far end can use."""
-        cached = self._values.get(key)
+        cached = self.values.get(key)
         if cached is None:
             return ""
         age = time.monotonic() - cached[1]
@@ -68,9 +68,9 @@ class SlowGauge:
     def forget(self, keys: set[str]) -> None:
         """Drops readings for environments that no longer exist, so a long-lived
         agent does not accumulate a row per environment it has ever hosted."""
-        for key in list(self._values):
+        for key in list(self.values):
             if key.split(":", 1)[0] not in keys:
-                del self._values[key]
+                del self.values[key]
 
 
 class UsageCollector:

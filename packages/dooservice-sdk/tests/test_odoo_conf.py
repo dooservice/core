@@ -69,5 +69,6 @@ def test_the_healthcheck_asks_the_address_the_proxy_uses() -> None:
     an environment answering 502 kept reporting itself healthy."""
     spec = odoo.build_spec(environment(base_workers=1))
 
+    assert spec.healthcheck is not None
     assert spec.healthcheck.test == ["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"]
     assert not any("localhost" in part for part in spec.healthcheck.test)

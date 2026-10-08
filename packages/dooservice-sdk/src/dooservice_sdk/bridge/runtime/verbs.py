@@ -13,6 +13,7 @@ the transaction the payload opens around every call, which in read mode is read 
 from __future__ import annotations
 
 import datetime
+from typing import Any
 
 
 class VerbError(Exception):
@@ -119,7 +120,7 @@ class ReadVerbs:
     def __init__(self, limits: Limits) -> None:
         self.limits = limits
         self.withholding = Withholding(limits)
-        self.env = None
+        self.env: Any = None
 
     def bind(self, env) -> None:
         self.env = env
@@ -238,7 +239,7 @@ class ReadVerbs:
         A snapshot needs the names of a few hundred records and asking one at a time turns
         a second into a minute.
         """
-        domain = [("model", "=", model)]
+        domain: list = [("model", "=", model)]
         if ids:
             domain.append(("res_id", "in", list(ids)))
         found = self.env["ir.model.data"].search_read(domain, ["module", "name", "res_id"], limit=0, order="res_id")

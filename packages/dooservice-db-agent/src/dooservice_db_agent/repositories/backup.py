@@ -4,7 +4,7 @@ from uuid import UUID
 
 from tortoise.functions import Sum
 
-from dooservice_models import Backup, BackupSource, BackupStatus, StorageType
+from dooservice_models import Backup, BackupStatus, StorageType
 
 from ..models import BackupModel
 
@@ -78,24 +78,7 @@ class BackupRepository:
     async def mark_dropped(backup_id: UUID) -> None:
         await BackupModel.filter(id=backup_id).update(status=BackupStatus.DROPPED.value)
 
-    @staticmethod
-    async def get_latest_scheduled_completed(environment_id: UUID, exclude_id: UUID) -> Backup | None:
-        """Return the most recent completed scheduled backup, excluding the given id."""
-        row = await BackupModel.filter(
-            environment_id=environment_id,
-            source=BackupSource.SCHEDULED.value,
-            status=BackupStatus.COMPLETED.value,
-        ).exclude(id=exclude_id).order_by("-created_at").first()
-        return row.to_struct() if row else None
 
-    @staticmethod
-    async def list_completed_scheduled(environment_id: UUID) -> list[Backup]:
-        rows = await BackupModel.filter(
-            environment_id=environment_id,
-            source=BackupSource.SCHEDULED.value,
-            status=BackupStatus.COMPLETED.value,
-        ).order_by("-created_at")
-        return [row.to_struct() for row in rows]
 
     @staticmethod
     async def get_latest() -> Backup | None:

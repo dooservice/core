@@ -1,7 +1,46 @@
 # Changelog
 
 All notable changes to the dooservice core packages are documented here.
-All packages are versioned together under a single `core/vX.Y.Z` tag.
+All packages are versioned together under a single `X.Y.Z` tag.
+
+## [3.0.0] — 2026-10-08
+
+Limpieza del core: se quita lo que ya nadie usa. El orquestador, el agente y el relay no
+usan nada de lo retirado (sus suites pasan contra esta versión), pero es API pública
+eliminada, de ahí la versión mayor.
+
+### Removed
+- El protocolo WebSocket anterior a NATS: `dooservice_protocol.messages`,
+  `dooservice_protocol.web_messages` y los errores del handshake (`dooservice_protocol.errors`).
+- Argumentos de trabajos sin uso (`BackupDownloadUrlArgs`, `BackupMultipartUrlArgs`,
+  `AiAccount`, `TunnelConfigureArgs`, `TunnelForgetArgs`), `TLS_MODES`, `AgentResult`,
+  `DnsRecordType`, constantes sin uso de `dooservice_models.constants` y métodos de
+  repositorio, cliente Docker, S3 y SDK que nadie llamaba.
+- Exportaciones de `__all__` que apuntaban a nombres que ya no existían.
+- **Las claves de submódulo ya no se buscan por el nombre antiguo** (hash de la dirección
+  con `url.txt`), solo por repositorio (`repo.txt`). Un servidor con claves generadas antes
+  del core 2.5.0 tiene que renombrarlas antes de recibir esta versión.
+
+### Changed
+- `dooservice-sdk` ya no depende de `dooservice-s3` (boto3); `dooservice-transport` ya no
+  depende de `structlog`. `dooservice-s3` declara `dooservice-models`, que ya importaba.
+- `DooServiceSDK` guarda lo que necesita Docker y la base en `OpenServices`, y usarlo fuera
+  del `async with` lanza `SdkNotOpenError`.
+- Sin nombres con guion bajo inicial, como pide la guía del repo.
+- El release pasa lint (`ruff check`) y tipos (`basedpyright`) además de los tests;
+  `make check` hace lo mismo. Se retira `ruff format` del pre-commit: deshacía la
+  alineación a mano del código.
+
+### Fixed
+- Clonar solo acepta direcciones que nombran un repositorio: `ext::` y `file://` se
+  rechazan antes de llegar a git (`UnreadableAddressError`).
+- Los addons extra ya no dependen del orden de los imports: `checkout.probe` se tapaba con
+  la función del mismo nombre.
+- Arrancar, parar o restaurar un entorno sin contenedor da
+  `EnvironmentWithoutContainerError` en lugar de pasar `None` a Docker.
+- Clonar un entorno con repositorio pero sin nombre de repositorio da
+  `RepositoryNotLinkedError` en lugar de intentar `git@github.com:None.git`.
+- 153 errores de tipos y 10 de lint corregidos.
 
 ## [2.9.0] — 2026-10-05
 

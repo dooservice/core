@@ -1,12 +1,13 @@
 # dooservice core
 
-Shared packages used by the dooservice agent and orchestrator. All packages live in a single uv workspace and are consumed by other repos via git tag.
+Shared packages used by the dooservice agent, orchestrator and relay. All packages live in a single uv workspace and are consumed by the other repos via git tag.
 
 | Repo | Description |
 |---|---|
 | [`dooservice/core`](https://github.com/dooservice/core) | **This repo** — shared packages |
 | [`dooservice/orchestrator`](https://github.com/dooservice/orchestrator) | Central API server |
-| [`dooservice/agent`](https://github.com/dooservice/agent) | Agent daemon — runs on each VPS |
+| [`dooservice/agent`](https://github.com/dooservice/agent) | Agent daemon — runs on each server |
+| [`dooservice/relay`](https://github.com/dooservice/relay) | Tunnel endpoint that gives a private server a public address |
 
 ---
 
@@ -17,11 +18,14 @@ Shared packages used by the dooservice agent and orchestrator. All packages live
   - [dooservice-models](#dooservice-models)
   - [dooservice-db-agent](#dooservice-db-agent)
   - [dooservice-docker](#dooservice-docker)
+  - [dooservice-git](#dooservice-git)
   - [dooservice-dns](#dooservice-dns)
   - [dooservice-s3](#dooservice-s3)
   - [dooservice-transport](#dooservice-transport)
   - [dooservice-protocol](#dooservice-protocol)
+- [Who uses what](#who-uses-what)
 - [Consuming this repo](#consuming-this-repo)
+- [Checks](#checks)
 - [Versioning](#versioning)
 
 ---
@@ -30,31 +34,32 @@ Shared packages used by the dooservice agent and orchestrator. All packages live
 
 ### `dooservice-sdk`
 
-Unified entry point (`DooServiceSDK`) for all infrastructure operations on a VPS. Used exclusively by the agent.
+Unified entry point (`DooServiceSDK`) for everything the agent does on a server.
 
 ```python
 async with DooServiceSDK(config) as sdk:
     sdk.bootstrap     # Postgres, PgDog, Traefik lifecycle
     sdk.environments  # Odoo container provisioning and lifecycle
-    sdk.backups       # Backup creation, restore, drop, S3 upload
-    sdk.projects      # Project metadata
-    sdk.domains       # Custom domain DNS and proxy routing
-    sdk.git           # Git clone/pull for addons repos
-    sdk.proxy         # Traefik proxy configuration
+    sdk.backups       # Backup creation and restore; uploads through URLs the orchestrator signs
+    sdk.projects      # Project folders
+    sdk.domains       # Custom domains, verified by their CNAME
+    sdk.git           # Clones, pulls, submodules and extra addons
+    sdk.proxy         # Traefik configuration
+    sdk.tunnel        # The WireGuard way out to a relay, for a private server
+    sdk.health        # Read-only inspection of an environment's database
+    sdk.usage         # Disk and database sizes for the heartbeat
     sdk.docker        # Raw Docker client access
 ```
 
-On `__aenter__` the SDK:
-- Initialises SQLite via Tortoise ORM
-- Connects to the Docker daemon
-- Loads proxy config and creates the DNS manager
-- Initialises Bootstrap (Postgres → PgDog → Traefik)
+On `__aenter__` the SDK opens the agent's SQLite database, connects to Docker, and builds PgDog, Postgres provisioning and Bootstrap from the stored proxy config. Using a service that needs them outside the `async with` raises `SdkNotOpenError`.
+
+Job handlers (`dooservice_sdk.jobs`), operator consoles (`dooservice_sdk.console`) and the bridge into an environment's Odoo (`dooservice_sdk.bridge`) live here too.
 
 ---
 
 ### `dooservice-models`
 
-msgspec `Struct` domain models and `StrEnum` enumerations shared by all packages. Contains no business logic — pure data definitions.
+msgspec `Struct` domain models and `StrEnum` enumerations shared by all packages, plus the domain errors raised on them. No business logic.
 
 **Key constants** (`dooservice_models.constants`):
 
@@ -65,18 +70,16 @@ msgspec `Struct` domain models and `StrEnum` enumerations shared by all packages
 | `ODOO_IMAGE` | `ghcr.io/dooservice/dooservice-odoo` |
 | `POSTGRES_IMAGE` | `ghcr.io/dooservice/dooservice-postgres:16` |
 | `PGDOG_IMAGE` | `ghcr.io/pgdogdev/pgdog:v0.1.34` |
-| `ODOO_HTTP_PORT` | `8069` |
 | `ODOO_GEVENT_PORT` | `8072` |
 | `PGDOG_PORT` | `6432` |
 | `POSTGRES_PORT` | `5432` |
 
-**Odoo memory formula** (used when provisioning environments):
+**Odoo memory limit**, rounded up to the next GB:
 
 ```python
-limit_mb = int((1536 + workers * 512) * 1.25)
-# workers=0 → ~1920 MB
-# workers=4 → ~4480 MB
-# workers=8 → ~7040 MB
+limit_gb = ceil((ODOO_WORKER_BASE_MB + workers * ODOO_WORKER_SIZE_MB) * ODOO_MEMORY_SAFETY / 1024)
+# 1024 MB base, 512 MB per worker, 25% headroom
+# workers=1 → 2 GB, workers=2 → 3 GB, workers=4 → 4 GB, workers=8 → 7 GB
 ```
 
 ---
@@ -85,89 +88,81 @@ limit_mb = int((1536 + workers * 512) * 1.25)
 
 Tortoise ORM models and repository classes for the agent's local SQLite database (`/var/lib/dooservice/agent.db`).
 
-Stores: projects, environments, backups, deployments, proxy config.
+Stores: projects, environments, backups, deployments, proxy config, agent settings.
 
-Repository pattern — `@staticmethod` async methods, raises typed domain errors instead of returning `None`.
+Repository pattern — `@staticmethod` async methods that raise typed domain errors instead of returning `None`.
+
+The schema is created with `generate_schemas(safe=True)`, which adds missing tables but never adds a column to an existing one: a new field on a model needs a migration before it ships.
 
 ---
 
 ### `dooservice-docker`
 
-Thin async wrapper around the Python Docker SDK. Provides `DockerClient` with:
+Thin async wrapper around the Python Docker SDK. `DockerClient` provides:
 
 - Container and volume lifecycle (create, start, stop, remove)
-- Ephemeral container execution — used for Odoo database dump/restore
+- Ephemeral container execution — used for Odoo database dump and restore
+- Exec and log streams for consoles
 - Network management (`dooservice-shared-network`)
+
+---
+
+### `dooservice-git`
+
+What an address names and how a repository is fetched.
+
+- `Repo` — one identity for a repository however its address is written (`git@host:owner/repo`, `https://host/owner/repo`)
+- `GitModules` — reads `.gitmodules`
+- `dooservice_git.checkout.Git` (extra `checkout`, needs pygit2) — clones and pulls, submodules, extra addons, deploy keys, and probing what a repository takes to be read. Only addresses that name a repository are fetched: `ext::` and `file://` are refused.
 
 ---
 
 ### `dooservice-dns`
 
-Async DNS manager with multi-provider support via a `DnsManager` protocol. Created via `create_dns_manager(provider)` factory from the proxy config.
-
-**Supported providers:**
-
-| Provider | Auth method |
-|---|---|
-| Cloudflare | API token or global key |
-| Route53 | AWS credentials |
-| DigitalOcean | Personal access token |
-| Hetzner | API token |
-| Linode | API token |
-| GoDaddy | API key + secret |
-| Namecheap | API key |
-| Gandi | API key |
-| OVH | Application key + secret |
-| `NoopDnsManager` | No-op — for HTTP-01 TLS or manual DNS |
+- `verify_cname_record` — checks that a custom domain points where it should; needs no credentials
+- `DnsManager` protocol, built by `create_dns_manager(provider)`: `CloudflareDnsManager`, or `NoopDnsManager` for HTTP-01 TLS or manual DNS
 
 ---
 
 ### `dooservice-s3`
 
-Async S3 client wrapping `boto3`. Used by the agent for off-site backup storage.
-
-Features:
-- Upload and download objects
-- Delete objects
-- Presigned download URLs
-- Multipart upload for large backup files
+Async S3 client wrapping `boto3`, used by the orchestrator for backup storage: uploads, downloads, deletes, presigned URLs and multipart uploads. Servers never hold storage credentials — they upload through URLs the orchestrator signs, so the agent does not install this package.
 
 ---
 
 ### `dooservice-transport`
 
-NATS JetStream transport layer shared between agent and orchestrator.
+NATS JetStream transport shared by the agent, the orchestrator and the relay.
 
-**`AgentTransport`** (used by the agent):
-- Subscribes to `job.inbox.<region>` and `job.inbox.agent.<agent_id>`
-- Publishes `JobProgress`, `JobCompleted`, `JobFailed` to per-job subjects
-- Publishes `AgentHeartbeat` (with CPU, RAM, disk metrics) every `heartbeat_interval` seconds
-
-**`OrchestratorTransport`** (used by the orchestrator):
-- Dispatches `JobSubmit` messages to agents by region via JetStream
-- Sends request-reply `QueryRequest` messages to individual agents
-- Subscribes to result subjects and routes progress frames to WebSocket clients
+- `AgentTransport` — consumes the agent's job inbox and query inbox, reports `JobProgress`, `JobCompleted` and `JobFailed`, and publishes `AgentHeartbeat`
+- `OrchestratorTransport` — dispatches `JobSubmit` to an agent through JetStream, sends request-reply `QueryRequest`, and creates the `JOBS` and `RESULTS` streams with their limits
+- `subjects` — every subject name, in one place
+- `credentials` — NATS credentials files; a connection proves possession of the seed
+- `releases` — the signed release manifest the agent updates itself from
 
 ---
 
 ### `dooservice-protocol`
 
-Wire-format msgspec structs shared between agent and orchestrator. Defines the complete message contract for Agent ↔ Orchestrator communication.
+The arguments of every job (`JobKind`, `*Args` structs) and the console control and event messages exchanged between the orchestrator and the agent.
 
-```python
-# Agent → Orchestrator (results stream)
-JobProgress(job_id, stage, pct)
-JobCompleted(job_id, result)
-JobFailed(job_id, error)
-AgentHeartbeat(agent_id, region, cpu_percent, mem_used_gb, mem_total_gb, disk_used_gb, disk_total_gb)
+---
 
-# Orchestrator → Agent (JetStream dispatch)
-JobSubmit(job_id, kind, args)
+## Who uses what
 
-# Orchestrator → Agent (request-reply)
-QueryRequest(kind, args)
-QueryResponse(ok, data, error)
-```
+Direct imports; the agent also gets `dooservice-dns` through the SDK.
+
+| Package | Orchestrator | Agent | Relay |
+|---|:-:|:-:|:-:|
+| `dooservice-sdk` | | ✓ | |
+| `dooservice-models` | ✓ | ✓ | ✓ |
+| `dooservice-db-agent` | | ✓ | |
+| `dooservice-docker` | | ✓ | |
+| `dooservice-git` | ✓ | ✓ | |
+| `dooservice-dns` | ✓ | ✓ | |
+| `dooservice-s3` | ✓ | | |
+| `dooservice-transport` | ✓ | ✓ | ✓ |
+| `dooservice-protocol` | ✓ | ✓ | |
 
 ---
 
@@ -177,26 +172,33 @@ Packages are referenced via git tag in `pyproject.toml`:
 
 ```toml
 [tool.uv.sources]
-dooservice-sdk = {
-    git = "https://github.com/dooservice/core",
-    subdirectory = "packages/dooservice-sdk",
-    tag = "core/v1.10.0"
-}
+dooservice-sdk = { git = "https://github.com/dooservice/core", subdirectory = "packages/dooservice-sdk", tag = "2.9.0" }
 ```
 
-All 8 packages share the same tag. When updating, change the tag in all `[tool.uv.sources]` entries and run `uv sync`.
+Every package shares the same tag. When updating, change the tag in all `[tool.uv.sources]` entries and run `uv lock`.
 
 For local development, replace the git reference with a path:
 
 ```toml
-dooservice-sdk = { path = "../core/packages/dooservice-sdk", editable = true }
+dooservice-sdk = { path = "../dooservice-core/packages/dooservice-sdk", editable = true }
 ```
+
+---
+
+## Checks
+
+```bash
+make check                 # ruff check, basedpyright and pytest — what a release runs
+uv run pytest -m docker    # the tests that start real containers
+```
+
+Formatting is not enforced: the code aligns assignments and fields by hand, which `ruff format` would undo.
 
 ---
 
 ## Versioning
 
-All packages are versioned together under a single `core/vX.Y.Z` tag. A tag on this repo is the authoritative version reference for both `dooservice/agent` and `dooservice/orchestrator`.
+All packages are versioned together under a single `X.Y.Z` tag (`make bump-patch`, `make bump-minor`, `make bump-major`). A tag on this repo is the version the agent, the orchestrator and the relay pin.
 
 ---
 

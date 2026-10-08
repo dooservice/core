@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 import uuid
 
-from dooservice_models import Backup, BackupSource, BackupStatus, BackupType
+from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, StorageType
 from dooservice_sdk.backup.retention import retirable, survivors
 
 AHORA = datetime(2026, 8, 26, 3, 0, tzinfo=UTC)
@@ -29,7 +29,7 @@ def un_backup(
         environment_name="ventas",
         project_name="ventas",
         backup_type=BackupType.FULL,
-        storage_type="s3",
+        storage_type=StorageType.S3,
         filename=f"ventas/{when:%Y%m%d}.zip",
         status=status,
         source=source,

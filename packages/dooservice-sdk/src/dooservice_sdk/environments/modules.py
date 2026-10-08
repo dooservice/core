@@ -41,5 +41,3 @@ def scan_both(env_dir: Path) -> list[str]:
     )
 
 
-def is_module(path: Path) -> bool:
-    return any((path / m).exists() for m in MANIFESTS)

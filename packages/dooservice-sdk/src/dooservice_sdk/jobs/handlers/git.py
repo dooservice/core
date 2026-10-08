@@ -164,11 +164,8 @@ class RepoProbeJob:
 
         Only for an SSH address: over HTTPS a key is not a credential at all.
 
-        The repository's own key is asked of `Keys`, which finds it under either naming —
-        by repository, and by the hashed address the older agents wrote. Building the path
-        here instead went looking only for the new name, so every key issued before the
-        change was invisible: a repository that clones every day reported "waiting for a
-        key" with its key authorized in GitHub since May.
+        The repository's own key is asked of `Keys` rather than built here, so there is one
+        place that knows where keys live.
         """
         named = Repo.of(url)
         if not project_name or named is None or not url.startswith("git@"):
@@ -215,7 +212,7 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=branch)
+            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=branch or "")
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)

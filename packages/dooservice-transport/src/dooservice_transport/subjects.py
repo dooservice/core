@@ -17,8 +17,6 @@ def query_inbox_agent(agent_id: str) -> str:
 
 # ── Results (JetStream — async jobs only) ────────────────────────────────────
 
-def job_results(job_id: str) -> str:
-    return f"results.{job_id}.>"
 
 
 def job_progress(job_id: str, agent_id: str) -> str:
