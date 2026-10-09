@@ -418,6 +418,19 @@ class ConsoleTool(StrEnum):
         return self in (ConsoleTool.CLAUDE, ConsoleTool.OPENCODE)
 
 
+class ConsoleAiMode(StrEnum):
+    """What the AI tools of a console are there to do.
+
+    `code` develops in the project's repository and publishes pull requests; `functional`
+    configures Odoo through its data and writes no code, with the repository mounted
+    read-only and `psql` refusing writes. Without a repository a console is functional
+    whatever was asked.
+    """
+
+    CODE       = "code"
+    FUNCTIONAL = "functional"
+
+
 class ConsoleOpenArgs(msgspec.Struct):
     """Start an interactive terminal on one environment.
 
@@ -443,6 +456,9 @@ class ConsoleOpenArgs(msgspec.Struct):
 
     `user_id` is whose conversations the console carries: theirs and nobody else's.
     `resume` picks up the last one; off, the AI tools start a new one.
+
+    `ai_mode` is what the person chose the AI for; an orchestrator that does not send it
+    gets `code`, what a console with a repository always was.
     """
 
     session_id:     str
@@ -456,6 +472,7 @@ class ConsoleOpenArgs(msgspec.Struct):
     sealed_token:   str = ""
     user_id:        str = ""
     resume:         bool = True
+    ai_mode:        ConsoleAiMode = ConsoleAiMode.CODE
 
 
 class ConsoleCloseArgs(msgspec.Struct):

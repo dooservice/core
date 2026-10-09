@@ -59,6 +59,7 @@ class ConsoleOpen:
         history = ConversationHistory(ctx.sdk.config.data_dir).of_person(args.environment_id, args.user_id)
         workspace.history_dir = str(history) if history else None
         workspace.resume = args.resume
+        workspace.ai_mode = args.ai_mode
         target = ctx.consoles.operator_target(args, workspace, remote_url, self.publisher(ctx, args, environment))
         return await ctx.consoles.open(args, target)
 

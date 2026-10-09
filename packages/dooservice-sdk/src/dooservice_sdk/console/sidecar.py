@@ -38,6 +38,7 @@ from dooservice_models.constants import (
     OPERATOR_USER,
     PGDOG_CONTAINER_NAME,
 )
+from dooservice_protocol import ConsoleAiMode
 
 log = logging.getLogger(__name__)
 
@@ -78,10 +79,16 @@ class OperatorWorkspace(msgspec.Struct):
     history_dir: str | None = None
     resume: bool = True
     image: str = ""
+    ai_mode: ConsoleAiMode = ConsoleAiMode.CODE
 
     @property
     def has_repository(self) -> bool:
         return self.addons_dir is not None
+
+    @property
+    def writes_repository(self) -> bool:
+        """Only a code session may change the repository; a functional one reads it."""
+        return self.has_repository and self.ai_mode is ConsoleAiMode.CODE
 
 
 class OperatorSidecar:
@@ -118,6 +125,7 @@ class OperatorSidecar:
             "PGDATABASE": workspace.database,
             "PGAPPNAME": "dooservice-console",
             "DOOSERVICE_LANGUAGE": workspace.language,
+            "DOOSERVICE_AI_MODE_CHOSEN": str(workspace.ai_mode),
             **self.author(workspace),
             **self.history(workspace),
         }
@@ -157,7 +165,8 @@ class OperatorSidecar:
             str(self.control_dir): {"bind": OPERATOR_CONTROL_DIR, "mode": "ro"},
         }
         if workspace.addons_dir is not None:
-            volumes[workspace.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": "rw"}
+            mode = "rw" if workspace.writes_repository else "ro"
+            volumes[workspace.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": mode}
             pools = Layout.containing(Path(workspace.addons_dir)).pools_dir
             if pools.is_dir():
                 volumes[str(pools)] = {"bind": str(pools), "mode": "ro"}

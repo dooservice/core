@@ -32,6 +32,7 @@ from nats.aio.client import Client as NatsClient
 import pytest
 
 from dooservice_docker import DockerClient
+from dooservice_models.constants import ODOO_ADDONS_DIR
 from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs, ConsoleTool
 from dooservice_sdk.console import ConsoleManager, OperatorImages, OperatorWorkspace
 from dooservice_sdk.console.control import ControlServer
@@ -191,8 +192,8 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
             "touch /usr/x 2>&1 | tail -1; ls /var/run/docker.sock 2>&1 | tail -1; "
             "cp /bin/true /tmp/probe && /tmp/probe && echo TMP-EXEC-OK; "
             "dooservice status; "
-            "git -c user.name=e2e -c user.email=e2e@t -C /mnt/extra-addons commit -q --allow-empty -m from-console; "
-            "git -C /mnt/extra-addons push origin HEAD:main 2>&1 | tail -1; "
+            f"git -c user.name=e2e -c user.email=e2e@t -C {ODOO_ADDONS_DIR} commit -q --allow-empty -m from-console; "
+            f"git -C {ODOO_ADDONS_DIR} push origin HEAD:main 2>&1 | tail -1; "
             "echo FIN-$((6*7))\n"
         )
         await browser.publish(subjects.console_in(AGENT, session_id), script.encode())

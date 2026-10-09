@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.9.0] — 2026-10-09
+
+La consola abre la IA para lo que se eligió: código o funcional.
+
+### Added
+- **`ConsoleOpenArgs.ai_mode`** (`ConsoleAiMode.CODE` | `FUNCTIONAL`, por defecto `code`): el
+  contenedor de la consola lo recibe como `DOOSERVICE_AI_MODE_CHOSEN`.
+
+### Changed
+- **En modo funcional el repositorio se monta en solo lectura**: la IA no escribe código
+  aunque lo intente, no basta con decírselo.
+- La prueba de punta a punta de la consola usa `ODOO_ADDONS_DIR` (`/mnt/addons`), donde se
+  monta el repositorio, y no `/mnt/extra-addons`.
+
 ## [3.8.0] — 2026-10-10
 
 Las imágenes de la plataforma, coherentes de punta a punta: cada imagen tiene un estado

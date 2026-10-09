@@ -16,6 +16,7 @@ import uuid
 import pytest
 
 from dooservice_models import ContainerInfo, ContainerState
+from dooservice_protocol import ConsoleAiMode
 from dooservice_sdk.console import EnvironmentHolds, OperatorWorkspace
 from dooservice_sdk.console.control import ControlServer
 from dooservice_sdk.console.sidecar import OperatorSidecar
@@ -301,6 +302,17 @@ class TestSidecarMounts:
         assert without["/mnt/addons"].startswith("ro,")
         assert "/mnt/addons" not in with_repository
         assert "/mnt/addons" not in sidecar.volumes(workspace(None)).values()
+
+    def test_a_functional_session_reads_the_repository_and_never_writes_it(self, tmp_path: Path) -> None:
+        """The AI tools are told not to write code; the mount makes sure of it."""
+        sidecar = OperatorSidecar(None, "s1", tmp_path)  # type: ignore[arg-type]
+        functional = workspace(tmp_path)
+        functional.ai_mode = ConsoleAiMode.FUNCTIONAL
+
+        assert sidecar.volumes(workspace(tmp_path))[str(tmp_path)] == {"bind": "/mnt/addons", "mode": "rw"}
+        assert sidecar.volumes(functional)[str(tmp_path)] == {"bind": "/mnt/addons", "mode": "ro"}
+        assert sidecar.environment(functional)["DOOSERVICE_AI_MODE_CHOSEN"] == "functional"
+        assert sidecar.environment(workspace(tmp_path))["DOOSERVICE_AI_MODE_CHOSEN"] == "code"
 
 
 class TestLanguage:
