@@ -33,17 +33,19 @@ def options(**config) -> dict[str, str]:
     return dict(parsed["options"])
 
 
-def test_the_database_filter_uses_the_name_odoo_understands() -> None:
-    """`dbfilter` is the option; `db_filter` is silently ignored."""
+def test_one_database_is_served_without_a_filter() -> None:
+    """A filter beside `db_name` makes Odoo list every database on each request without a session."""
     written = options()
 
-    assert written["dbfilter"] == "^demo_db$"
+    assert written["db_name"] == "demo_db"
+    assert written["list_db"] == "False"
+    assert "dbfilter" not in written
     assert "db_filter" not in written
 
 
 def test_only_options_odoo_knows_are_written() -> None:
     known = {
-        "db_host", "db_port", "db_user", "db_password", "db_name", "dbfilter", "list_db",
+        "db_host", "db_port", "db_user", "db_password", "db_name", "list_db",
         "addons_path", "limit_time_cpu", "limit_time_real", "http_interface", "proxy_mode",
         "unaccent", "data_dir", "db_maxconn", "workers", "gevent_port", "db_maxconn_gevent",
         "max_cron_threads", "limit_time_worker_cron", "websocket_keep_alive_timeout",

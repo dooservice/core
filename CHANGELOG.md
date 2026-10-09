@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.12.0] — 2026-10-09
+
+Los entornos de desarrollo dejan de congelarse.
+
+### Fixed
+- **`odoo.conf` ya no lleva `dbfilter`.** Con `db_name` y un filtro a la vez, Odoo lista las
+  bases del servidor —una conexión a `postgres`— en cada petición sin sesión: bots, `/`,
+  estáticos y el health check. PgDog da tres de esas por entorno, y un Odoo sin workers (los
+  de desarrollo) esperaba la cuarta con todas sus peticiones detrás, congelado 15 s cada vez
+  hasta llenar su pool. Con solo `db_name` Odoo no lista nada y sigue sirviendo solo esa
+  base. El filtro entró el 17 de septiembre, cuando se corrigió su nombre (`db_filter`), que
+  Odoo ignoraba.
+
+### Added
+- **`environments.conf_refresh.ConfRefresh`**: al arrancar el agente, el `odoo.conf` de cada
+  entorno activo se reescribe si difiere del que escribe esta versión. Los de desarrollo se
+  reinician en el momento; los de producción toman el fichero nuevo en su próximo despliegue
+  o renovación de imagen, nunca por sorpresa.
+
 ## [3.11.0] — 2026-10-09
 
 Los horarios de actualización de cada servidor se ponen desde el panel.
