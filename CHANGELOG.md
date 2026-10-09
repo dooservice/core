@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.6.0] — 2026-10-09
+
+### Added
+- `repo.branches` (`RepoBranchesArgs`): las ramas de un repositorio leídas desde el
+  servidor por gitd, con la credencial que usaría un checkout del proyecto. Para los que
+  la API de GitHub no enseña a la cuenta conectada, como el fork de Odoo Enterprise.
+  `Git.branches` las pide con `RepositoryService/Probe`.
+
 ## [3.5.0] — 2026-10-09
 
 Necesita gitd 0.3.0 para el trabajo nuevo; con uno anterior, ese trabajo falla y lo demás

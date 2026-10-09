@@ -32,6 +32,8 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC       = "submodule.sync"
     CODE_PUBLISH         = "code.publish"
+    #: The branches of one repository, read from this server with the key that opens it.
+    REPO_BRANCHES        = "repo.branches"
     #: Frees the disk gitd's copies of repositories no environment uses take.
     GITD_FREE_SPACE      = "gitd.free_space"
     ENV_UPDATE_WORKERS   = "env.update_workers"
@@ -341,6 +343,19 @@ class SubmoduleSyncArgs(msgspec.Struct):
     #: it is declared in a commit, and until that commit is here its `.gitmodules` does
     #: not mention it.
     fetch_repository: bool = False
+
+
+class RepoBranchesArgs(msgspec.Struct):
+    """The branches of a repository GitHub's API does not show the connected account.
+
+    Read with what a checkout of this project would read it with: its own key when it has
+    one, the project's otherwise, or the token when `token_repos` names it.
+    """
+
+    project_name: str
+    url:          str
+    sealed_token: str = ""
+    token_repos:  list[str] = msgspec.field(default_factory=list)
 
 
 class GitdFreeSpaceArgs(msgspec.Struct):

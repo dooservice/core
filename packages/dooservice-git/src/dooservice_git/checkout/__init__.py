@@ -17,7 +17,7 @@ from typing import ClassVar
 
 from ..errors import GitdUnavailableError, GitError
 from ..gitd import GitdClient
-from ..gitd.answers import InfoResponse, PublishResponse, RetireResponse
+from ..gitd.answers import InfoResponse, ProbeResponse, PublishResponse, RetireResponse
 from ..gitd.requests import InfoRequest, RetireRequest
 from .keys import Keys
 from .layout import Layout
@@ -73,6 +73,11 @@ class Git:
         return await self.workspaces.publish(
             self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token)
         )
+
+    async def branches(self, project_name: str, url: str, reading: Reading) -> ProbeResponse:
+        """The branches of one repository, read with what a checkout of this project would use."""
+        await self.ready()
+        return await self.probe(url, self.credentials.of_project(project_name, reading))
 
     async def free_space(self, unused_days: int) -> RetireResponse:
         """Remove now the copies of repositories no environment uses and nothing has used for

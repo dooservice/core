@@ -14,6 +14,7 @@ from dooservice_protocol import (
     GitdFreeSpaceArgs,
     GitPullArgs,
     ProjectKeySetupArgs,
+    RepoBranchesArgs,
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
@@ -85,6 +86,21 @@ class SubmoduleSync:
         return {
             "pending_submodules": pending,
             "submodules": await backend.submodules.describe(project.name, env.name),
+        }
+
+
+class RepoBranches:
+    """The branches of a repository, asked of the repository from this server."""
+
+    async def run(self, ctx: JobContext) -> dict:
+        args = msgspec.convert(ctx.args, RepoBranchesArgs)
+        answer = await ctx.sdk.git.branches(args.project_name, args.url, ctx.reading())
+        failure = answer.failure
+        return {
+            "branches": answer.branches,
+            "head": answer.default_branch,
+            "readable": answer.access in ("ACCESS_PUBLIC", "ACCESS_REACHABLE"),
+            "detail": failure.git_said if failure else "",
         }
 
 
