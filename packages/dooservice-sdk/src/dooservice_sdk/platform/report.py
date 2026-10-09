@@ -6,6 +6,9 @@ from dooservice_transport.protocol.server_state import ConvergenceState, Platfor
 from dooservice_transport.releases import ReleaseManifest
 import msgspec
 
+from dooservice_db_agent import EnvironmentRepository
+from dooservice_models import LifecycleState
+
 from ..sdk import DooServiceSDK
 from .environments import EnvironmentImages
 from .infrastructure import InfrastructureUpdate
@@ -41,5 +44,17 @@ class PlatformReport:
             state = ConvergenceState.FAILED
         if state == ConvergenceState.UP_TO_DATE and report.target:
             report.applied = self.sdk.pins.platform
+        report.adopted = self.sdk.pins.platform
+        report.odoo_revisions = {version: record.image.tag for version, record in self.sdk.pins.document.odoo.items()}
+        report.environment_revisions = await self.revisions()
         report.state = state
         return report
+
+    async def revisions(self) -> dict[str, str]:
+        """What each live environment runs, by id, as the tag its container was made from."""
+        docker, found = self.sdk.docker, {}
+        for environment in await EnvironmentRepository.list_all():
+            container = await self.images.environments.live_container(environment)
+            if environment.lifecycle_state == LifecycleState.ACTIVE and container:
+                found[str(environment.id)] = docker.tag_of(await docker.image_name_of(container))
+        return found

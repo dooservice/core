@@ -73,6 +73,22 @@ class ContainerImages:
         from an image that still runs leaves `docker ps` showing an id nobody can read."""
         return not await self.in_use(image) and await self.remove_image(image)
 
+    async def image_name_of(self, container_id: str) -> str:
+        """The image a container was made from, as it was named then, or nothing without one."""
+        try:
+            container = await asyncio.to_thread(self.docker.containers.get, container_id)
+        except NotFound:
+            return ""
+        return container.attrs.get("Config", {}).get("Image", "")
+
+    @staticmethod
+    def tag_of(name: str) -> str:
+        """`16-20261010` from `ghcr.io/dooservice/dooservice-postgres:16-20261010`; nothing
+        from a digest or an id, which no person reads."""
+        tail = name.rpartition("/")[2]
+        unreadable = "@" in name or name.startswith("sha256:") or ":" not in tail
+        return "" if unreadable else tail.rpartition(":")[2]
+
     async def tag_image(self, image: str, name: str) -> None:
         """Give an image already here another name, `repository:tag`."""
         repository, _, tag = name.rpartition(":")

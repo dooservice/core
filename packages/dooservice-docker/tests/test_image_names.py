@@ -88,3 +88,11 @@ async def test_an_image_a_container_still_runs_keeps_its_name() -> None:
     assert daemon.here[NAME] == "sha256:" + "a" * 64
     assert daemon.removed == []
     assert not await daemon.remove_unused("old")
+
+
+def test_the_revision_a_person_reads_comes_from_the_name_and_never_from_a_digest() -> None:
+    assert DockerClient.tag_of("ghcr.io/dooservice/dooservice-postgres:16-20261010") == "16-20261010"
+    assert DockerClient.tag_of("traefik:v3.7.14") == "v3.7.14"
+    assert DockerClient.tag_of(REFERENCE) == ""
+    assert DockerClient.tag_of("sha256:" + "a" * 64) == ""
+    assert DockerClient.tag_of("localhost:5000/odoo") == ""

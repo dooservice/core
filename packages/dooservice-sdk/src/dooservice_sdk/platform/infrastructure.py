@@ -51,11 +51,13 @@ class InfrastructureUpdate:
             running = await self.docker.running_image(spec.name)
             wanted = await self.docker.image_id(spec.image)
             health = await self.docker.health_of(spec.name)
-            pinned = self.bootstrap.pins.pinned_infrastructure(component) is not None
+            pinned = self.bootstrap.pins.pinned_infrastructure(component)
             states[component] = ComponentState(
                 running=running.removeprefix("sha256:")[:12],
-                current=not pinned or (bool(running) and running == wanted),
+                current=pinned is None or (bool(running) and running == wanted),
                 healthy=health in ("healthy", "running"),
+                revision=self.docker.tag_of(await self.docker.image_name_of(spec.name)),
+                pinned=pinned.tag if pinned else "",
             )
         return states
 

@@ -33,11 +33,15 @@ class ConvergenceState(StrEnum):
 
 class ComponentState(msgspec.Struct):
     """One piece of the server: what it runs — a version, or an image — whether that is
-    what the platform pins, and whether it answered after it last changed."""
+    what the platform pins, and whether it answered after it last changed. `revision` is
+    the tag its container was made from and `pinned` the one the platform wants, both as a
+    person reads them: `16-20261010`, `v3.7.14`."""
 
     running: str = ""
     current: bool = True
     healthy: bool = True
+    revision: str = ""
+    pinned: str = ""
 
 
 class PlatformState(msgspec.Struct):
@@ -49,6 +53,10 @@ class PlatformState(msgspec.Struct):
     whose container runs something other than the pinned Odoo image, and of those, the ones
     that did not come up on it. `early` is whether its owner asked for new platforms
     first, as this server last heard it.
+
+    `adopted` is the platform whose images everything new is made from, which comes before
+    `applied`: the shared containers and the environments take them later. The revisions are
+    tags: what each environment runs, by id, and what the platform pins for each Odoo version.
     """
 
     applied: str = ""
@@ -60,3 +68,6 @@ class PlatformState(msgspec.Struct):
     environments_pending_image: list[str] = msgspec.field(default_factory=list)
     environments_rejecting_image: list[str] = msgspec.field(default_factory=list)
     early: bool = False
+    adopted: str = ""
+    environment_revisions: dict[str, str] = msgspec.field(default_factory=dict)
+    odoo_revisions: dict[str, str] = msgspec.field(default_factory=dict)
