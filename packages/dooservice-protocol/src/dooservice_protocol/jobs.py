@@ -32,6 +32,8 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC       = "submodule.sync"
     CODE_PUBLISH         = "code.publish"
+    #: Frees the disk gitd's copies of repositories no environment uses take.
+    GITD_FREE_SPACE      = "gitd.free_space"
     ENV_UPDATE_WORKERS   = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD          = "env.rebuild"
@@ -339,6 +341,13 @@ class SubmoduleSyncArgs(msgspec.Struct):
     #: it is declared in a commit, and until that commit is here its `.gitmodules` does
     #: not mention it.
     fetch_repository: bool = False
+
+
+class GitdFreeSpaceArgs(msgspec.Struct):
+    """Remove the copies of repositories no environment uses and nothing has used for
+    `unused_days`. gitd refuses anything under a day."""
+
+    unused_days: int = 30
 
 
 class GitPullArgs(msgspec.Struct):

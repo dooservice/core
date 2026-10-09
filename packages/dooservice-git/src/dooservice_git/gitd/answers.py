@@ -80,6 +80,11 @@ class ProbeResponse(Message):
     failure:        GitFailure | None = None
 
 
+class RetireResponse(Message):
+    retired:     int = 0
+    freed_bytes: int = 0
+
+
 class InfoResponse(Message):
     version:     str = ""
     git_version: str = ""

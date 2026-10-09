@@ -17,8 +17,8 @@ from typing import ClassVar
 
 from ..errors import GitdUnavailableError, GitError
 from ..gitd import GitdClient
-from ..gitd.answers import InfoResponse, PublishResponse
-from ..gitd.requests import InfoRequest
+from ..gitd.answers import InfoResponse, PublishResponse, RetireResponse
+from ..gitd.requests import InfoRequest, RetireRequest
 from .keys import Keys
 from .layout import Layout
 from .through_gitd.credentials import GitdCredentials, Reading
@@ -72,6 +72,14 @@ class Git:
         await self.ready()
         return await self.workspaces.publish(
             self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token)
+        )
+
+    async def free_space(self, unused_days: int) -> RetireResponse:
+        """Remove now the copies of repositories no environment uses and nothing has used for
+        `unused_days`, as gitd does by itself after a month."""
+        await self.ready()
+        return await self.client.call(
+            "ServerService/Retire", RetireRequest(unused_for_seconds=unused_days * 86400), RetireResponse, timeout=600
         )
 
     async def ready(self) -> None:

@@ -75,3 +75,7 @@ class ProbeRequest(Message):
 
 class InfoRequest(Message):
     pass
+
+
+class RetireRequest(Message):
+    unused_for_seconds: int = 0

@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.5.0] — 2026-10-09
+
+Necesita gitd 0.3.0 para el trabajo nuevo; con uno anterior, ese trabajo falla y lo demás
+sigue igual.
+
+### Added
+- `gitd.free_space` (`GitdFreeSpaceArgs`): quita ya las copias de repositorios que ningún
+  entorno usa y que llevan sin usarse `unused_days`, lo que gitd hace solo al mes. Devuelve
+  cuántas quitó y los bytes liberados. `Git.free_space` llama a `ServerService/Retire`.
+
 ## [3.4.0] — 2026-10-09
 
 ### Fixed

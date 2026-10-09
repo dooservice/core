@@ -11,6 +11,7 @@ import msgspec
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
 from dooservice_models import BackupSource, BackupType, DeploymentStatus, EnvironmentDeployment
 from dooservice_protocol import (
+    GitdFreeSpaceArgs,
     GitPullArgs,
     ProjectKeySetupArgs,
     SubmoduleKeyDeleteArgs,
@@ -85,6 +86,15 @@ class SubmoduleSync:
             "pending_submodules": pending,
             "submodules": await backend.submodules.describe(project.name, env.name),
         }
+
+
+class GitdFreeSpace:
+    """Free the disk taken by copies of repositories no environment uses any more."""
+
+    async def run(self, ctx: JobContext) -> dict:
+        args = msgspec.convert(ctx.args, GitdFreeSpaceArgs)
+        freed = await ctx.sdk.git.free_space(args.unused_days)
+        return {"retired": freed.retired, "freed_bytes": freed.freed_bytes}
 
 
 class GitPull:

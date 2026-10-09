@@ -17,6 +17,7 @@ from .handlers.env import (
     WorkersUpdate,
 )
 from .handlers.git import (
+    GitdFreeSpace,
     GitPull,
     ProjectKeySetup,
     SubmoduleKeyDelete,
@@ -54,6 +55,7 @@ JOBS: dict[str, type] = {
     "submodule_key.delete": SubmoduleKeyDelete,
     "submodule.sync":       SubmoduleSync,
     "code.publish":         CodePublish,
+    "gitd.free_space":      GitdFreeSpace,
     "git.pull":            GitPull,
     "domain.set":          DomainSet,
     "domain.remove":       DomainRemove,
