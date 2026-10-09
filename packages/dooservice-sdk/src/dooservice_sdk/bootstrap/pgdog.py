@@ -93,7 +93,7 @@ class PgDogService:
             info = await self.docker.inspect_container(PGDOG_CONTAINER_NAME)
         except NotFound:
             spec = self.build_spec()
-            await self.docker.pull_image(spec.image)
+            await self.docker.ensure_image(spec.image)
             container_id = await self.docker.create_container(spec)
             await self.docker.start_container(container_id)
             return

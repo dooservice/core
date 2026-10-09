@@ -1,10 +1,6 @@
-"""Taking this server to the platform it was published, one step at a time.
-
-Download everything, then take the pins once the agent runs the release they came with,
-then the shared containers one by one, then the environments that are due. Each step
-says how it went; one that fails is put back, remembered so it is not tried every hour,
-and stops the rest until the platform changes.
-"""
+"""Taking this server to its platform: download everything, take the pins once the agent
+runs their release, then the shared containers one by one, then the environments due. A step
+that fails is put back, remembered so it is not tried every hour, and stops the rest."""
 
 from __future__ import annotations
 
@@ -44,8 +40,8 @@ class PlatformConvergence:
             return await self.finish(ConvergenceState.BLOCKED)
         if not request.agent_ready:
             return await self.finish(ConvergenceState.WAITING_AGENT)
-        for retired in self.sdk.pins.adopt(release.platform, release.images):
-            await self.sdk.docker.remove_image(retired)
+        for name in self.sdk.pins.adopt(release.platform, release.images):
+            await self.sdk.docker.remove_image(name)
         if self.consoles is not None and self.consoles.images is not None:
             await self.consoles.images.refresh()
         may_cut = request.in_window or release.urgent
@@ -55,7 +51,6 @@ class PlatformConvergence:
         return await self.finish(ConvergenceState.WAITING_WINDOW if waiting else ConvergenceState.UP_TO_DATE)
 
     async def infrastructure(self, may_cut: bool) -> bool:
-        """Whether a shared component is still waiting for the window."""
         update = InfrastructureUpdate(self.sdk.docker, self.sdk.bootstrap)
         for component in await update.outdated():
             if self.sdk.pins.failed(component):
@@ -92,9 +87,14 @@ class PlatformConvergence:
         return EnvironmentImages(self.sdk.docker, self.sdk.environments, self.sdk.backups, self.sdk.pins)
 
     def holding(self, environment_id: str):
-        return self.consoles.holds.deploying(environment_id) if self.consoles is not None else contextlib.nullcontext()
+        return self.consoles.holds.deploying(environment_id) if self.consoles else contextlib.nullcontext()
 
     async def finish(self, state: ConvergenceState) -> PlatformState:
+        """Every pinned image here under the name the platform gives it, every round: one
+        somebody removed or renamed by hand is put right. Nothing is downloaded for it."""
+        for name, reference in self.sdk.pins.document.aliases().items():
+            if await self.sdk.docker.image_id(reference):
+                await self.sdk.docker.ensure_image(name)
         report = PlatformReport(self.sdk, self.images())
         self.state = await report.complete(self.state, state)
         return self.state

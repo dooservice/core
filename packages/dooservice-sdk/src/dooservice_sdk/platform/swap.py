@@ -32,7 +32,7 @@ class ContainerSwap:
         await self.docker.stop_container(name, timeout=stop_seconds)
         await self.docker.rename_container(name, aside)
         try:
-            await self.docker.pull_image(spec.image)
+            await self.docker.ensure_image(spec.image)
             container = await self.docker.create_container(spec)
             await self.docker.start_container(container)
             healthy = await self.health.wait(name, timeout_seconds, port)

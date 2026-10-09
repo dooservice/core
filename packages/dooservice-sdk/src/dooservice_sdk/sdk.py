@@ -143,6 +143,7 @@ class DooServiceSDK:
         self.agent_config.db_path.parent.mkdir(parents=True, exist_ok=True)
         await init_db(f"sqlite://{self.agent_config.db_path}")
         docker = DockerClient(docker_sdk.from_env())
+        docker.aliases = self.pins.document.aliases
         pgdog = PgDogConfig(
             docker,
             self.agent_config.pgdog_config_dir,

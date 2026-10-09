@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.3.1] — 2026-10-09
+
+### Changed
+- **Las imágenes se ven por un nombre legible** en el servidor: cada imagen fijada se baja
+  por digest y se etiqueta con el nombre que le da la plataforma
+  (`dooservice-odoo:18.0-20261009-0450`). Los contenedores se crean con ese nombre, así que
+  `docker ps` dice qué compilación corre cada entorno.
+- Ese nombre siempre apunta al digest fijado: si falta o alguien lo cambió, se corrige en la
+  siguiente vuelta, y al crear un contenedor se vuelve a bajar por digest.
+
+### Fixed
+- Las imágenes bajadas antes de las plataformas por una etiqueta que se movía
+  (`dooservice-odoo:18.0`, `traefik:latest`…) no se borraban nunca. Ahora se borran al adoptar
+  una plataforma, en cuanto ningún contenedor las usa.
+
 ## [3.3.0] — 2026-10-09
 
 Un solo tipo de addon, el submódulo, y una sola forma de hacer git en el servidor: gitd.

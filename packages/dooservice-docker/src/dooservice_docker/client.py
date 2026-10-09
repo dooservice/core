@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import os
 from typing import cast
 
@@ -30,6 +31,27 @@ UNIX_SCHEME = "http+unix://"
 class DockerClient(ContainerImages):
     def __init__(self, docker_client: docker.DockerClient | None = None) -> None:
         self.docker = docker_client or docker.from_env()
+        self.aliases: Callable[[], dict[str, str]] = dict
+
+    async def ensure_image(self, image: str) -> None:
+        """Make sure an image is here, and is the right one, before a container uses it.
+
+        A name a platform pinned is this server's own: no registry has it. It is made to
+        point at the pinned digest, pulled when missing, and whatever it named before is
+        removed if nothing uses it. Anything else is pulled when it is not here.
+        """
+        reference = self.aliases().get(image)
+        if reference is None:
+            if not await self.image_id(image):
+                await self.pull_image(image)
+            return
+        if not await self.image_id(reference):
+            await self.pull_image(reference)
+        previous = await self.image_id(image)
+        if previous != await self.image_id(reference):
+            await self.tag_image(reference, image)
+            if previous:
+                await self.remove_image(previous)
 
     async def pull_image(self, image: str) -> None:
         """Downloads an image, and says why when it cannot.
@@ -51,6 +73,7 @@ class DockerClient(ContainerImages):
                 raise ImagePullFailedError(image, str(reason))
 
     async def create_container(self, spec: ContainerSpec) -> str:
+        await self.ensure_image(spec.image)
         kwargs = container_spec_to_kwargs(spec)
         container = await asyncio.to_thread(self.docker.containers.create, **kwargs)
         return container.attrs["Id"]
@@ -133,6 +156,7 @@ class DockerClient(ContainerImages):
         volumes: dict[str, str] | None = None,
     ) -> ExecResult:
         """Spawn a one-shot container, wait for it, return exit + logs, remove it."""
+        await self.ensure_image(image)
         volume_bindings = volumes_to_payload(volumes or {})
         container = await asyncio.to_thread(
             self.docker.containers.run,
@@ -229,6 +253,7 @@ class DockerClient(ContainerImages):
         memory, and limits on memory, CPU and processes — so the worst a runaway or hostile
         process can do is to its own container.
         """
+        await self.ensure_image(image)
         container = await asyncio.to_thread(
             self.docker.containers.run,
             image,

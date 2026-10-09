@@ -52,14 +52,19 @@ class OperatorImages:
             await asyncio.sleep(OPERATOR_IMAGE_REFRESH_SECONDS)
 
     async def refresh(self) -> None:
-        """What is already here counts at once; the pull that follows only updates it."""
+        """What is already here counts at once; the pull that follows only updates it. A
+        pinned image is only made sure of: its digest does not change under its name."""
         wanted = await self.versions()
         for version in sorted(wanted):
             if await self.docker.image_present(self.image(version)):
                 self.present.add(version)
         for version in sorted(wanted):
+            image = self.image(version)
             try:
-                await self.docker.pull_image(self.image(version))
+                if image in self.docker.aliases():
+                    await self.docker.ensure_image(image)
+                else:
+                    await self.docker.pull_image(image)
                 self.present.add(version)
             except Exception:
                 log.warning("Could not pull %s", self.image(version), exc_info=True)

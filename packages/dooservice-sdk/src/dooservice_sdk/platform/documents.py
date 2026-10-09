@@ -27,6 +27,11 @@ class PinsDocument(msgspec.Struct):
     rejected: dict[str, str] = msgspec.field(default_factory=dict)
     failed: dict[str, str] = msgspec.field(default_factory=dict)
 
+    def aliases(self) -> dict[str, str]:
+        """Each pinned image by the name servers know it by, and the digest it stands for."""
+        held = (*self.infrastructure.values(), *self.odoo.values(), *self.operator.values())
+        return {record.image.label: record.image.reference for record in held}
+
     @staticmethod
     def read(path: Path) -> PinsDocument:
         try:

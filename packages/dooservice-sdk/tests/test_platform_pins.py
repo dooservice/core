@@ -11,8 +11,9 @@ from dooservice_sdk.platform.pins import ImagePins
 ODOO = "ghcr.io/dooservice/dooservice-odoo"
 
 
-def odoo(digit: str) -> PlatformImages:
-    return PlatformImages(odoo={"18.0": PinnedImage(repository=ODOO, tag="18.0", digest="sha256:" + digit * 64)})
+def odoo(digit: str, tag: str = "") -> PlatformImages:
+    image = PinnedImage(repository=ODOO, tag=tag or f"18.0-{digit}", digest="sha256:" + digit * 64)
+    return PlatformImages(odoo={"18.0": image})
 
 
 def test_without_a_platform_the_tag_is_used(tmp_path: Path) -> None:
@@ -20,18 +21,25 @@ def test_without_a_platform_the_tag_is_used(tmp_path: Path) -> None:
     assert ImagePins().infrastructure("traefik", "traefik:v3.7.14") == "traefik:v3.7.14"
 
 
-def test_a_platform_pins_by_digest_and_survives_a_restart(tmp_path: Path) -> None:
-    ImagePins(tmp_path).adopt("2026.10.09.1200", odoo("a"))
+def test_a_pinned_image_goes_by_its_platform_tag_and_survives_a_restart(tmp_path: Path) -> None:
+    ImagePins(tmp_path).adopt("2026.10.09.1200", odoo("a", "18.0-20261009-1200"))
     reopened = ImagePins(tmp_path)
     assert reopened.platform == "2026.10.09.1200"
-    assert reopened.odoo("18.0") == f"{ODOO}@sha256:" + "a" * 64
+    assert reopened.odoo("18.0") == f"{ODOO}:18.0-20261009-1200"
+    assert reopened.document.aliases() == {f"{ODOO}:18.0-20261009-1200": f"{ODOO}@sha256:" + "a" * 64}
+
+
+def test_the_tags_pulled_before_platforms_can_go_once_pinned(tmp_path: Path) -> None:
+    going = ImagePins(tmp_path).adopt("1", odoo("a", "18.0-20261009-1200"))
+    assert f"{ODOO}:18.0" in going
+    assert "traefik:latest" in going
 
 
 def test_what_the_last_platform_replaced_goes_only_one_platform_later(tmp_path: Path) -> None:
     pins = ImagePins(tmp_path)
-    assert pins.adopt("1", odoo("a")) == []
-    assert pins.adopt("2", odoo("b")) == []
-    assert pins.adopt("3", odoo("c")) == [f"{ODOO}@sha256:" + "a" * 64]
+    assert f"{ODOO}:18.0-a" not in pins.adopt("1", odoo("a"))
+    assert f"{ODOO}:18.0-a" not in pins.adopt("2", odoo("b"))
+    assert f"{ODOO}:18.0-a" in pins.adopt("3", odoo("c"))
 
 
 def test_the_same_digest_keeps_the_day_it_arrived(tmp_path: Path) -> None:

@@ -1,8 +1,7 @@
 """The images this server has taken from the platform, and since when.
 
-Everything that creates a container asks here for its image. Before a server has taken
-any platform there are no pins and the answer is the tag, as it always was; after, it is
-the digest the platform signed, so a tag moved in the registry changes nothing here.
+Everything that creates a container asks here for its image: before any platform, the tag
+as always; after, the name this server gave the digest the platform signed.
 """
 
 from __future__ import annotations
@@ -12,7 +11,7 @@ import time
 
 from dooservice_transport.releases import PinnedImage, PlatformImages
 
-from dooservice_models.constants import ODOO_IMAGE, OPERATOR_IMAGE
+from dooservice_models.constants import ODOO_IMAGE, OPERATOR_IMAGE, PGDOG_IMAGE, POSTGRES_IMAGE, TRAEFIK_UNPINNED
 
 from .documents import PinRecord, PinsDocument
 
@@ -36,16 +35,17 @@ class ImagePins:
         return self.document.platform
 
     def odoo(self, version: str) -> str:
-        record = self.document.odoo.get(version)
-        return record.image.reference if record else f"{ODOO_IMAGE}:{version}"
+        return self.named(self.document.odoo.get(version), f"{ODOO_IMAGE}:{version}")
 
     def operator(self, version: str) -> str:
-        record = self.document.operator.get(version)
-        return record.image.reference if record else f"{OPERATOR_IMAGE}:{version}"
+        return self.named(self.document.operator.get(version), f"{OPERATOR_IMAGE}:{version}")
 
     def infrastructure(self, component: str, fallback: str) -> str:
-        record = self.document.infrastructure.get(component)
-        return record.image.reference if record else fallback
+        return self.named(self.document.infrastructure.get(component), fallback)
+
+    @staticmethod
+    def named(record: PinRecord | None, fallback: str) -> str:
+        return record.image.label if record else fallback
 
     def pinned_infrastructure(self, component: str) -> PinnedImage | None:
         record = self.document.infrastructure.get(component)
@@ -56,28 +56,26 @@ class ImagePins:
         return record.since if record else time.time()
 
     def adopt(self, platform: str, images: PlatformImages) -> list[str]:
-        """Take a platform's images, and say which images can go: what the platform
-        before the last one replaced, now two behind."""
+        """Take a platform's images, and say which names can go: what the platform before
+        the last one replaced, and the tags this server pulled by before platforms."""
         document = self.document
-        retiring = list(document.retired)
-        replaced: list[str] = []
-        for held, given in (
-            (document.infrastructure, images.infrastructure),
-            (document.odoo, images.odoo),
-            (document.operator, images.operator),
-        ):
+        retiring, replaced = list(document.retired), []
+        for held, given in ((document.infrastructure, images.infrastructure),
+                            (document.odoo, images.odoo), (document.operator, images.operator)):
             for key, image in given.items():
                 record = held.get(key)
-                if record is not None and record.image.digest == image.digest:
-                    continue
-                if record is not None:
-                    replaced.append(record.image.reference)
-                held[key] = PinRecord(image=image, since=time.time())
+                kept = record is not None and record.image.digest == image.digest
+                if record is not None and not kept:
+                    replaced.append(record.image.label)
+                held[key] = PinRecord(image=image, since=record.since if record and kept else time.time())
         document.platform = platform
-        if replaced:
-            document.retired = replaced
+        document.retired = replaced or document.retired
         self.save()
-        return retiring if replaced else []
+        unpinned = [*(f"{ODOO_IMAGE}:{version}" for version in document.odoo),
+                    *(f"{OPERATOR_IMAGE}:{version}" for version in document.operator),
+                    POSTGRES_IMAGE, PGDOG_IMAGE, TRAEFIK_UNPINNED]
+        going = [*(retiring if replaced else []), *unpinned]
+        return [name for name in going if name not in document.aliases()]
 
     def reject(self, environment_id: str, digest: str) -> None:
         self.document.rejected[environment_id] = digest

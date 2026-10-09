@@ -29,8 +29,8 @@ class FakeDocker:
     async def rename_container(self, name: str, new_name: str) -> None:
         self.containers[new_name] = self.containers.pop(name)
 
-    async def pull_image(self, image: str) -> None:
-        self.events.append(f"pull {image}")
+    async def ensure_image(self, image: str) -> None:
+        self.events.append(f"ensure {image}")
 
     async def create_container(self, spec: ContainerSpec) -> str:
         self.containers[spec.name] = "new"

@@ -35,6 +35,8 @@ PGDOG_DEFAULT_POOL_SIZE     = 10  # per (user, tenant_db): up to 10 workers per 
 
 # ── Traefik proxy ────────────────────────────────────────────────────────────
 TRAEFIK_IMAGE = "traefik:v3.7.14"
+# What servers ran before Traefik was pinned, removed once nothing uses it.
+TRAEFIK_UNPINNED = "traefik:latest"
 TRAEFIK_CONTAINER_NAME = "dooservice-traefik"
 TRAEFIK_HTTP_PORT = 80
 TRAEFIK_HTTPS_PORT = 443

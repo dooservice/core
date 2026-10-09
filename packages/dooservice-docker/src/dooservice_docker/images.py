@@ -43,9 +43,16 @@ class ContainerImages:
         container = await asyncio.to_thread(self.docker.containers.get, container_id)
         await asyncio.to_thread(container.rename, name)
 
-    async def remove_image(self, image: str) -> None:
-        """Idempotent, and never forced: an image some container still uses stays."""
+    async def remove_image(self, image: str) -> bool:
+        """Whether it went. Never forced: an image some container still uses stays."""
         try:
             await asyncio.to_thread(self.docker.images.remove, image)
         except (ImageNotFound, APIError):
-            return
+            return False
+        return True
+
+    async def tag_image(self, image: str, name: str) -> None:
+        """Give an image already here another name, `repository:tag`."""
+        repository, _, tag = name.rpartition(":")
+        found = await asyncio.to_thread(self.docker.images.get, image)
+        await asyncio.to_thread(found.tag, repository, tag)
