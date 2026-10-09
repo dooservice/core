@@ -5,6 +5,15 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ## [3.4.0] — 2026-10-09
 
+### Fixed
+- **Cada imagen sale una sola vez en `docker image ls`.** Con el almacén de imágenes de
+  Docker 29, una imagen bajada por digest guarda `repositorio@sha256:…` como un nombre más, y
+  ese nombre no se puede quitar sin quitar también el legible. Ahora una imagen fijada se baja
+  por su nombre con fecha (`dooservice-odoo:18.0-20261009-0718`), que el registro no mueve, y
+  solo se queda si es el digest firmado; si no lo es, o el registro no tiene ese nombre, se
+  baja por digest y se le pone el nombre. `DockerClient.carries` dice si un nombre es
+  exactamente un digest.
+
 ### Removed
 - **`extra-addons`**: los entornos ya no crean ese directorio, el contenedor de Odoo no lo
   monta en `/mnt/extra-addons` y `addons_path` solo lleva el repositorio del proyecto con
