@@ -31,7 +31,6 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_SETUP  = "submodule_key.setup"
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC       = "submodule.sync"
-    REPO_PROBE           = "repo.probe"
     CODE_PUBLISH         = "code.publish"
     ENV_UPDATE_WORKERS   = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
@@ -94,9 +93,13 @@ class EnvProvisionArgs(msgspec.Struct):
     neutralize:     bool             = True
     auto_backup_enabled: bool        = True
     base_workers:   int              = 1
-    #: The account's credential, for the submodules no key of the project opens. Sealed
-    #: for this agent, opened in memory, never written down.
+    #: The account's credential, for the repositories in `token_repos`. Sealed for this
+    #: agent, opened in memory, never written down.
     sealed_token:   str              = ""
+    #: The private repositories the connected account collaborates on without
+    #: administering them: read with its token, because no key of ours can be installed
+    #: there. Every other repository is read with a key.
+    token_repos:    list[str]        = msgspec.field(default_factory=list)
 
 
 class EnvStartArgs(msgspec.Struct):
@@ -127,6 +130,7 @@ class EnvCloneArgs(msgspec.Struct):
     neutralize:            bool             = True
     base_workers:          int              = 0
     sealed_token:          str              = ""
+    token_repos:           list[str]        = msgspec.field(default_factory=list)
 
 
 class BackupCreateArgs(msgspec.Struct):
@@ -308,19 +312,6 @@ class SubmoduleKeyDeleteArgs(msgspec.Struct):
     repo_url:     str
 
 
-class RepoProbeArgs(msgspec.Struct):
-    """Ask a server whether it can read these repositories, and with what.
-
-    `sealed_token` is an account's credential, sealed for this agent alone and sent for
-    this one question: the answer to "can we read Enterprise" is only worth having if it
-    is asked with the credential that would actually be used.
-    """
-
-    urls:         list[str]
-    project_name: str = ""
-    sealed_token: str = ""
-
-
 class CodePublishArgs(msgspec.Struct):
     """Push what was committed in a development environment and open its pull requests.
 
@@ -336,22 +327,11 @@ class CodePublishArgs(msgspec.Struct):
     language:       str = ""
 
 
-class ExtraAddonArgs(msgspec.Struct):
-    """A repository the platform checks out beside the project's code, not a submodule."""
-
-    url:    str
-    branch: str = ""
-    slug:   str = ""
-
-
 class SubmoduleSyncArgs(msgspec.Struct):
     environment_id: str
-    #: The account credential for the repositories no key of this project opens —
-    #: Enterprise, and anything the consultancy is only a collaborator on. Sealed for this
-    #: agent, opened in memory, never written down.
+    #: As in `EnvProvisionArgs`: the account's token and the repositories it reads.
     sealed_token:   str = ""
-    #: The repositories this project added through the platform.
-    extra:          list[ExtraAddonArgs] = msgspec.field(default_factory=list)
+    token_repos:    list[str] = msgspec.field(default_factory=list)
     #: One repository instead of all of them. Bringing in what somebody just added has no
     #: business re-fetching everything else, and neither has the button on its own row.
     only_url:       str = ""
@@ -365,8 +345,9 @@ class GitPullArgs(msgspec.Struct):
     environment_id: str
     branch:         str | None = None
     commit:         str | None = None
-    #: As in `SubmoduleSyncArgs`: what reads the submodules no key of the project opens.
+    #: As in `EnvProvisionArgs`: the account's token and the repositories it reads.
     sealed_token:   str        = ""
+    token_repos:    list[str]  = msgspec.field(default_factory=list)
 
 
 class WorkersUpdateArgs(msgspec.Struct):
@@ -381,11 +362,15 @@ class BackupPolicyUpdateArgs(msgspec.Struct):
 
 class EnvRebuildArgs(msgspec.Struct):
     environment_id: str
+    sealed_token:   str       = ""
+    token_repos:    list[str] = msgspec.field(default_factory=list)
 
 
 class EnvRollbackArgs(msgspec.Struct):
     environment_id: str
     revision:       int
+    sealed_token:   str       = ""
+    token_repos:    list[str] = msgspec.field(default_factory=list)
 
 
 class QueryDeploymentsArgs(msgspec.Struct):

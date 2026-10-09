@@ -4,10 +4,12 @@ from collections.abc import Awaitable, Callable
 import contextlib
 from uuid import UUID
 
+from dooservice_git.checkout import Reading
 import msgspec
 
 from ..console import ConsoleManager
 from ..sdk import DooServiceSDK
+from ..sealing import Sealing
 from .scheduler import BackupSchedulerProtocol
 
 ProgressFn = Callable[[str, int], Awaitable[None]]
@@ -25,3 +27,11 @@ class JobContext(msgspec.Struct):
         if self.consoles is None:
             return contextlib.nullcontext()
         return self.consoles.holds.deploying(str(UUID(environment_id)))
+
+    def reading(self) -> Reading:
+        """What this job reads repositories with: the token it brought, opened in memory,
+        for the repositories it names, and a key for everything else."""
+        return Reading(
+            token=Sealing(self.sdk.config.data_dir).open(self.args.get("sealed_token", "")),
+            token_repos=list(self.args.get("token_repos", [])),
+        )

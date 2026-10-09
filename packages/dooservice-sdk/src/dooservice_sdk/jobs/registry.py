@@ -19,7 +19,6 @@ from .handlers.env import (
 from .handlers.git import (
     GitPull,
     ProjectKeySetup,
-    RepoProbeJob,
     SubmoduleKeyDelete,
     SubmoduleKeySetup,
     SubmoduleSync,
@@ -54,7 +53,6 @@ JOBS: dict[str, type] = {
     "submodule_key.setup":  SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,
     "submodule.sync":       SubmoduleSync,
-    "repo.probe":           RepoProbeJob,
     "code.publish":         CodePublish,
     "git.pull":            GitPull,
     "domain.set":          DomainSet,

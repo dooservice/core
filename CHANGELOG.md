@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.3.0] — 2026-10-09
+
+Un solo tipo de addon, el submódulo, y una sola forma de hacer git en el servidor: gitd.
+Necesita gitd 0.2.0, que lee cada repositorio con la credencial que se le manda y no prueba
+una tras otra. Incluye el arreglo de 3.2.1, que no llegó a etiquetarse.
+
+### Changed
+- **Credencial por repositorio** (`dooservice_git.checkout.Reading`): cada trabajo que trae
+  código recibe `sealed_token` y `token_repos`, los repositorios privados donde la cuenta
+  conectada solo colabora. Esos se leen con el token; el resto, con su clave propia o con la
+  del proyecto. El token ya no se ofrece para todo GitHub.
+- **gitd es la única vía**: `Git.backend()` falla con `GitdUnavailableError` si gitd no
+  contesta, en vez de hacer el trabajo de otra forma. Fuera el ajuste `git_backend`.
+- El informe de `submodule.sync`, `git.pull`, `env.provision`, `env.clone` y `env.rebuild`
+  trae cada submódulo con su ruta, rama de `.gitmodules`, commit y si está en disco.
+- `EnvRebuildArgs` y `EnvRollbackArgs` llevan `sealed_token` y `token_repos`.
+
+### Removed
+- El backend local de git (`Fetch`, `Submodules`, `ExtraAddons`, `probe`, `Choice`).
+- Los repositorios añadidos junto al código (`ExtraAddonArgs`, `SubmoduleSyncArgs.extra`).
+- `repo.probe` y `RepoProbeArgs`: la plataforma decide cómo leer con lo que dice GitHub.
+
 ## [3.2.1] — 2026-10-09
 
 ### Fixed

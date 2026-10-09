@@ -20,7 +20,6 @@ from dooservice_protocol import (
 
 from ...environments import modules as addons, odoo_conf
 from ...errors import RepositoryNotLinkedError
-from ...sealing import Sealing
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -57,21 +56,22 @@ class ProvisionSupport:
 
     @staticmethod
     async def clone_repo(
-        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None, sealed_token: str = ""
-    ) -> list[str]:
+        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None
+    ) -> dict:
         """Clone the project's repository; no branch means the repository's default one.
 
-        The account's token, when the job carries one, is what reads the submodules no key
-        of this project opens — Enterprise, a fork — so they come in with the clone.
+        Each repository is read with what the job says opens it: the account's token for
+        the private ones it only collaborates on, a key for everything else. What comes
+        back is what the job reports: the submodules nobody could read, and every one of
+        them as it is on disk now.
         """
         project  = await ProjectRepository.get_by_id(env.project_id)
         if not repo_full_name:
             raise RepositoryNotLinkedError(project.name)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        token    = Sealing(ctx.sdk.config.data_dir).open(sealed_token)
         backend  = await ctx.sdk.git.backend()
-        result   = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", token=token)
+        result   = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", ctx.reading())
         env.branch = branch
         env.commit = result.commit
         odoo_conf.write(
@@ -82,7 +82,10 @@ class ProvisionSupport:
         )
         if env.container_id:
             await ctx.sdk.docker.restart_container(env.container_id)
-        return result.pending_submodules
+        return {
+            "pending_submodules": result.pending_submodules,
+            "submodules": await backend.submodules.describe(project.name, env.name),
+        }
 
 
 class EnvProvision:
@@ -102,7 +105,7 @@ class EnvProvision:
             base_workers=args.base_workers,
         )
         env.config.auto_backup_enabled = args.auto_backup_enabled
-        pending: list[str] = []
+        code: dict = {}
         try:
             env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.primary_domain)
             if args.neutralize:
@@ -110,9 +113,7 @@ class EnvProvision:
                 await ctx.sdk.environments.neutralize_database(env)
             if args.has_repository:
                 await ctx.progress("Cloning repository", 85)
-                pending = await ProvisionSupport.clone_repo(
-                    ctx, env, args.repo_full_name, args.branch, args.sealed_token
-                )
+                code = await ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
             await ctx.progress("Saving environment", 95)
             env = await ctx.sdk.environments.save_environment(env)
         except Exception:
@@ -120,7 +121,7 @@ class EnvProvision:
             raise
         if ctx.scheduler is not None:
             ctx.scheduler.register(env.id, env.project_id, env.config.timezone)
-        return {"environment_id": str(env.id), "name": env.name, "pending_submodules": pending}
+        return {"environment_id": str(env.id), "name": env.name, "pending_submodules": [], **code}
 
 
 class EnvClone:
@@ -133,7 +134,7 @@ class EnvClone:
             environment_id=args.environment_id,
             base_workers=args.base_workers,
         )
-        pending: list[str] = []
+        code: dict = {}
         try:
             await ctx.progress("Recording hostname", 10)
             target_env, proxy = await ctx.sdk.environments.configure_dns(target_env, args.primary_domain)
@@ -159,9 +160,7 @@ class EnvClone:
                 branch = args.branch or source_env.branch
                 project = await ProjectRepository.get_by_id(source_env.project_id)
                 await ctx.progress("Cloning repository", 88)
-                pending = await ProvisionSupport.clone_repo(
-                    ctx, target_env, project.repo_full_name, branch, args.sealed_token
-                )
+                code = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
                 if args.neutralize:
                     await ctx.progress("Neutralizing custom modules", 92)
                     await ctx.sdk.environments.neutralize_database(target_env)
@@ -172,7 +171,7 @@ class EnvClone:
             raise
         if ctx.scheduler is not None:
             ctx.scheduler.register(target_env.id, target_env.project_id, target_env.config.timezone)
-        return {"environment_id": str(target_env.id), "name": target_env.name, "pending_submodules": pending}
+        return {"environment_id": str(target_env.id), "name": target_env.name, "pending_submodules": [], **code}
 
 
 class EnvRebuild:
@@ -230,11 +229,12 @@ class EnvRebuild:
         await ctx.progress("Creating container", 78)
         env = await ctx.sdk.environments.create_container(env, proxy_config)
 
+        code: dict = {}
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
             env_root   = ctx.sdk.config.projects_dir / project.name / env.name
             backend    = await ctx.sdk.git.backend()
-            result     = await backend.fetch.pull(project.name, env.name, branch=env.branch or "")
+            result     = await backend.fetch.pull(project.name, env.name, env.branch or "", ctx.reading())
             env.commit = result.commit
             odoo_conf.write(
             env_root / "config" / "odoo.conf",
@@ -243,6 +243,10 @@ class EnvRebuild:
             ctx.sdk.config.pgdog.default_pool_size,
         )
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
+            code = {
+                "pending_submodules": result.pending_submodules,
+                "submodules": await backend.submodules.describe(project.name, env.name),
+            }
 
         await ctx.progress("Starting container", 94)
         await ctx.sdk.environments.start_container(env)
@@ -250,7 +254,7 @@ class EnvRebuild:
         await EnvironmentRepository.update_container_id(env.id, env.container())
         env.start()
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
-        return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}
+        return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value, **code}
 
 
 class EnvStart:

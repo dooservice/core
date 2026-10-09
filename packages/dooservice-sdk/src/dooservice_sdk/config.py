@@ -214,9 +214,7 @@ class Config:
     #: agent enrols and renews credentials with, and two copies of it is two things
     #: that can disagree.
     orchestrator_url:   str  = ""
-    #: Who does this server's git: `auto` uses gitd when it answers and does it here
-    #: otherwise, `gitd` refuses to do without it, `local` leaves it out.
-    git_backend:        str  = "auto"
+    #: Where gitd answers. All of this server's git goes through it.
     gitd_socket:        Path = Path("/run/dooservice/gitd.sock")
     postgres: PostgresSettings    = field(default_factory=PostgresSettings)
     pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
@@ -266,7 +264,6 @@ class Config:
         return cls(
             data_dir=Path(os.environ.get("DOOSERVICE_DATA_DIR", DEFAULT_DATA_DIR)),
             debug=bool(os.environ.get("DOOSERVICE_DEBUG")),
-            git_backend=os.environ.get("DOOSERVICE_GIT_BACKEND", "auto"),
             gitd_socket=Path(os.environ.get("DOOSERVICE_GITD_SOCKET", "/run/dooservice/gitd.sock")),
             postgres=PostgresSettings.from_env(),
             pgdog=PgDogSettings.from_env(),
@@ -278,7 +275,6 @@ class Config:
         return cls(
             data_dir=Path(data.get("data_dir", DEFAULT_DATA_DIR)),
             debug=data.get("debug", False),
-            git_backend=data.get("git_backend", "auto"),
             gitd_socket=Path(data.get("gitd_socket", "/run/dooservice/gitd.sock")),
             postgres=PostgresSettings.from_dict(data.get("postgres", {})),
             pgdog=PgDogSettings.from_dict(data.get("pgdog", {})),

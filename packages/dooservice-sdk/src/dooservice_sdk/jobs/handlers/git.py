@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 import uuid
 from uuid import UUID
 
 from dooservice_git import Repo
-from dooservice_git.checkout import ExtraAddon
 from dooservice_git.errors import UnreadableAddressError
 import msgspec
 
@@ -15,22 +13,15 @@ from dooservice_models import BackupSource, BackupType, DeploymentStatus, Enviro
 from dooservice_protocol import (
     GitPullArgs,
     ProjectKeySetupArgs,
-    RepoProbeArgs,
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
 )
 
 from ...environments import modules as addons, odoo_conf
-from ...sealing import Sealing
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
-
-#: One screen's worth. A list longer than this is a mistake or an attempt to use the
-#: customer's server as a scanner, and neither deserves the minutes it would take.
-MAX_PROBES = 40
-
 
 class ProjectKeySetup:
     async def run(self, ctx: JobContext) -> dict:
@@ -68,24 +59,15 @@ class SubmoduleSync:
         env     = await EnvironmentRepository.get(UUID(args.environment_id))
         project = await ProjectRepository.get_by_id(env.project_id)
 
-        token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
+        reading = ctx.reading()
         backend = await ctx.sdk.git.backend()
 
         if args.fetch_repository:
             await ctx.progress("Bringing the project's repository up to date", 0)
-            await backend.fetch.only_the_branch(project.name, env.name, env.branch or "", token=token)
+            await backend.fetch.only_the_branch(project.name, env.name, env.branch or "", reading)
 
-        await ctx.progress("Synchronizing submodules", 20)
-        pending = await backend.submodules.sync(project.name, env.name, Repo.of(args.only_url), token=token)
-
-        await ctx.progress("Checking out the addons added here", 40)
-        extra = await backend.extra.sync(
-            project.name,
-            env.name,
-            [ExtraAddon(one.url, one.branch, one.slug) for one in args.extra],
-            token,
-            args.only_url,
-        )
+        await ctx.progress("Synchronizing submodules", 30)
+        pending = await backend.submodules.sync(project.name, env.name, Repo.of(args.only_url), reading)
 
         await ctx.progress("Updating Odoo config", 70)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
@@ -102,73 +84,7 @@ class SubmoduleSync:
         return {
             "pending_submodules": pending,
             "submodules": await backend.submodules.describe(project.name, env.name),
-            "extra": [
-                {"url": one.url, "ok": one.ok, "commit": one.commit, "detail": one.detail}
-                for one in extra
-            ],
         }
-
-
-class RepoProbeJob:
-    """Whether this server can read these repositories, asked of the repositories.
-
-    It is the answer that decides what the addons screen shows and what it asks for, so
-    it is deliberately cheap: no clone, no checkout, one `ls-remote` per repository.
-
-    Each question is logged on one line — which project the keys were looked up under,
-    which were there, and what the server answered — because from outside it is one word
-    on a screen, and "denied" and "no key at all" read the same.
-    """
-
-    async def run(self, ctx: JobContext) -> dict:
-        args = msgspec.convert(ctx.args, RepoProbeArgs)
-        token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
-        backend = await ctx.sdk.git.backend()
-        found = []
-        for url in args.urls[:MAX_PROBES]:
-            keys = self.keys_for(ctx, args.project_name, url)
-            answer = await backend.probe(url, keys=keys, token=token)
-            log.info(
-                "repo.probe %s (proyecto %r) claves=%s -> %s %s",
-                url,
-                args.project_name,
-                [str(key) for key in keys if key.exists()],
-                answer.access,
-                answer.detail,
-            )
-            found.append(answer)
-        return {
-            "probes": [
-                {
-                    "url": one.url,
-                    "access": str(one.access),
-                    "detail": one.detail,
-                    "branches": one.branches,
-                    "head": one.head,
-                }
-                for one in found
-            ]
-        }
-
-    @staticmethod
-    def keys_for(ctx: JobContext, project_name: str, url: str) -> list[Path]:
-        """The same keys a checkout would try, in the same order.
-
-        Its own key and then the project's, because a submodule can have a key of its own
-        and still be read with the project's — which is the case whenever the project's is
-        the one that was pasted into GitHub. Asking with only the first one reported
-        "denied" for repositories that clone every day.
-
-        Only for an SSH address: over HTTPS a key is not a credential at all.
-
-        The repository's own key is asked of `Keys` rather than built here, so there is one
-        place that knows where keys live.
-        """
-        named = Repo.of(url)
-        if not project_name or named is None or not url.startswith("git@"):
-            return []
-        own = ctx.sdk.git.keys.of_project(project_name).get(named)
-        return [path for path in (own, ctx.sdk.git.where.project_key_path(project_name)) if path]
 
 
 class GitPull:
@@ -209,9 +125,8 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            token      = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
             backend    = await ctx.sdk.git.backend()
-            result     = await backend.fetch.pull(project.name, env.name, branch=branch or "", token=token)
+            result     = await backend.fetch.pull(project.name, env.name, branch or "", ctx.reading())
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)
@@ -236,6 +151,7 @@ class GitPull:
                 "deployment_id": str(deployment.id),
                 "revision": revision,
                 "pending_submodules": result.pending_submodules,
+                "submodules": await backend.submodules.describe(project.name, env.name),
             }
 
         except Exception:

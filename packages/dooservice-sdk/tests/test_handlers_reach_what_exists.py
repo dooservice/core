@@ -14,9 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from dooservice_git.checkout import Fetched, Git
-from dooservice_git.errors import UnreadableAddressError
-import pytest
+from dooservice_git.checkout import Fetched, Git, GitBackend
+from dooservice_git.checkout.through_gitd.fetch import GitdFetch
+from dooservice_git.checkout.through_gitd.submodules import GitdSubmodules
 
 import dooservice_db_agent
 
@@ -43,28 +43,10 @@ def leads_somewhere(root: object, chain: str) -> bool:
 
 def test_every_git_call_a_job_makes_is_a_thing_that_exists() -> None:
     """Y la cadena entera, no solo su primer tramo: `sdk.git.keys.for_project` son tres."""
-    git = Git(Path("/tmp/dooservice-does-not-matter"))
+    git = Git(Path("/tmp/dooservice-does-not-matter"), Path("/tmp/gitd.sock"))
     missing = sorted(chain for chain in reached("git") if not leads_somewhere(git, chain))
 
     assert missing == [], f"los trabajos llaman a lo que no existe: {missing}"
-
-
-def test_an_address_the_platform_will_not_fetch_is_refused() -> None:
-    """`may_fetch` comparaba un bool contra None, así que decía que sí a todo: un
-    `ext::sh -c` llega a una shell y un `file://` a otro proyecto del mismo disco."""
-    service = Git(Path("/tmp/dooservice-does-not-matter")).fetch
-
-    assert service.may_fetch("https://github.com/OCA/web") is True
-    assert service.may_fetch("git@github.com:acme/mine.git") is True
-    assert service.may_fetch("ext::sh -c evil") is False
-    assert service.may_fetch("file:///srv/otro-cliente") is False
-
-
-def test_a_test_environment_is_the_only_one_that_reads_from_this_disk() -> None:
-    service = Git(Path("/tmp/dooservice-does-not-matter"), accept_local=True).fetch
-
-    assert service.may_fetch("file:///srv/repos/mio") is True
-    assert service.may_fetch("ext::sh -c evil") is False
 
 
 def repository_calls() -> set[tuple[str, str]]:
@@ -97,43 +79,32 @@ def test_the_repositories_the_sdk_names_are_repositories_the_agent_has() -> None
     assert unknown == [], f"repositorios que no exporta dooservice_db_agent: {unknown}"
 
 
-def results_read(attribute: str) -> set[tuple[str, str]]:
-    """Cada `x = await ctx.sdk.<attribute>.algo(...)` y cada `x.campo` que se lee despues.
+def backend_of(git: Git) -> GitBackend:
+    """What `await sdk.git.backend()` hands a job, without asking gitd whether it answers."""
+    return GitBackend(
+        fetch=GitdFetch(git.where, git.credentials, git.workspaces),
+        submodules=GitdSubmodules(git.where, git.credentials, git.workspaces),
+    )
 
-    Lo que faltaba: la prueba de arriba mira los metodos del servicio y no lo que
-    devuelven. Renombrar un campo de un resultado dejaba los trabajos pidiendo el nombre
-    viejo, y eso no se ve hasta que un servidor hace un pull.
-    """
-    found: set[tuple[str, str]] = set()
+
+def test_every_backend_call_a_job_makes_is_a_thing_that_exists() -> None:
+    backend = backend_of(Git(Path("/tmp/dooservice-does-not-matter"), Path("/tmp/gitd.sock")))
+    called: set[str] = set()
     for source in HANDLERS.glob("*.py"):
-        text = source.read_text()
-        for name, call in re.findall(rf"(\w+)\s*=\s*await ctx\.sdk\.{attribute}\.([a-z_.]+)\(", text):
-            found |= {(call, field) for field in re.findall(rf"\b{name}\.([a-z_]+)\b", text)}
-    return found
+        called |= set(re.findall(r"\bbackend\.([a-z_]+\.[a-z_]+)\(", source.read_text()))
+    missing = sorted(chain for chain in called if not leads_somewhere(backend, chain))
+
+    assert called, "the handlers make backend calls, and this has to see them"
+    assert missing == [], f"los trabajos llaman a lo que no existe: {missing}"
 
 
 def test_every_field_a_job_reads_off_a_git_result_is_a_field_that_exists() -> None:
-    git = Git(Path("/tmp/dooservice-does-not-matter"))
-    returns = {
-        "fetch.clone": Fetched(commit=""),
-        "fetch.pull": Fetched(commit=""),
-        "fetch.only_the_branch": "",
-    }
+    fields: set[str] = set()
+    for source in HANDLERS.glob("*.py"):
+        text = source.read_text()
+        for name in re.findall(r"(\w+)\s*=\s*await backend\.fetch\.(?:clone|pull)\(", text):
+            fields |= set(re.findall(rf"\b{name}\.([a-z_]+)\b", text))
+    missing = sorted(field for field in fields if not hasattr(Fetched(commit=""), field))
 
-    missing = sorted(
-        f"{call} → .{field}"
-        for call, field in results_read("git")
-        if call in returns and not hasattr(returns[call], field)
-    )
-
+    assert fields, "the handlers read results, and this has to see them"
     assert missing == [], f"los trabajos leen campos que no existen: {missing}"
-    assert leads_somewhere(git, "fetch.clone"), "y las llamadas que mira siguen existiendo"
-
-
-async def test_a_clone_refuses_an_address_before_reaching_git(tmp_path: Path) -> None:
-    """Nothing reaches pygit2 when the address names no repository: `ext::` would run a shell."""
-    service = Git(tmp_path).fetch
-
-    with pytest.raises(UnreadableAddressError):
-        await service.clone("acme", "dev", "ext::sh -c evil", "main")
-    assert not (tmp_path / "acme").exists()
