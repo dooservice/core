@@ -15,10 +15,12 @@ def credentials_in(tmp_path: Path) -> GitdCredentials:
     layout = Layout(tmp_path)
     keys = Keys(layout)
     for url in ("git@github.com:contoso/odoo-pos.git", "git@github.com:client/custom.git"):
-        directory = layout.key_dir("acme", Repo.of(url))
+        repo = Repo.of(url)
+        assert repo is not None
+        directory = layout.key_dir("acme", repo)
         directory.mkdir(parents=True)
         (directory / "id_ed25519").write_text("private")
-        (directory / "repo.txt").write_text(Repo.of(url).https)
+        (directory / "repo.txt").write_text(repo.https)
     project_key = layout.project_key_path("acme")
     project_key.parent.mkdir(parents=True)
     project_key.write_text("private")
