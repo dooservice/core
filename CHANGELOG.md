@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.2.1] — 2026-10-09
+
+### Fixed
+- Una plataforma urgente renovaba los entornos de Odoo en el momento, fuera de la ventana de
+  mantenimiento, reiniciando la producción de un cliente a cualquier hora. La urgencia solo
+  les quita los 14 días de espera; el reinicio sigue siendo en la ventana.
+
 ## [3.2.0] — 2026-10-09
 
 El servidor entero pasa a tener versión: el manifiesto firmado fija también las imágenes

@@ -51,7 +51,7 @@ class PlatformConvergence:
         may_cut = request.in_window or release.urgent
         waiting = await self.infrastructure(may_cut)
         if not waiting and not self.state.failed_step:
-            waiting = await self.environments(may_cut, release.urgent)
+            waiting = await self.environments(request.in_window, release.urgent)
         return await self.finish(ConvergenceState.WAITING_WINDOW if waiting else ConvergenceState.UP_TO_DATE)
 
     async def infrastructure(self, may_cut: bool) -> bool:
@@ -73,7 +73,8 @@ class PlatformConvergence:
         return False
 
     async def environments(self, may_cut: bool, urgent: bool) -> bool:
-        """Whether an environment is still waiting for the window."""
+        """Whether an environment still waits for the window: only ever inside it, even when
+        urgent, which spares it the wait for a deploy and never its users a cut at midday."""
         images = self.images()
         due = [environment for environment in await images.pending() if images.due(environment, urgent)]
         if due and not may_cut:
