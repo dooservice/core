@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 import uuid
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode
 from dooservice_sdk.environments import rollback as rollback_module
 from dooservice_sdk.environments.rollback import EnvironmentRollback
+from dooservice_sdk.environments.service import EnvironmentService
 
 
 class Removals:
@@ -26,14 +28,14 @@ class Removals:
         return run
 
 
-def service(tmp_path: Path, removals: Removals) -> SimpleNamespace:
-    return SimpleNamespace(
+def service(tmp_path: Path, removals: Removals) -> EnvironmentService:
+    return cast("EnvironmentService", SimpleNamespace(
         docker=SimpleNamespace(remove_container=removals.step("container"), remove_volume=removals.step("volume")),
         pgdog=SimpleNamespace(remove_database=removals.step("pooler")),
         pg=SimpleNamespace(deprovision_environment=removals.step("database"), drop_role=removals.step("role")),
         former_case_role=lambda owner: f"case_{owner}",
         projects_dir=tmp_path,
-    )
+    ))
 
 
 @pytest.fixture

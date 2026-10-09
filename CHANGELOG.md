@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.10.1] — 2026-10-09
+
+### Fixed
+- Las pruebas del diario de trabajos y de la reversión pasan la comprobación de tipos. Con
+  ellas falló el release de 3.10.0, que se quedó sin su página en GitHub; el código es el
+  mismo.
+
 ## [3.10.0] — 2026-10-09
 
 Un trabajo cortado por un reinicio del agente ya no se queda «en curso» para siempre ni deja

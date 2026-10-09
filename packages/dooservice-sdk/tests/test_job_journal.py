@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import ClassVar, cast
 import uuid
 
 import pytest
 
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode, EnvironmentNotFoundError
+from dooservice_sdk import DooServiceSDK
 from dooservice_sdk.jobs import dispatcher as dispatcher_module, recovery
 from dooservice_sdk.jobs.dispatcher import WorkflowDispatcher
 from dooservice_sdk.jobs.journal import JobJournal
@@ -54,7 +55,7 @@ def rollback(monkeypatch: pytest.MonkeyPatch) -> type[Rollback]:
 
 
 def settled(journal: JobJournal, reports: Reports):
-    cut_off = recovery.CutOffJobs(SimpleNamespace(environments=None), journal)
+    cut_off = recovery.CutOffJobs(cast("DooServiceSDK", SimpleNamespace(environments=None)), journal)
     return cut_off.settle(reports.on_completed, reports.on_failed)
 
 
@@ -114,7 +115,8 @@ async def test_a_job_whose_report_fails_is_settled_on_the_next_start(tmp_path: P
     async def unreachable(job_id: str, error: str) -> None:
         raise ConnectionError
 
-    await recovery.CutOffJobs(SimpleNamespace(environments=None), journal).settle(Reports().on_completed, unreachable)
+    cut_off = recovery.CutOffJobs(cast("DooServiceSDK", SimpleNamespace(environments=None)), journal)
+    await cut_off.settle(Reports().on_completed, unreachable)
     assert [entry.job_id for entry in journal.cut_off()] == ["job-1"]
 
 
@@ -134,7 +136,8 @@ async def test_the_dispatcher_forgets_a_job_that_ended_and_keeps_one_cut_off(
             return {}
 
     monkeypatch.setattr(dispatcher_module, "JOBS", {"slow": Slow, "quick": Quick})
-    dispatcher = WorkflowDispatcher(SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path)))  # type: ignore[arg-type]
+    sdk = SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path))
+    dispatcher = WorkflowDispatcher(cast("DooServiceSDK", sdk))
     reports = Reports()
 
     async def progress(job_id: str, stage: str, pct: int) -> None:
