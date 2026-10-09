@@ -7,8 +7,10 @@ import asyncio
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
 
+from .listing import ImageListing
 
-class ContainerImages:
+
+class ContainerImages(ImageListing):
     """Mixed into the client: the questions a platform update asks of the daemon."""
 
     docker: docker.DockerClient
@@ -63,31 +65,12 @@ class ContainerImages:
     async def in_use(self, image: str) -> bool:
         """Whether a container, running or not, was made from this image, by name or by id."""
         image_id = image if image.startswith("sha256:") else await self.image_id(image)
-        if not image_id:
-            return False
-        containers = await asyncio.to_thread(self.docker.containers.list, all=True)
-        return any(container.attrs.get("Image") == image_id for container in containers)
+        return bool(image_id) and image_id in await self.ids_in_use()
 
     async def remove_unused(self, image: str) -> bool:
         """Remove an image, or one of its names, only once no container uses it: a name taken
         from an image that still runs leaves `docker ps` showing an id nobody can read."""
         return not await self.in_use(image) and await self.remove_image(image)
-
-    async def image_name_of(self, container_id: str) -> str:
-        """The image a container was made from, as it was named then, or nothing without one."""
-        try:
-            container = await asyncio.to_thread(self.docker.containers.get, container_id)
-        except NotFound:
-            return ""
-        return container.attrs.get("Config", {}).get("Image", "")
-
-    @staticmethod
-    def tag_of(name: str) -> str:
-        """`16-20261010` from `ghcr.io/dooservice/dooservice-postgres:16-20261010`; nothing
-        from a digest or an id, which no person reads."""
-        tail = name.rpartition("/")[2]
-        unreadable = "@" in name or name.startswith("sha256:") or ":" not in tail
-        return "" if unreadable else tail.rpartition(":")[2]
 
     async def tag_image(self, image: str, name: str) -> None:
         """Give an image already here another name, `repository:tag`."""
