@@ -99,6 +99,7 @@ class RepoBranches:
         return {
             "branches": answer.branches,
             "head": answer.default_branch,
+            "commits": answer.commits,
             "readable": answer.access in ("ACCESS_PUBLIC", "ACCESS_REACHABLE"),
             "detail": failure.git_said if failure else "",
         }

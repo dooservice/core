@@ -78,6 +78,7 @@ class ProbeResponse(Message):
     branches:       list[str] = msgspec.field(default_factory=list)
     default_branch: str = ""
     failure:        GitFailure | None = None
+    commits:        dict[str, str] = msgspec.field(default_factory=dict)
 
 
 class RetireResponse(Message):

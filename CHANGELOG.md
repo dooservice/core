@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.7.0] — 2026-10-09
+
+Necesita gitd 0.4.0 para los commits; con uno anterior llegan vacíos.
+
+### Changed
+- `repo.branches` devuelve también `commits`: el commit al que apunta cada rama, leído
+  con `ls-remote` desde el servidor. Es lo que el orquestador pone en el gitlink de un
+  submódulo cuando la API de GitHub no enseña el repositorio.
+
 ## [3.6.0] — 2026-10-09
 
 ### Added
