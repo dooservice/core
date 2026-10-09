@@ -18,7 +18,11 @@ class Daemon(DockerClient):
         self.here = dict(here or {})
         self.pulled: list[str] = []
         self.removed: list[str] = []
+        self.used: set[str] = set()
         self.aliases = lambda: {NAME: REFERENCE}
+
+    async def in_use(self, image: str) -> bool:
+        return image in self.used
 
     async def image_id(self, image: str) -> str:
         return self.here.get(image, "")
@@ -75,3 +79,12 @@ async def test_any_other_image_is_pulled_only_when_missing() -> None:
     await daemon.ensure_image("postgres:16")
     await daemon.ensure_image("redis:7")
     assert daemon.pulled == ["redis:7"]
+
+
+async def test_an_image_a_container_still_runs_keeps_its_name() -> None:
+    daemon = Daemon({NAME: "sha256:" + "a" * 64}, here={NAME: "old"})
+    daemon.used = {"old"}
+    await daemon.ensure_image(NAME)
+    assert daemon.here[NAME] == "sha256:" + "a" * 64
+    assert daemon.removed == []
+    assert not await daemon.remove_unused("old")

@@ -129,7 +129,6 @@ OPERATOR_TMPFS = {
 # volume, which Docker would otherwise hand the operator writable — and Odoo loads modules
 # from it. Empty and read only, nothing can be put there to install.
 OPERATOR_NO_ADDONS_TMPFS = "ro,size=1m,mode=0555"
-OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60
 OPERATOR_LOGS_DEFAULT_LINES = 200
 
 # What a server does on its way to the published platform. A pinned image an environment

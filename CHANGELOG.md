@@ -3,6 +3,23 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.7.1] — 2026-10-09
+
+### Fixed
+- **Un entorno que no arranca con la imagen nueva ya no se reintenta cada noche.** Al volver
+  a la imagen que tenía se apuntaba el rechazo con un digest vacío, así que nunca constaba.
+- **El agente ya no quita el nombre de una imagen que usa un contenedor.** Al adoptar una
+  plataforma quitaba los nombres viejos (`dooservice-postgres:16`, `dooservice-odoo:19.0`…)
+  aunque un contenedor en marcha los usara, y `docker ps` pasaba a mostrar un id. Ahora un
+  nombre o una imagen solo se quitan cuando ningún contenedor la usa
+  (`DockerClient.remove_unused`).
+- **El latido dice «descargando» mientras descarga**, en vez de «al día» a mitad de vuelta.
+
+### Removed
+- El refresco de las imágenes de consola cada 6 horas: se descargan al arrancar el agente y
+  en cada vuelta de la plataforma, que es quien decide cuál toca. Fuera
+  `OPERATOR_IMAGE_REFRESH_SECONDS`.
+
 ## [3.7.0] — 2026-10-09
 
 Necesita gitd 0.4.0 para los commits; con uno anterior llegan vacíos.

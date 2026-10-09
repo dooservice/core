@@ -60,6 +60,19 @@ class ContainerImages:
         digest = reference.partition("@")[2]
         return any(entry.endswith(f"@{digest}") for entry in found.attrs.get("RepoDigests", []))
 
+    async def in_use(self, image: str) -> bool:
+        """Whether a container, running or not, was made from this image, by name or by id."""
+        image_id = image if image.startswith("sha256:") else await self.image_id(image)
+        if not image_id:
+            return False
+        containers = await asyncio.to_thread(self.docker.containers.list, all=True)
+        return any(container.attrs.get("Image") == image_id for container in containers)
+
+    async def remove_unused(self, image: str) -> bool:
+        """Remove an image, or one of its names, only once no container uses it: a name taken
+        from an image that still runs leaves `docker ps` showing an id nobody can read."""
+        return not await self.in_use(image) and await self.remove_image(image)
+
     async def tag_image(self, image: str, name: str) -> None:
         """Give an image already here another name, `repository:tag`."""
         repository, _, tag = name.rpartition(":")

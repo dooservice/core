@@ -3,20 +3,18 @@
 An operator image is the Odoo image plus Claude Code, opencode and the rest: pulling it
 takes longer than anybody would wait with an empty terminal in front of them. So it is
 pulled in the background for every Odoo version this server runs development
-environments on. Which image that is the platform says, by digest, once this server has
-taken one; until then it is the version's tag, refreshed now and then. The heartbeat
+environments on, when the agent starts and on every platform round. Which image that is the
+platform says, once this server has taken one; until then it is the version's tag. The heartbeat
 announces which versions are here, and the interface offers operator consoles only
 where they are.
 """
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 import logging
 
 from dooservice_docker import DockerClient
-from dooservice_models.constants import OPERATOR_IMAGE_REFRESH_SECONDS
 
 from ..platform.pins import ImagePins
 
@@ -44,27 +42,21 @@ class OperatorImages:
         return [f"{CAPABILITY_PREFIX}{version}" for version in sorted(self.present)]
 
     async def run(self) -> None:
-        while True:
-            try:
-                await self.refresh()
-            except Exception:
-                log.exception("Could not refresh the operator images")
-            await asyncio.sleep(OPERATOR_IMAGE_REFRESH_SECONDS)
+        """Once, when the agent starts; after that each platform round keeps them."""
+        try:
+            await self.refresh()
+        except Exception:
+            log.exception("Could not get the operator images")
 
     async def refresh(self) -> None:
-        """What is already here counts at once; the pull that follows only updates it. A
-        pinned image is only made sure of: its digest does not change under its name."""
+        """What is already here counts at once; what is missing is pulled after."""
         wanted = await self.versions()
         for version in sorted(wanted):
             if await self.docker.image_present(self.image(version)):
                 self.present.add(version)
         for version in sorted(wanted):
-            image = self.image(version)
             try:
-                if image in self.docker.aliases():
-                    await self.docker.ensure_image(image)
-                else:
-                    await self.docker.pull_image(image)
+                await self.docker.ensure_image(self.image(version))
                 self.present.add(version)
             except Exception:
                 log.warning("Could not pull %s", self.image(version), exc_info=True)

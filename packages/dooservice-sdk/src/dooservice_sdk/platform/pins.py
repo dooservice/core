@@ -1,8 +1,6 @@
-"""The images this server has taken from the platform, and since when.
-
-Everything that creates a container asks here for its image: before any platform, the tag
-as always; after, the name this server gave the digest the platform signed.
-"""
+"""The images this server has taken from the platform, and since when. Everything that
+creates a container asks here for its image: before any platform, the tag as always; after,
+the name the platform gives the digest it signed."""
 
 from __future__ import annotations
 
@@ -50,6 +48,10 @@ class ImagePins:
     def pinned_infrastructure(self, component: str) -> PinnedImage | None:
         record = self.document.infrastructure.get(component)
         return record.image if record else None
+
+    def odoo_digest(self, version: str) -> str:
+        record = self.document.odoo.get(version)
+        return record.image.digest if record else ""
 
     def odoo_since(self, version: str) -> float:
         record = self.document.odoo.get(version)

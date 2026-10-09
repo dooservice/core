@@ -28,7 +28,9 @@ class PlatformConvergence:
 
     async def converge(self, request: ConvergenceRequest) -> PlatformState:
         release = request.release
-        self.state = PlatformState(applied=self.sdk.pins.platform, target=release.platform)
+        self.state = PlatformState(
+            applied=self.sdk.pins.platform, target=release.platform, state=ConvergenceState.DOWNLOADING
+        )
         if not release.platform or release.images.empty:
             return await self.finish(ConvergenceState.UP_TO_DATE)
         if not request.reached and self.sdk.pins.platform != release.platform:
@@ -41,9 +43,7 @@ class PlatformConvergence:
         if not request.agent_ready:
             return await self.finish(ConvergenceState.WAITING_AGENT)
         for name in self.sdk.pins.adopt(release.platform, release.images):
-            await self.sdk.docker.remove_image(name)
-        if self.consoles is not None and self.consoles.images is not None:
-            await self.consoles.images.refresh()
+            await self.sdk.docker.remove_unused(name)
         may_cut = request.in_window or release.urgent
         waiting = await self.infrastructure(may_cut)
         if not waiting and not self.state.failed_step:
@@ -68,8 +68,7 @@ class PlatformConvergence:
         return False
 
     async def environments(self, may_cut: bool, urgent: bool) -> bool:
-        """Whether an environment still waits for the window: only ever inside it, even when
-        urgent, which spares it the wait for a deploy and never its users a cut at midday."""
+        """Whether an environment still waits for the window: urgent or not, it is never cut outside it."""
         images = self.images()
         due = [environment for environment in await images.pending() if images.due(environment, urgent)]
         if due and not may_cut:
@@ -90,11 +89,12 @@ class PlatformConvergence:
         return self.consoles.holds.deploying(environment_id) if self.consoles else contextlib.nullcontext()
 
     async def finish(self, state: ConvergenceState) -> PlatformState:
-        """Every pinned image here under the name the platform gives it, every round: one
-        somebody removed or renamed by hand is put right. Nothing is downloaded for it."""
+        """Each round, pinned images get their names back and consoles the images they need."""
         for name, reference in self.sdk.pins.document.aliases().items():
             if await self.sdk.docker.image_id(name) or await self.sdk.docker.image_id(reference):
                 await self.sdk.docker.ensure_image(name)
+        if self.consoles is not None and self.consoles.images is not None:
+            await self.consoles.images.refresh()
         report = PlatformReport(self.sdk, self.images())
         self.state = await report.complete(self.state, state)
         return self.state

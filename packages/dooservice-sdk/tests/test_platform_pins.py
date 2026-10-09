@@ -66,3 +66,11 @@ def test_a_component_put_back_is_not_retried_on_the_same_platform(tmp_path: Path
     assert pins.failed("traefik")
     pins.adopt("2", odoo("b"))
     assert not pins.failed("traefik")
+
+
+def test_an_environment_rejects_the_digest_that_is_pinned(tmp_path: Path) -> None:
+    pins = ImagePins(tmp_path)
+    pins.adopt("1", odoo("a", "18.0-20261009"))
+    assert pins.odoo_digest("18.0") == "sha256:" + "a" * 64
+    pins.reject("environment", pins.odoo_digest("18.0"))
+    assert pins.rejected("environment", "18.0")

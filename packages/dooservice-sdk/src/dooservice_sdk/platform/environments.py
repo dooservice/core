@@ -96,4 +96,4 @@ class EnvironmentImages:
         return False
 
     def pinned_digest(self, environment: Environment) -> str:
-        return self.pins.odoo(environment.odoo_version).partition("@")[2]
+        return self.pins.odoo_digest(environment.odoo_version)

@@ -57,7 +57,7 @@ class DockerClient(ContainerImages):
             await self.pull_image(reference)
             await self.tag_image(reference, image)
         if previous and previous != await self.image_id(image):
-            await self.remove_image(previous)
+            await self.remove_unused(previous)
 
     async def pull_image(self, image: str) -> None:
         """Downloads an image, and says why when it cannot.
