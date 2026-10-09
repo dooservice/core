@@ -37,6 +37,7 @@ from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
 
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
+from ..console.history import ConversationHistory
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
 from ..paths import folder_within
 from . import modules as addons, odoo, odoo_conf
@@ -589,3 +590,4 @@ class EnvironmentService:
             env_dir = folder_within(self.projects_dir, project.name, env.name)
             if env_dir.exists():
                 shutil.rmtree(env_dir)
+            ConversationHistory(self.projects_dir.parent).forget_environment(env.id)

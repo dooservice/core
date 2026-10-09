@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
+from .handlers.code import CodePublish
 from .handlers.console import ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
@@ -51,6 +52,7 @@ JOBS: dict[str, type] = {
     "submodule_key.delete": SubmoduleKeyDelete,
     "submodule.sync":       SubmoduleSync,
     "repo.probe":           RepoProbeJob,
+    "code.publish":         CodePublish,
     "git.pull":            GitPull,
     "domain.set":          DomainSet,
     "domain.remove":       DomainRemove,

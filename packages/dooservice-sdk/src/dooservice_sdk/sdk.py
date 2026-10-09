@@ -118,7 +118,8 @@ class DooServiceSDK:
     @property
     def git(self) -> Git:
         """Everything this server does with git, for this agent's projects directory."""
-        return Git(self.agent_config.projects_dir)
+        config = self.agent_config
+        return Git(config.projects_dir, gitd_socket=config.gitd_socket, backend=config.git_backend)
 
     @property
     def docker(self) -> DockerClient:

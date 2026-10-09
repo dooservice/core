@@ -15,6 +15,12 @@ mounts it read only, and deploys wait while a console holds it — and that it i
 back, after the console's container is gone, by closing it to anyone but its owner,
 rewriting every git config it holds from a list of keys git needs and nothing else,
 and removing hooks and anything that points outside the copy.
+
+A copy gitd made borrows its objects from gitd's pools. The copy's own link to its pool is
+not kept but written again, from what the agent knows rather than from what the console
+left: the repository the agent says it is, its pool, and that pool's `shallow`. A
+submodule's link is kept only when it names a real pool, which the console could only
+ever read.
 """
 
 from __future__ import annotations
@@ -26,10 +32,13 @@ import re
 import shutil
 import stat
 
+from dooservice_git.checkout import Layout
 from dooservice_git.errors import TamperedWorkingCopyError
 from dulwich.config import ConfigFile
 
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_UID
+
+from .pool_link import PoolLink
 
 log = logging.getLogger(__name__)
 
@@ -40,12 +49,14 @@ KEPT_KEYS = re.compile(
     r"|branch\.[^\s]+\.(remote|merge)"
     r"|submodule\.[^\s]+\.(url|active)"
     r"|remote\.origin\.(url|fetch)"
+    r"|gitd\.(url|pool|branch)"
     r"|user\.(name|email))$"
 )
 QUARANTINE = ".git-untrusted"
 SHARED_BITS = stat.S_ISUID | stat.S_ISGID | stat.S_IWGRP | stat.S_IWOTH
 DEFAULT_FETCH = "+refs/heads/*:refs/remotes/origin/*"
-REDIRECTIONS = ("commondir", "config.worktree", "worktrees", "objects/info/alternates", "objects/info/http-alternates")
+REDIRECTIONS = ("commondir", "config.worktree", "worktrees", "objects/info/http-alternates")
+ALTERNATES = "objects/info/alternates"
 
 
 class WorkingCopyGuard:
@@ -54,11 +65,14 @@ class WorkingCopyGuard:
         addons_dir: Path,
         console_owner: tuple[int, int] = (OPERATOR_UID, OPERATOR_GID),
         agent_owner: tuple[int, int] | None = None,
+        pools_dir: Path | None = None,
     ) -> None:
         self.addons_dir = addons_dir
         self.git_dir = addons_dir / ".git"
         self.console_owner = console_owner
         self.agent_owner = agent_owner or (os.getuid(), os.getgid())
+        self.layout = Layout.containing(addons_dir)
+        self.pools_dir = (pools_dir or self.layout.pools_dir).resolve()
 
     def lend(self) -> None:
         """Hand the copy to the console's user. Nothing may be running in it yet."""
@@ -84,6 +98,7 @@ class WorkingCopyGuard:
             for git_dir in self.git_dirs():
                 self.seal(git_dir, remote_url if git_dir == self.git_dir else None)
             self.check_gitfiles()
+            PoolLink(self.layout).restore(self.git_dir, remote_url)
         except Exception:
             self.quarantine()
             raise
@@ -155,7 +170,33 @@ class WorkingCopyGuard:
                 shutil.rmtree(target)
             elif target.exists():
                 target.unlink()
+        alternates = git_dir / ALTERNATES
+        own = git_dir == self.git_dir
+        if (alternates.exists() or alternates.is_symlink()) and (own or not self.borrows_from_pools(alternates)):
+            if alternates.is_dir() and not alternates.is_symlink():
+                shutil.rmtree(alternates)
+            else:
+                alternates.unlink()
         self.rewrite_config(git_dir / "config", remote_url)
+
+    def borrows_from_pools(self, alternates: Path) -> bool:
+        """An `alternates` file that names gitd's pools and nothing else."""
+        if alternates.is_symlink() or not alternates.is_file():
+            return False
+        lines = [line.strip() for line in alternates.read_text(errors="replace").splitlines() if line.strip()]
+        return bool(lines) and all(self.is_pool(Path(line), "objects") for line in lines)
+
+    def is_pool(self, path: Path, inside: str = "") -> bool:
+        """A pool's directory — or, with `inside`, that directory of a pool — that exists."""
+        pool = path.parent if inside else path
+        return (
+            path.is_absolute()
+            and (not inside or path.name == inside)
+            and pool.suffix == ".git"
+            and path.resolve() == path
+            and path.resolve().is_relative_to(self.pools_dir)
+            and path.is_dir()
+        )
 
     def rewrite_config(self, path: Path, remote_url: str | None) -> None:
         """Only the keys git needs to fetch, check out and commit; the origin is ours.
@@ -193,11 +234,15 @@ class WorkingCopyGuard:
             for key, value in config.items(section)
         ]
 
-    @staticmethod
-    def worth_keeping(name: str, value: str, remote_url: str | None) -> bool:
+    def worth_keeping(self, name: str, value: str, remote_url: str | None) -> bool:
         if not KEPT_KEYS.match(name) or "\n" in value:
             return False
-        if name.endswith(".url") and not SAFE_URL.match(value):
+        if name in ("gitd.url", "gitd.pool"):
+            return False
+        if name == "gitd.history":
+            return value in ("full", "tips")
+        pool_url = value.startswith("file://") and self.is_pool(Path(value.removeprefix("file://")))
+        if name.endswith(".url") and not SAFE_URL.match(value) and not pool_url:
             return False
         if name == "remote.origin.fetch" and not SAFE_FETCH.match(value):
             return False

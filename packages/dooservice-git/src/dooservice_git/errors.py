@@ -56,3 +56,25 @@ class UnreadableAddressError(GitError):
 
     def __init__(self, url: str) -> None:
         super().__init__(f"{url!r} does not name a repository this platform can fetch")
+
+
+class GitdFailure(GitError):
+    """gitd could not do what it was asked, and says why.
+
+    `reason` is the contract's (`REASON_AUTH_REQUIRED`, `REASON_NOT_FOUND`…), `said` the
+    line git wrote, and `repository` the one it was about — a submodule's, when that is
+    what failed.
+    """
+
+    def __init__(self, reason: str, said: str, repository: str = "") -> None:
+        self.reason = reason
+        self.said = said
+        self.repository = repository
+        super().__init__(f"{repository}: {said}" if repository else said)
+
+
+class GitdUnavailableError(GitError):
+    """Nothing answers on gitd's socket."""
+
+    def __init__(self, socket: str, said: str) -> None:
+        super().__init__(f"gitd does not answer on {socket}: {said}")

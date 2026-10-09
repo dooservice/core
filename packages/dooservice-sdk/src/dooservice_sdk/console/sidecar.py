@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from dooservice_git.checkout import Layout
 import msgspec
 
 from dooservice_docker import DockerClient
@@ -26,6 +27,7 @@ from dooservice_models.constants import (
     ODOO_DATA_DIR,
     OPERATOR_CONTROL_DIR,
     OPERATOR_CONTROL_SOCKET,
+    OPERATOR_HISTORY,
     OPERATOR_HOME,
     OPERATOR_IMAGE,
     OPERATOR_MEMORY_LIMIT,
@@ -71,6 +73,10 @@ class OperatorWorkspace(msgspec.Struct):
     filestore_volume: str
     environment_container: str
     language: str = ""
+    author_name: str = ""
+    author_email: str = ""
+    history_dir: str | None = None
+    resume: bool = True
 
     @property
     def has_repository(self) -> bool:
@@ -111,6 +117,31 @@ class OperatorSidecar:
             "PGDATABASE": workspace.database,
             "PGAPPNAME": "dooservice-console",
             "DOOSERVICE_LANGUAGE": workspace.language,
+            **self.author(workspace),
+            **self.history(workspace),
+        }
+
+    @staticmethod
+    def history(workspace: OperatorWorkspace) -> dict[str, str]:
+        """Where the AI tools keep the person's conversations, and whether to pick up the last."""
+        if workspace.history_dir is None:
+            return {}
+        return {
+            "DOOSERVICE_AI_HISTORY": OPERATOR_HISTORY,
+            "DOOSERVICE_AI_RESUME": "1" if workspace.resume else "0",
+            "OPENCODE_DB": f"{OPERATOR_HISTORY}/opencode/opencode.db",
+        }
+
+    @staticmethod
+    def author(workspace: OperatorWorkspace) -> dict[str, str]:
+        """Who signs the commits made in the session: the person who opened it."""
+        if not workspace.author_name or not workspace.author_email:
+            return {}
+        return {
+            "GIT_AUTHOR_NAME": workspace.author_name,
+            "GIT_AUTHOR_EMAIL": workspace.author_email,
+            "GIT_COMMITTER_NAME": workspace.author_name,
+            "GIT_COMMITTER_EMAIL": workspace.author_email,
         }
 
     def tmpfs(self, workspace: OperatorWorkspace) -> dict[str, str]:
@@ -126,6 +157,11 @@ class OperatorSidecar:
         }
         if workspace.addons_dir is not None:
             volumes[workspace.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": "rw"}
+            pools = Layout.containing(Path(workspace.addons_dir)).pools_dir
+            if pools.is_dir():
+                volumes[str(pools)] = {"bind": str(pools), "mode": "ro"}
+        if workspace.history_dir is not None:
+            volumes[workspace.history_dir] = {"bind": OPERATOR_HISTORY, "mode": "rw"}
         return volumes
 
     def labels(self, workspace: OperatorWorkspace, remote_url: str | None) -> dict[str, str]:

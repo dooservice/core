@@ -17,7 +17,10 @@ import msgspec
 from dooservice_models import Environment, EnvironmentMode, RuntimeState
 from dooservice_protocol import ConsoleCloseArgs, ConsoleOpenArgs
 
+from ...code import CodePublisher
 from ...console import OperatorWorkspace
+from ...console.control import Publish
+from ...console.history import ConversationHistory
 from ...environments import odoo_conf
 from ...errors import (
     ConsoleNotAllowedError,
@@ -25,6 +28,7 @@ from ...errors import (
     EnvironmentNotRunningError,
     OperatorImageMissingError,
 )
+from ...sealing import Sealing
 from ..context import JobContext
 
 SESSION_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -50,7 +54,31 @@ class ConsoleOpen:
             raise OperatorImageMissingError(environment.odoo_version)
         workspace, remote_url = await self.workspace(ctx, environment)
         workspace.language = args.language if LANGUAGE.match(args.language) else ""
-        return await ctx.consoles.open(args, ctx.consoles.operator_target(args, workspace, remote_url))
+        workspace.author_name = args.author_name.replace("\n", " ").strip()
+        workspace.author_email = args.author_email.strip() if "@" in args.author_email else ""
+        history = ConversationHistory(ctx.sdk.config.data_dir).of_person(args.environment_id, args.user_id)
+        workspace.history_dir = str(history) if history else None
+        workspace.resume = args.resume
+        target = ctx.consoles.operator_target(args, workspace, remote_url, self.publisher(ctx, args, environment))
+        return await ctx.consoles.open(args, target)
+
+    @staticmethod
+    def publisher(ctx: JobContext, args: ConsoleOpenArgs, environment: Environment) -> Publish | None:
+        """What `dooservice publish` runs, for a session opened by somebody who may publish.
+
+        The token is kept sealed here, and opened only for the moment it pushes.
+        """
+        if not args.sealed_token:
+            return None
+        sealed = args.sealed_token
+
+        async def publish(title: str, body: str) -> dict:
+            project = await ctx.sdk.projects.get_by_id(environment.project_id)
+            token = Sealing(ctx.sdk.config.data_dir).open(sealed)
+            publisher = CodePublisher(ctx.sdk.git)
+            return await publisher.publish(project, environment, token, title, body, args.language)
+
+        return publish
 
     async def workspace(self, ctx: JobContext, environment: Environment) -> tuple[OperatorWorkspace, str | None]:
         project = await ctx.sdk.projects.get_by_id(environment.project_id)

@@ -21,7 +21,8 @@ from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_S
 from dooservice_protocol import ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
-from .control import ControlServer
+from .control import ControlServer, Publish
+from .history import ConversationHistory
 from .holds import EnvironmentHolds
 from .images import OperatorImages
 from .session import ConsoleSession, EndReason
@@ -79,7 +80,11 @@ class ConsoleManager:
         return [CAPABILITY, *self.operator_images().capabilities()]
 
     def operator_target(
-        self, args: ConsoleOpenArgs, workspace: OperatorWorkspace, remote_url: str | None,
+        self,
+        args: ConsoleOpenArgs,
+        workspace: OperatorWorkspace,
+        remote_url: str | None,
+        publish: Publish | None = None,
     ) -> OperatorTarget:
         control_dir = self.sessions_dir() / args.session_id
         control = ControlServer(
@@ -88,6 +93,7 @@ class ConsoleManager:
             workspace,
             self.docker,
             self.holds,
+            publish,
         )
         return OperatorTarget(
             self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
@@ -169,3 +175,5 @@ class ConsoleManager:
         if self.consoles_dir is not None and self.consoles_dir.is_dir():
             for leftover in self.consoles_dir.iterdir():
                 shutil.rmtree(leftover, ignore_errors=True)
+        if self.consoles_dir is not None:
+            await asyncio.to_thread(ConversationHistory(self.consoles_dir.parent).forget_stale)

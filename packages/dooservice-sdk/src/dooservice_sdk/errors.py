@@ -147,3 +147,23 @@ class SdkNotOpenError(CoreError):
 class RepositoryNotLinkedError(CoreError):
     def __init__(self, project_name: str) -> None:
         super().__init__(f"project '{project_name}' has no repository linked, so there is nothing to clone")
+
+
+class PublishNotAllowedError(CoreError):
+    """Only a development environment publishes: production and staging take code from a
+    merged pull request, never from a console."""
+
+    def __init__(self, environment: str) -> None:
+        super().__init__(f"{environment!r} is not a development environment, and only those publish")
+
+
+class PublishNeedsTokenError(CoreError):
+    """Publishing pushes with the account that connected the project, and none came along."""
+
+    def __init__(self) -> None:
+        super().__init__("publishing needs the GitHub account connected to the project, or permission to publish")
+
+
+class PublishFailedError(CoreError):
+    def __init__(self, said: str) -> None:
+        super().__init__(f"not published: {said}")

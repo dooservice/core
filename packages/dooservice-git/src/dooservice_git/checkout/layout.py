@@ -16,6 +16,11 @@ class Layout:
     def __init__(self, projects_dir: Path) -> None:
         self.projects_dir = projects_dir
 
+    @staticmethod
+    def containing(addons_dir: Path) -> Layout:
+        """The layout an environment's `addons` directory belongs to: three levels up."""
+        return Layout(addons_dir.parents[2])
+
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name
 
@@ -35,6 +40,19 @@ class Layout:
         their `git status`.
         """
         return self.env_dir(project_name, env_name) / "extra-addons"
+
+    @property
+    def pools_dir(self) -> Path:
+        """Where gitd keeps one copy of each repository, beside the projects directory.
+
+        Every workspace borrows its objects from there, so whatever runs git in one — a
+        console — has to see this directory at the same path.
+        """
+        return self.projects_dir.parent / "gitd" / "pools"
+
+    def pool_of(self, repo: Repo) -> Path:
+        """Where gitd keeps the one copy of a repository: `<host>/<owner>/<name>.git`."""
+        return self.pools_dir / repo.host / repo.owner / f"{repo.name}.git"
 
     def project_key_path(self, project_name: str) -> Path:
         return self.projects_dir / project_name / "deploy_key" / "id_ed25519"

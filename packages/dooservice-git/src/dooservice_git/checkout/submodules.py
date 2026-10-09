@@ -79,6 +79,14 @@ class Submodules:
                 pending.append(named.https if named else url)
         return pending
 
+    async def sync(self, project_name: str, env_name: str, only: Repo | None = None, token: str = "") -> list[str]:
+        """Every submodule of an environment's copy, or one, the way `GitdSubmodules` is asked.
+
+        `token` is gitd's business: here each submodule is read with its key.
+        """
+        repo = pygit2.Repository(str(self.where.addons_dir(project_name, env_name)))
+        return await self.update(repo, project_name, only)
+
     def fetchable(self, url: str) -> bool:
         return Repo.of(url) is not None or (self.local and url.startswith("file://"))
 
@@ -96,7 +104,7 @@ class Submodules:
             check=True, capture_output=True, text=True,
         )
 
-    def describe(self, project_name: str, env_name: str) -> list[dict]:
+    async def describe(self, project_name: str, env_name: str) -> list[dict]:
         """What each submodule is on disk right now: its commit and whether it is there.
 
         Read from the working copy rather than from the network, so it costs nothing and

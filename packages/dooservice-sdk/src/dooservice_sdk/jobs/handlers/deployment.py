@@ -59,7 +59,8 @@ class EnvRollback:
                 await ctx.progress("Reverting code", 60)
                 env_root        = ctx.sdk.config.projects_dir / project.name / env.name
                 restored_config = msgspec.convert(deployment.config_snapshot, EnvironmentConfig)
-                await ctx.sdk.git.fetch.checkout(project.name, env.name, deployment.commit_before)
+                backend         = await ctx.sdk.git.backend()
+                await backend.fetch.checkout(project.name, env.name, deployment.commit_before)
                 env.config = restored_config
                 env.commit = deployment.commit_before
                 odoo_conf.write(

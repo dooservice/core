@@ -20,6 +20,7 @@ from dooservice_protocol import (
 
 from ...environments import modules as addons, odoo_conf
 from ...errors import RepositoryNotLinkedError
+from ...sealing import Sealing
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -56,15 +57,21 @@ class ProvisionSupport:
 
     @staticmethod
     async def clone_repo(
-        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None
+        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None, sealed_token: str = ""
     ) -> list[str]:
-        """Clone the project's repository; no branch means the repository's default one."""
+        """Clone the project's repository; no branch means the repository's default one.
+
+        The account's token, when the job carries one, is what reads the submodules no key
+        of this project opens — Enterprise, a fork — so they come in with the clone.
+        """
         project  = await ProjectRepository.get_by_id(env.project_id)
         if not repo_full_name:
             raise RepositoryNotLinkedError(project.name)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        result   = await ctx.sdk.git.fetch.clone(project.name, env.name, repo_url, branch or "")
+        token    = Sealing(ctx.sdk.config.data_dir).open(sealed_token)
+        backend  = await ctx.sdk.git.backend()
+        result   = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", token=token)
         env.branch = branch
         env.commit = result.commit
         odoo_conf.write(
@@ -103,7 +110,9 @@ class EnvProvision:
                 await ctx.sdk.environments.neutralize_database(env)
             if args.has_repository:
                 await ctx.progress("Cloning repository", 85)
-                pending = await ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
+                pending = await ProvisionSupport.clone_repo(
+                    ctx, env, args.repo_full_name, args.branch, args.sealed_token
+                )
             await ctx.progress("Saving environment", 95)
             env = await ctx.sdk.environments.save_environment(env)
         except Exception:
@@ -150,7 +159,9 @@ class EnvClone:
                 branch = args.branch or source_env.branch
                 project = await ProjectRepository.get_by_id(source_env.project_id)
                 await ctx.progress("Cloning repository", 88)
-                pending = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
+                pending = await ProvisionSupport.clone_repo(
+                    ctx, target_env, project.repo_full_name, branch, args.sealed_token
+                )
                 if args.neutralize:
                     await ctx.progress("Neutralizing custom modules", 92)
                     await ctx.sdk.environments.neutralize_database(target_env)
@@ -222,7 +233,8 @@ class EnvRebuild:
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
             env_root   = ctx.sdk.config.projects_dir / project.name / env.name
-            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=env.branch or "")
+            backend    = await ctx.sdk.git.backend()
+            result     = await backend.fetch.pull(project.name, env.name, branch=env.branch or "")
             env.commit = result.commit
             odoo_conf.write(
             env_root / "config" / "odoo.conf",

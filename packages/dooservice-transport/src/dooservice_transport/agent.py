@@ -17,6 +17,7 @@ from .auth import auth_options
 from .protocol.messages import (
     AgentHeartbeat,
     EnvironmentUsage,
+    GitdState,
     JobCompleted,
     JobFailed,
     JobProgress,
@@ -168,6 +169,7 @@ class AgentTransport:
         sealing_key:    str = "",
         agent_version:  str = "",
         update_failed:  str = "",
+        gitd:           GitdState | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -190,6 +192,7 @@ class AgentTransport:
                 sealing_key=sealing_key,
                 agent_version=agent_version,
                 update_failed=update_failed,
+                gitd=gitd or GitdState(),
             )),
         )
 

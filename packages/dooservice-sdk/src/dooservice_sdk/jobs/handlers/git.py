@@ -6,10 +6,9 @@ import uuid
 from uuid import UUID
 
 from dooservice_git import Repo
-from dooservice_git.checkout import ExtraAddon, probe
+from dooservice_git.checkout import ExtraAddon
 from dooservice_git.errors import UnreadableAddressError
 import msgspec
-import pygit2
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
 from dooservice_models import BackupSource, BackupType, DeploymentStatus, EnvironmentDeployment
@@ -70,20 +69,17 @@ class SubmoduleSync:
         project = await ProjectRepository.get_by_id(env.project_id)
 
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
-
-        addons_tree = pygit2.Repository(str(ctx.sdk.git.where.addons_dir(project.name, env.name)))
+        backend = await ctx.sdk.git.backend()
 
         if args.fetch_repository:
-            # A submodule is declared in a commit, and until that commit is here this
-            # copy's `.gitmodules` does not mention it: there would be nothing to fetch.
             await ctx.progress("Bringing the project's repository up to date", 0)
-            await ctx.sdk.git.fetch.only_the_branch(project.name, env.name, env.branch or "")
+            await backend.fetch.only_the_branch(project.name, env.name, env.branch or "", token=token)
 
         await ctx.progress("Synchronizing submodules", 20)
-        pending = await ctx.sdk.git.submodules.update(addons_tree, project.name, Repo.of(args.only_url))
+        pending = await backend.submodules.sync(project.name, env.name, Repo.of(args.only_url), token=token)
 
         await ctx.progress("Checking out the addons added here", 40)
-        extra = await ctx.sdk.git.extra.sync(
+        extra = await backend.extra.sync(
             project.name,
             env.name,
             [ExtraAddon(one.url, one.branch, one.slug) for one in args.extra],
@@ -105,7 +101,7 @@ class SubmoduleSync:
             await ctx.sdk.docker.restart_container(env.container_id)
         return {
             "pending_submodules": pending,
-            "submodules": ctx.sdk.git.submodules.describe(project.name, env.name),
+            "submodules": await backend.submodules.describe(project.name, env.name),
             "extra": [
                 {"url": one.url, "ok": one.ok, "commit": one.commit, "detail": one.detail}
                 for one in extra
@@ -118,19 +114,20 @@ class RepoProbeJob:
 
     It is the answer that decides what the addons screen shows and what it asks for, so
     it is deliberately cheap: no clone, no checkout, one `ls-remote` per repository.
+
+    Each question is logged on one line — which project the keys were looked up under,
+    which were there, and what the server answered — because from outside it is one word
+    on a screen, and "denied" and "no key at all" read the same.
     """
 
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, RepoProbeArgs)
         token = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
+        backend = await ctx.sdk.git.backend()
         found = []
         for url in args.urls[:MAX_PROBES]:
             keys = self.keys_for(ctx, args.project_name, url)
-            answer = await probe(url, keys=keys, token=token)
-            # One line per question, because from outside this is one word on a screen:
-            # which project the keys were looked up under, which ones were there, and what
-            # the server answered. Without it, "denied" and "I found no key at all" read
-            # the same.
+            answer = await backend.probe(url, keys=keys, token=token)
             log.info(
                 "repo.probe %s (proyecto %r) claves=%s -> %s %s",
                 url,
@@ -212,7 +209,9 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            result     = await ctx.sdk.git.fetch.pull(project.name, env.name, branch=branch or "")
+            token      = Sealing(ctx.sdk.config.data_dir).open(args.sealed_token)
+            backend    = await ctx.sdk.git.backend()
+            result     = await backend.fetch.pull(project.name, env.name, branch=branch or "", token=token)
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)

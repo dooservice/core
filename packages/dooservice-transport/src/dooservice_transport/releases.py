@@ -44,10 +44,14 @@ class ReleaseManifest(msgspec.Struct):
     at once whatever its settings, and the orchestrator sends it nothing else. `urgent`
     skips the server's maintenance window. `rollout_percent` is the share of servers
     the release has reached; the `canary` servers get it first, whatever the share.
+
+    `companions` are the binaries that travel with this agent, by name — `gitd` — and
+    are trusted the same way: through their hash, in this signed document.
     """
 
     version: str
     binaries: dict[str, AgentBinary]
+    companions: dict[str, AgentBinary] = msgspec.field(default_factory=dict)
     min_version: str = ""
     urgent: bool = False
     rollout_percent: int = 0

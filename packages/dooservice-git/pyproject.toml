@@ -17,4 +17,4 @@ build-backend = "hatchling.build"
 packages = ["src/dooservice_git"]
 
 [project.optional-dependencies]
-checkout = ["pygit2>=1.20.1"]
+checkout = ["pygit2>=1.20.1", "httpx>=0.28"]

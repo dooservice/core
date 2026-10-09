@@ -10,11 +10,15 @@ One JSON request per connection, then JSON lines until one says `eof`:
     → {"action": "restart", "args": {}}
     ← {"rc": 0, "eof": false, "payload": "Restarting odoo…"}
     ← {"rc": 0, "eof": true, "payload": ""}
+
+`publish` pushes what was committed and opens its pull requests, and only for a session
+opened by somebody who may publish: otherwise there is nothing to publish with.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import contextlib
 from enum import StrEnum
 import logging
@@ -26,7 +30,7 @@ import msgspec
 from dooservice_docker import DockerClient
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_LOGS_DEFAULT_LINES
 
-from ..errors import CoreError
+from ..errors import CoreError, PublishNeedsTokenError
 from .holds import EnvironmentHolds
 from .sidecar import OperatorWorkspace
 
@@ -42,6 +46,7 @@ class ControlAction(StrEnum):
     LOGS     = "logs"
     AI_BEGIN = "ai_begin"
     AI_END   = "ai_end"
+    PUBLISH  = "publish"
 
 
 class ExitCode:
@@ -53,6 +58,14 @@ class ExitCode:
 class ControlRequest(msgspec.Struct):
     action: str
     args:   dict = msgspec.field(default_factory=dict)
+
+
+class PublishRequest(msgspec.Struct):
+    title: str = ""
+    body:  str = ""
+
+
+Publish = Callable[[str, str], Awaitable[dict]]
 
 
 class LogsRequest(msgspec.Struct):
@@ -70,12 +83,14 @@ class ControlServer:
         workspace:    OperatorWorkspace,
         docker:       DockerClient,
         holds:        EnvironmentHolds,
+        publish:      Publish | None = None,
     ) -> None:
         self.socket_path = socket_path
         self.session_id  = session_id
         self.workspace   = workspace
         self.docker      = docker
         self.holds       = holds
+        self.publish     = publish
         self.server: asyncio.Server | None = None
         self.connections: set[asyncio.Task] = set()
 
@@ -168,6 +183,15 @@ class ControlServer:
                 self.holds.claim_ai(self.workspace.environment_id, self.session_id)
             case ControlAction.AI_END:
                 self.holds.release_ai(self.workspace.environment_id, self.session_id)
+            case ControlAction.PUBLISH:
+                if self.publish is None:
+                    raise PublishNeedsTokenError()
+                request = msgspec.convert(args, PublishRequest)
+                yield "Publishing what was committed…"
+                published = await self.publish(request.title, request.body)
+                yield f"Branch {published['branch']}"
+                for pull in published["pull_requests"]:
+                    yield f"{pull['repository']}: {pull['url']}"
 
     async def status(self) -> str:
         info = await self.docker.inspect_container(self.workspace.environment_container)

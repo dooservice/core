@@ -53,7 +53,7 @@ def answered():
     async def reachable(url: str, keys=(), token: str = "") -> RepoProbe:
         return RepoProbe(url, RepoAccess.REACHABLE, branches=["18.0", "19.0"], head="19.0")
 
-    with mock.patch("dooservice_sdk.jobs.handlers.git.probe", reachable) as patched:
+    with mock.patch("dooservice_git.checkout.probe", reachable) as patched:
         yield patched
 
 

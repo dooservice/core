@@ -32,6 +32,7 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC       = "submodule.sync"
     REPO_PROBE           = "repo.probe"
+    CODE_PUBLISH         = "code.publish"
     ENV_UPDATE_WORKERS   = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD          = "env.rebuild"
@@ -87,6 +88,9 @@ class EnvProvisionArgs(msgspec.Struct):
     neutralize:     bool             = True
     auto_backup_enabled: bool        = True
     base_workers:   int              = 1
+    #: The account's credential, for the submodules no key of the project opens. Sealed
+    #: for this agent, opened in memory, never written down.
+    sealed_token:   str              = ""
 
 
 class EnvStartArgs(msgspec.Struct):
@@ -116,6 +120,7 @@ class EnvCloneArgs(msgspec.Struct):
     branch:                str | None       = None
     neutralize:            bool             = True
     base_workers:          int              = 0
+    sealed_token:          str              = ""
 
 
 class BackupCreateArgs(msgspec.Struct):
@@ -310,6 +315,21 @@ class RepoProbeArgs(msgspec.Struct):
     sealed_token: str = ""
 
 
+class CodePublishArgs(msgspec.Struct):
+    """Push what was committed in a development environment and open its pull requests.
+
+    `sealed_token` is the account's credential, the only one that writes: deploy keys are
+    read only. `title` and `body` are the pull request's; empty, they are made from the
+    commits, in `language`.
+    """
+
+    environment_id: str
+    sealed_token:   str = ""
+    title:          str = ""
+    body:           str = ""
+    language:       str = ""
+
+
 class ExtraAddonArgs(msgspec.Struct):
     """A repository the platform checks out beside the project's code, not a submodule."""
 
@@ -339,6 +359,8 @@ class GitPullArgs(msgspec.Struct):
     environment_id: str
     branch:         str | None = None
     commit:         str | None = None
+    #: As in `SubmoduleSyncArgs`: what reads the submodules no key of the project opens.
+    sealed_token:   str        = ""
 
 
 class WorkersUpdateArgs(msgspec.Struct):
@@ -395,6 +417,17 @@ class ConsoleOpenArgs(msgspec.Struct):
     `language` is the one the person has the dashboard in, such as `es` or `en`: the AI
     tools answer in it for the whole session, whatever language the files and logs they
     read are in. Empty when unknown.
+
+    `author_name` and `author_email` are the person's, and sign every commit made in the
+    session: a published branch is pushed with the account that connected the project,
+    and GitHub should still say who wrote each change.
+
+    `sealed_token` comes only for somebody who may publish, so `dooservice publish` in the
+    console can. It stays sealed in the agent's memory until it is used, and never reaches
+    the console's container.
+
+    `user_id` is whose conversations the console carries: theirs and nobody else's.
+    `resume` picks up the last one; off, the AI tools start a new one.
     """
 
     session_id:     str
@@ -403,6 +436,11 @@ class ConsoleOpenArgs(msgspec.Struct):
     cols:           int = 80
     rows:           int = 24
     language:       str = ""
+    author_name:    str = ""
+    author_email:   str = ""
+    sealed_token:   str = ""
+    user_id:        str = ""
+    resume:         bool = True
 
 
 class ConsoleCloseArgs(msgspec.Struct):

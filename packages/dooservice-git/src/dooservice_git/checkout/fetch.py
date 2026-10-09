@@ -46,7 +46,8 @@ class Fetch:
         """Whether this address is one the platform will fetch."""
         return Repo.of(url) is not None or (self.accept_local and url.startswith("file://"))
 
-    async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str) -> Fetched:
+    async def clone(self, project_name: str, env_name: str, repo_url: str, branch: str, token: str = "") -> Fetched:
+        """`token` is gitd's business: here the project's key is all there is."""
         if not self.may_fetch(repo_url):
             raise UnreadableAddressError(repo_url)
         try:
@@ -63,12 +64,12 @@ class Fetch:
             ) from error
         return Fetched(str(repo.head.target), await self.submodules.update(repo, project_name))
 
-    async def pull(self, project_name: str, env_name: str, branch: str = "") -> Fetched:
+    async def pull(self, project_name: str, env_name: str, branch: str = "", token: str = "") -> Fetched:
         commit = await self.only_the_branch(project_name, env_name, branch)
         repo = self.opened(project_name, env_name)
         return Fetched(commit, await self.submodules.update(repo, project_name))
 
-    async def only_the_branch(self, project_name: str, env_name: str, branch: str = "") -> str:
+    async def only_the_branch(self, project_name: str, env_name: str, branch: str = "", token: str = "") -> str:
         """Move the project's copy to the tip of its branch, leaving submodules alone.
 
         What is needed right after declaring one: the commit that declares it has to be
@@ -91,7 +92,7 @@ class Fetch:
         repo.reset(remote_commit.id, pygit2.enums.ResetMode.HARD)
         return str(remote_commit.id)
 
-    async def checkout(self, project_name: str, env_name: str, commit_sha: str) -> None:
+    async def checkout(self, project_name: str, env_name: str, commit_sha: str, token: str = "") -> None:
         repo = self.opened(project_name, env_name)
         target = repo.get(commit_sha)
         if target is None:

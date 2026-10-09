@@ -3,6 +3,37 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.1.0] — 2026-10-09
+
+El git de los servidores pasa a gitd, se puede publicar código desde la consola y las
+conversaciones de IA de la consola sobreviven al cierre. Todo es compatible hacia atrás: un
+agente sin gitd sigue haciendo git como hasta ahora, y los campos nuevos tienen valor por
+defecto.
+
+### Added
+- **gitd** (`dooservice_git.gitd`): cliente del servicio por su socket Unix, hablando el
+  protocolo Connect en JSON con `httpx`, sin pila gRPC. `Git.backend()` elige gitd cuando
+  responde y lo de siempre cuando no; `git_backend = auto | gitd | local` y `gitd_socket`
+  en la configuración del SDK. Un clon que gitd no hizo se adopta la primera vez que se toca.
+- Los submódulos y repositorios que lee la cuenta conectada se leen por HTTPS con su token,
+  también los declarados como `git@`: los forks y Enterprise entran sin clave.
+- **Publicar** (`code.publish` y `dooservice publish` en la consola): gitd sube lo
+  confirmado a una rama nueva y el agente abre un pull request por cada submódulo que
+  cambió y otro para el proyecto, con el título que da la IA o hecho de los commits en el
+  idioma de quien publica. Solo en desarrollo y solo para quien puede publicar.
+- Los commits de la consola llevan el nombre y el correo de quien la abrió.
+- Las conversaciones de Claude Code y opencode se guardan por persona y entorno
+  (`console-history`), se retoman al abrir y se borran con el entorno o tras 30 días sin
+  uso. El inicio de sesión no se guarda.
+- `sealed_token` en provisión, clon y `git.pull`, para traer los submódulos que ninguna
+  clave abre al desplegar.
+- El latido informa del estado de gitd (`GitdState`) y el manifiesto firmado admite
+  binarios acompañantes (`companions`).
+
+### Changed
+- La consola monta los pools de gitd en solo lectura, y al recuperar la copia la guarda
+  reescribe su enlace al pool desde lo que sabe el agente, no desde lo que dejó la consola.
+
 ## [3.0.0] — 2026-10-08
 
 Limpieza del core: se quita lo que ya nadie usa. El orquestador, el agente y el relay no
