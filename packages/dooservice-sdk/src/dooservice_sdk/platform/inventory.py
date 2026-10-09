@@ -2,8 +2,9 @@
 let go of what is left over — what `docker prune` gets wrong, since it neither knows
 what the agent just downloaded nor which names a person needs to read.
 
-Only images of ours are looked at: the platform's repositories, and those servers ran
-before it pinned them. Anybody else's images on the server are never listed or touched.
+Only images of ours are looked at: our own repositories, and of anybody else's only what
+a platform pinned or servers ran before it. Any other image on the server is never listed
+or touched, even another Traefik.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from dooservice_models import PGDOG_IMAGE, POSTGRES_IMAGE, TRAEFIK_IMAGE
 from dooservice_models.constants import ODOO_IMAGE, OPERATOR_IMAGE, TRAEFIK_UNPINNED
 
 from .pins import ImagePins
+
+OUR_REPOSITORIES = (ODOO_IMAGE, OPERATOR_IMAGE, POSTGRES_IMAGE.rpartition(":")[0])
 
 
 class ImageStanding(StrEnum):
@@ -40,27 +43,26 @@ class ImageInventory:
     @staticmethod
     def repository_of(name: str) -> str:
         """`traefik` from `traefik:v3.7.14` and from `traefik@sha256:…`."""
-        if "@" in name:
-            return name.partition("@")[0]
-        tail = name.rpartition("/")[2]
-        return name.rpartition(":")[0] if ":" in tail else name
+        bare = name.partition("@")[0]
+        return bare.rpartition(":")[0] if ":" in bare.rpartition("/")[2] else bare
 
-    def ours(self) -> set[str]:
+    def ours(self, name: str) -> bool:
+        """Every image of the platform's own repositories — Odoo, console, Postgres; of any
+        other — Traefik, PgDog, the orchestrator — only the names a platform pinned and the
+        ones servers ran before platforms pinned anything."""
+        if self.repository_of(name) in OUR_REPOSITORIES:
+            return True
         document = self.pins.document
-        held = (*document.infrastructure.values(), *document.odoo.values(), *document.operator.values())
-        before = (POSTGRES_IMAGE, PGDOG_IMAGE, TRAEFIK_IMAGE, TRAEFIK_UNPINNED)
-        return {record.image.repository for record in held} | {self.repository_of(name) for name in before} | {
-            ODOO_IMAGE,
-            OPERATOR_IMAGE,
-        }
+        pinned = {*document.aliases(), *document.aliases().values(), *document.retired}
+        return name in pinned | {PGDOG_IMAGE, TRAEFIK_IMAGE, TRAEFIK_UNPINNED}
 
     async def rows(self) -> list[ImageRow]:
-        ours, used = self.ours(), await self.docker.ids_in_use()
+        used = await self.docker.ids_in_use()
         pinned = set(self.pins.document.aliases())
         previous = set(self.pins.document.retired)
         rows: list[ImageRow] = []
         for image_id, names in (await self.docker.every_image()).items():
-            mine = [name for name in names if self.repository_of(name) in ours]
+            mine = [name for name in names if self.ours(name)]
             if not mine:
                 continue
             if pinned & set(mine):

@@ -63,7 +63,20 @@ async def test_cleaning_takes_only_what_is_left_over(tmp_path: Path) -> None:
     assert docker.removed == [f"{ODOO}@sha256:" + "f" * 64]
 
 
+def test_anybody_elses_traefik_is_not_ours_but_the_one_servers_ran_is(tmp_path: Path) -> None:
+    inventory = ImageInventory(cast("DockerClient", FakeDocker()), pins(tmp_path))
+    assert inventory.ours("traefik:latest")
+    assert not inventory.ours("traefik:v3.7.1")
+    assert inventory.ours(f"{ODOO}:16.0")
+
+
 def test_a_repository_is_read_from_a_tag_and_from_a_digest() -> None:
     assert ImageInventory.repository_of("traefik:v3.7.14") == "traefik"
     assert ImageInventory.repository_of(f"{ODOO}@sha256:" + "a" * 64) == ODOO
     assert ImageInventory.repository_of("localhost:5000/odoo") == "localhost:5000/odoo"
+
+
+def test_the_orchestrator_and_other_apps_of_ours_are_never_the_platforms() -> None:
+    inventory = ImageInventory(cast("DockerClient", FakeDocker()), ImagePins())
+    assert not inventory.ours("ghcr.io/dooservice/orchestrator:24.29.0")
+    assert inventory.ours("ghcr.io/dooservice/dooservice-postgres:16")
