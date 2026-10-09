@@ -58,17 +58,17 @@ class ImagePins:
         return record.since if record else time.time()
 
     def adopt(self, platform: str, images: PlatformImages) -> list[str]:
-        """Take a platform's images, and say which names can go: what the platform before
-        the last one replaced, and the tags this server pulled by before platforms."""
+        """Take a platform's images, and say which names can go. Odoo's and Postgres's last
+        images stay one platform more, to go back to; anything else replaced goes at once."""
         document = self.document
-        retiring, replaced = list(document.retired), []
+        retiring, replaced, dropped = list(document.retired), [], []
         for held, given in ((document.infrastructure, images.infrastructure),
                             (document.odoo, images.odoo), (document.operator, images.operator)):
             for key, image in given.items():
                 record = held.get(key)
                 kept = record is not None and record.image.digest == image.digest
                 if record is not None and not kept:
-                    replaced.append(record.image.label)
+                    (replaced if held is document.odoo or key == "postgres" else dropped).append(record.image.label)
                 held[key] = PinRecord(image=image, since=record.since if record and kept else time.time())
         document.platform = platform
         document.retired = replaced or document.retired
@@ -76,7 +76,7 @@ class ImagePins:
         unpinned = [*(f"{ODOO_IMAGE}:{version}" for version in document.odoo),
                     *(f"{OPERATOR_IMAGE}:{version}" for version in document.operator),
                     POSTGRES_IMAGE, PGDOG_IMAGE, TRAEFIK_UNPINNED]
-        going = [*(retiring if replaced else []), *unpinned]
+        going = [*(retiring if replaced else []), *dropped, *unpinned]
         return [name for name in going if name not in document.aliases()]
 
     def reject(self, environment_id: str, digest: str) -> None:

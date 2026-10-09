@@ -74,3 +74,24 @@ def test_an_environment_rejects_the_digest_that_is_pinned(tmp_path: Path) -> Non
     assert pins.odoo_digest("18.0") == "sha256:" + "a" * 64
     pins.reject("environment", pins.odoo_digest("18.0"))
     assert pins.rejected("environment", "18.0")
+
+
+def test_only_odoo_and_postgres_keep_their_previous_image(tmp_path: Path) -> None:
+    def platform(digit: str) -> PlatformImages:
+        def pinned(repository: str, tag: str) -> PinnedImage:
+            return PinnedImage(repository=repository, tag=f"{tag}-{digit}", digest="sha256:" + digit * 64)
+
+        return PlatformImages(
+            infrastructure={"postgres": pinned("postgres", "16"), "traefik": pinned("traefik", "v3")},
+            odoo={"18.0": pinned(ODOO, "18.0")},
+            operator={"18.0": pinned("operator", "18.0")},
+        )
+
+    pins = ImagePins(tmp_path)
+    pins.adopt("1", platform("a"))
+    going = pins.adopt("2", platform("b"))
+    assert "operator:18.0-a" in going
+    assert "traefik:v3-a" in going
+    assert f"{ODOO}:18.0-a" not in going
+    assert "postgres:16-a" not in going
+    assert set(pins.document.retired) == {f"{ODOO}:18.0-a", "postgres:16-a"}

@@ -9,6 +9,16 @@ class CoreError(Exception):
 
 
 
+class NotEnoughDiskError(CoreError):
+    def __init__(self, free_gb: float, needed_gb: int) -> None:
+        self.free_gb = free_gb
+        self.needed_gb = needed_gb
+        super().__init__(
+            f"the server has {free_gb:.1f} GB of disk free and an Odoo image it does not have yet needs "
+            f"{needed_gb} GB: free some disk or enlarge it first"
+        )
+
+
 class DatabaseInitializationFailedError(CoreError):
     def __init__(self, exit_code: int, output: str) -> None:
         self.exit_code = exit_code

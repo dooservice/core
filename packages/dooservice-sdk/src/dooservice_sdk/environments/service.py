@@ -30,13 +30,14 @@ from dooservice_models import (
     ProxyConfig,
     RuntimeState,
 )
-from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
+from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX, PLATFORM_MIN_FREE_DISK_GB
 
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..console.history import ConversationHistory
-from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
+from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError, NotEnoughDiskError
 from ..paths import folder_within
+from ..platform.downloads import BYTES_PER_GB
 from ..platform.pins import ImagePins
 from . import modules as addons, odoo, odoo_conf
 
@@ -179,10 +180,21 @@ class EnvironmentService:
             total_workers,
         )
 
+    async def make_room_for(self, image: str) -> None:
+        """An Odoo image not here yet is several GB: a new environment is refused before it
+        fills the disk Postgres writes on, not half way through the download."""
+        if self.projects_dir is None or await self.docker.image_id(image):
+            return
+        here = self.projects_dir if self.projects_dir.exists() else self.projects_dir.parent
+        free_gb = shutil.disk_usage(here).free / BYTES_PER_GB
+        if free_gb < PLATFORM_MIN_FREE_DISK_GB:
+            raise NotEnoughDiskError(free_gb, PLATFORM_MIN_FREE_DISK_GB)
+
     async def initialize_database(self, environment: Environment, proxy_config: ProxyConfig) -> None:
         spec = odoo.build_spec(
             environment, tls_enabled=proxy_config.tls.enabled, image=self.pins.odoo(environment.odoo_version),
         )
+        await self.make_room_for(spec.image)
         init_result = await self.docker.run_ephemeral(
             image=spec.image,
             command=odoo.build_db_init_command(environment),
