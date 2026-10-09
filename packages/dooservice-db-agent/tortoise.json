@@ -1,0 +1,10 @@
+{
+  "connections": {"default": "sqlite:///tmp/dooservice-agent-migrations.db"},
+  "apps": {
+    "models": {
+      "models": ["dooservice_db_agent.models"],
+      "default_connection": "default",
+      "migrations": "dooservice_db_agent.migrations"
+    }
+  }
+}

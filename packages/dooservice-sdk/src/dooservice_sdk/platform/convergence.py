@@ -1,0 +1,99 @@
+"""Taking this server to the platform it was published, one step at a time.
+
+Download everything, then take the pins once the agent runs the release they came with,
+then the shared containers one by one, then the environments that are due. Each step
+says how it went; one that fails is put back, remembered so it is not tried every hour,
+and stops the rest until the platform changes.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+
+from dooservice_transport.protocol.server_state import ConvergenceState, PlatformState
+
+from ..console import ConsoleManager
+from ..errors import EnvironmentHeldError, PlatformError
+from ..sdk import DooServiceSDK
+from .downloads import PlatformDownloads
+from .environments import EnvironmentImages
+from .infrastructure import InfrastructureUpdate
+from .report import ConvergenceRequest, PlatformReport
+
+log = logging.getLogger(__name__)
+
+
+class PlatformConvergence:
+    def __init__(self, sdk: DooServiceSDK, consoles: ConsoleManager | None = None) -> None:
+        self.sdk = sdk
+        self.consoles = consoles
+        self.state = PlatformState(applied=sdk.pins.platform)
+
+    async def converge(self, request: ConvergenceRequest) -> PlatformState:
+        release = request.release
+        self.state = PlatformState(applied=self.sdk.pins.platform, target=release.platform)
+        if not release.platform or release.images.empty:
+            return await self.finish(ConvergenceState.UP_TO_DATE)
+        if not request.reached and self.sdk.pins.platform != release.platform:
+            return await self.finish(ConvergenceState.NOT_REACHED)
+        downloads = PlatformDownloads(self.sdk.docker, self.sdk.config.data_dir)
+        blocked = downloads.room_left() or await downloads.fetch(release.images)
+        if blocked:
+            self.state.blocked_by = blocked
+            return await self.finish(ConvergenceState.BLOCKED)
+        if not request.agent_ready:
+            return await self.finish(ConvergenceState.WAITING_AGENT)
+        for retired in self.sdk.pins.adopt(release.platform, release.images):
+            await self.sdk.docker.remove_image(retired)
+        if self.consoles is not None and self.consoles.images is not None:
+            await self.consoles.images.refresh()
+        may_cut = request.in_window or release.urgent
+        waiting = await self.infrastructure(may_cut)
+        if not waiting and not self.state.failed_step:
+            waiting = await self.environments(may_cut, release.urgent)
+        return await self.finish(ConvergenceState.WAITING_WINDOW if waiting else ConvergenceState.UP_TO_DATE)
+
+    async def infrastructure(self, may_cut: bool) -> bool:
+        """Whether a shared component is still waiting for the window."""
+        update = InfrastructureUpdate(self.sdk.docker, self.sdk.bootstrap)
+        for component in await update.outdated():
+            if self.sdk.pins.failed(component):
+                self.state.failed_step = component
+                continue
+            if not may_cut:
+                return True
+            try:
+                await update.apply(component)
+            except PlatformError as failure:
+                log.error("%s", failure)
+                self.sdk.pins.fail(component)
+                self.state.failed_step = component
+                return False
+        return False
+
+    async def environments(self, may_cut: bool, urgent: bool) -> bool:
+        """Whether an environment is still waiting for the window."""
+        images = self.images()
+        due = [environment for environment in await images.pending() if images.due(environment, urgent)]
+        if due and not may_cut:
+            return True
+        for environment in due:
+            try:
+                async with self.holding(str(environment.id)):
+                    if not await images.renew(environment):
+                        self.state.failed_step = f"environment {environment.name}"
+            except EnvironmentHeldError:
+                log.info("%s has a console open; its new image waits for the next round", environment.name)
+        return False
+
+    def images(self) -> EnvironmentImages:
+        return EnvironmentImages(self.sdk.docker, self.sdk.environments, self.sdk.backups, self.sdk.pins)
+
+    def holding(self, environment_id: str):
+        return self.consoles.holds.deploying(environment_id) if self.consoles is not None else contextlib.nullcontext()
+
+    async def finish(self, state: ConvergenceState) -> PlatformState:
+        report = PlatformReport(self.sdk, self.images())
+        self.state = await report.complete(self.state, state)
+        return self.state

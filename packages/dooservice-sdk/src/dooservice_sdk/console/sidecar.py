@@ -77,6 +77,7 @@ class OperatorWorkspace(msgspec.Struct):
     author_email: str = ""
     history_dir: str | None = None
     resume: bool = True
+    image: str = ""
 
     @property
     def has_repository(self) -> bool:
@@ -179,7 +180,7 @@ class OperatorSidecar:
         self.network_created = True
         await self.docker.connect_container(self.network, PGDOG_CONTAINER_NAME)
         self.container_id = await self.docker.run_hardened(
-            f"{OPERATOR_IMAGE}:{workspace.odoo_version}",
+            workspace.image or f"{OPERATOR_IMAGE}:{workspace.odoo_version}",
             self.name,
             user=OPERATOR_USER,
             environment=self.environment(workspace),

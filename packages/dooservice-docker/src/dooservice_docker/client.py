@@ -20,13 +20,14 @@ from dooservice_models import (
 )
 
 from .errors import DockerSocketUnavailableError, ImagePullFailedError
+from .images import ContainerImages
 from .payload import container_spec_to_kwargs, volumes_to_payload
 from .stream import ExecStream, LogStream
 
 UNIX_SCHEME = "http+unix://"
 
 
-class DockerClient:
+class DockerClient(ContainerImages):
     def __init__(self, docker_client: docker.DockerClient | None = None) -> None:
         self.docker = docker_client or docker.from_env()
 
@@ -40,7 +41,10 @@ class DockerClient:
         await asyncio.to_thread(self.pull_and_report, image)
 
     def pull_and_report(self, image: str) -> None:
+        """By digest when the image names one, `repository@sha256:…`; by tag otherwise."""
         repository, _, tag = image.rpartition(":")
+        if "@" in image:
+            repository, _, tag = image.partition("@")
         for line in self.docker.api.pull(repository or image, tag=tag or "latest", stream=True, decode=True):
             reason = line.get("error")
             if reason:

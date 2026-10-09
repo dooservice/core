@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import msgspec
 
+from .server_state import GitdState, PlatformState
+
 # ── Async jobs — Orchestrator → Agent (JetStream) ────────────────────────────
 
 class JobSubmit(msgspec.Struct):
@@ -65,19 +67,6 @@ class EnvironmentUsage(msgspec.Struct):
     measured_at:         str = ""
 
 
-class GitdState(msgspec.Struct):
-    """How this server's gitd is doing, as the agent sees it on each heartbeat.
-
-    `installed` is whether the updater put its binary in place; `version` is what it
-    answers with, and empty when it does not answer — the server then does its git
-    itself, which works and is worth knowing. `pools_bytes` is the disk its pools take.
-    """
-
-    installed:   bool = False
-    version:     str  = ""
-    pools_bytes: int  = 0
-
-
 class AgentHeartbeat(msgspec.Struct):
     agent_id:          str
     region:            str
@@ -111,5 +100,6 @@ class AgentHeartbeat(msgspec.Struct):
     #: can say so instead of showing an update that never arrives.
     update_failed:     str = ""
     gitd:              GitdState = msgspec.field(default_factory=GitdState)
+    platform:          PlatformState = msgspec.field(default_factory=PlatformState)
 
 

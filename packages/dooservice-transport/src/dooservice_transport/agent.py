@@ -22,6 +22,7 @@ from .protocol.messages import (
     JobFailed,
     JobProgress,
     JobSubmit,
+    PlatformState,
     QueryRequest,
     QueryResponse,
 )
@@ -170,6 +171,7 @@ class AgentTransport:
         agent_version:  str = "",
         update_failed:  str = "",
         gitd:           GitdState | None = None,
+        platform:       PlatformState | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -193,6 +195,7 @@ class AgentTransport:
                 agent_version=agent_version,
                 update_failed=update_failed,
                 gitd=gitd or GitdState(),
+                platform=platform or PlatformState(),
             )),
         )
 

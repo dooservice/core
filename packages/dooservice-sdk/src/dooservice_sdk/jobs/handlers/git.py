@@ -223,8 +223,7 @@ class GitPull:
             )
 
             await ctx.progress("Restarting container", 85)
-            if env.container_id:
-                await ctx.sdk.docker.restart_container(env.container_id)
+            await ctx.sdk.environment_images.restart(env)
 
             await EnvironmentRepository.update_git(env_id, branch=branch, commit=new_commit)
             await DeploymentRepository.update_status(

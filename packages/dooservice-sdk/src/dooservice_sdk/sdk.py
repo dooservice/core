@@ -15,6 +15,8 @@ from .domains import DomainService
 from .environments import EnvironmentService
 from .errors import SdkNotOpenError
 from .health import DatabaseHealth
+from .platform.environments import EnvironmentImages
+from .platform.pins import ImagePins
 from .projects import ProjectService
 from .proxy import ProxyService
 from .tunnel import TunnelService
@@ -36,6 +38,7 @@ class OpenServices:
 class DooServiceSDK:
     def __init__(self, config: Config) -> None:
         self.agent_config = config
+        self.pins = ImagePins(config.platform_dir)
         self.open_services: OpenServices | None = None
         self.usage_collector: UsageCollector | None = None
 
@@ -79,7 +82,9 @@ class DooServiceSDK:
 
     @property
     def environments(self) -> EnvironmentService:
-        return EnvironmentService(self.docker, self.pgdog, self.services.pg, self.agent_config.projects_dir)
+        return EnvironmentService(
+            self.docker, self.pgdog, self.services.pg, self.agent_config.projects_dir, self.pins,
+        )
 
     @property
     def backups(self) -> BackupService:
@@ -90,7 +95,12 @@ class DooServiceSDK:
         backups on its own disk.
         """
         storage = OrchestratorStorage(self.agent_config.orchestrator_url, self.agent_config.nats_creds_path)
-        return BackupService(self.docker, self.agent_config.projects_dir, storage)
+        return BackupService(self.docker, self.agent_config.projects_dir, storage, self.pins)
+
+    @property
+    def environment_images(self) -> EnvironmentImages:
+        """Environments taking the Odoo image the platform pins: at a deploy, in the window, or when asked."""
+        return EnvironmentImages(self.docker, self.environments, self.backups, self.pins)
 
     @property
     def health(self) -> DatabaseHealth:
@@ -140,7 +150,7 @@ class DooServiceSDK:
             maintenance_pool_size=self.agent_config.pgdog.maintenance_pool_size,
         )
         proxy_config = await ProxyConfigRepository.get_or_default()
-        bootstrap = Bootstrap(docker, self.agent_config, proxy_config)
+        bootstrap = Bootstrap(docker, self.agent_config, proxy_config, pins=self.pins)
         self.open_services = OpenServices(docker, pgdog, PostgresProvisioning(docker), bootstrap)
 
     async def close(self) -> None:

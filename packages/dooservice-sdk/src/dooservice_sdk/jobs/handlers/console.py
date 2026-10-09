@@ -104,6 +104,7 @@ class ConsoleOpen:
             addons_dir=str(addons_dir) if has_repository else None,
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),
+            image=ctx.sdk.pins.operator(environment.odoo_version),
         )
         return workspace, remote_url
 

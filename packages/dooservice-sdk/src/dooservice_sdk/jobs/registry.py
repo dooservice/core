@@ -26,6 +26,7 @@ from .handlers.git import (
 )
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
+from .handlers.platform import AgentSettings, EnvRenewImage
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
@@ -46,6 +47,8 @@ JOBS: dict[str, type] = {
     "env.update_backup_policy": BackupPolicyUpdate,
     "env.rebuild":         EnvRebuild,
     "env.rollback":        EnvRollback,
+    "env.renew_image":     EnvRenewImage,
+    "agent.settings":      AgentSettings,
     "env.logs":            EnvLogs,
     "project_key.setup":    ProjectKeySetup,
     "submodule_key.setup":  SubmoduleKeySetup,

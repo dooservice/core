@@ -18,6 +18,7 @@ from dooservice_models import (
     RestartPolicy,
 )
 
+from ..platform.pins import ImagePins
 from ..proxy.certificates import MOUNT as CERTIFICATES_MOUNT
 from ..proxy.labels import ACME_HTTP_RESOLVER, ACME_RESOLVER
 
@@ -29,8 +30,10 @@ class TraefikProxyService:
         proxy_config: ProxyConfig,
         letsencrypt_dir: Path,
         certificates_dir: Path | None = None,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker = docker
+        self.pins = pins or ImagePins()
         self.proxy_config = proxy_config
         self.letsencrypt_dir = letsencrypt_dir
         self.certificates_dir = certificates_dir or letsencrypt_dir.parent / "certs"
@@ -38,7 +41,7 @@ class TraefikProxyService:
     def build_spec(self) -> ContainerSpec:
         config = self.proxy_config
         return ContainerSpec(
-            image=TRAEFIK_IMAGE,
+            image=self.pins.infrastructure("traefik", TRAEFIK_IMAGE),
             name=config.container_name,
             command=self.build_command(),
             ports={TRAEFIK_HTTP_PORT: config.http_port, TRAEFIK_HTTPS_PORT: config.https_port},

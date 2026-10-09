@@ -19,7 +19,6 @@ from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
-    ODOO_IMAGE,
     PRE_DEPLOY_BACKUPS_KEPT,
     Backup,
     BackupSource,
@@ -35,6 +34,7 @@ from ..errors import (
     BackupNotFoundError,
     RestoreFailedError,
 )
+from ..platform.pins import ImagePins
 from .orchestrated import OrchestratorStorage
 from .retention import retirable
 
@@ -47,10 +47,12 @@ class BackupService:
         docker: DockerClient,
         projects_dir: Path,
         storage: OrchestratorStorage | None = None,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker = docker
         self.projects_dir = projects_dir
         self.storage = storage
+        self.pins = pins or ImagePins()
 
     def backups_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name / "backups"
@@ -87,7 +89,7 @@ class BackupService:
 
         try:
             result = await self.docker.run_ephemeral(
-                image=f"{ODOO_IMAGE}:{environment.odoo_version}",
+                image=self.pins.odoo(environment.odoo_version),
                 command=odoo.build_dump_cmd(
                     environment,
                     container_path,
@@ -232,7 +234,7 @@ class BackupService:
         await self.docker.stop_container(environment.container())
         try:
             result = await self.docker.run_ephemeral(
-                image=f"{ODOO_IMAGE}:{environment.odoo_version}",
+                image=self.pins.odoo(environment.odoo_version),
                 command=command,
                 network=DOOSERVICE_NETWORK_NAME,
                 volumes={

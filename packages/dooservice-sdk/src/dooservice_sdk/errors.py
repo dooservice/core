@@ -167,3 +167,21 @@ class PublishNeedsTokenError(CoreError):
 class PublishFailedError(CoreError):
     def __init__(self, said: str) -> None:
         super().__init__(f"not published: {said}")
+
+
+class PlatformError(CoreError):
+    """A step on the way to the published platform, which was put back."""
+
+
+class PlatformStepFailedError(PlatformError):
+    def __init__(self, step: str, detail: str) -> None:
+        self.step = step
+        super().__init__(f"{step} did not come up on its new image and was put back: {detail}")
+
+
+class PostgresMajorChangeError(PlatformError):
+    def __init__(self, running: str, pinned: str) -> None:
+        self.step = "postgres"
+        super().__init__(
+            f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration"
+        )

@@ -34,7 +34,7 @@ PGDOG_PORT = 6432
 PGDOG_DEFAULT_POOL_SIZE     = 10  # per (user, tenant_db): up to 10 workers per Odoo instance
 
 # ── Traefik proxy ────────────────────────────────────────────────────────────
-TRAEFIK_IMAGE = "traefik:latest"
+TRAEFIK_IMAGE = "traefik:v3.7.14"
 TRAEFIK_CONTAINER_NAME = "dooservice-traefik"
 TRAEFIK_HTTP_PORT = 80
 TRAEFIK_HTTPS_PORT = 443
@@ -134,6 +134,20 @@ OPERATOR_TMPFS = {
 OPERATOR_NO_ADDONS_TMPFS = "ro,size=1m,mode=0555"
 OPERATOR_IMAGE_REFRESH_SECONDS = 6 * 60 * 60
 OPERATOR_LOGS_DEFAULT_LINES = 200
+
+# What a server does on its way to the published platform. A pinned image an environment
+# has not taken yet is applied in the window once this many days have passed without a
+# deploy taking it; a piece that does not answer by its timeout is put back.
+PLATFORM_DIR_NAME = "platform"
+PLATFORM_CHECK_SECONDS = 60 * 60
+PLATFORM_MIN_FREE_DISK_GB = 5
+ENVIRONMENT_IMAGE_GRACE_DAYS = 14
+INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS = 120
+ENVIRONMENT_HEALTH_TIMEOUT_SECONDS = 300
+HEALTH_POLL_SECONDS = 3
+POSTGRES_STOP_TIMEOUT_SECONDS = 60
+PREVIOUS_CONTAINER_SUFFIX = "-previous"
+INFRASTRUCTURE_ORDER = ("pgdog", "traefik", "postgres")
 
 CASE_READ_ONLY_ROLE_PREFIX = "ro_"
 

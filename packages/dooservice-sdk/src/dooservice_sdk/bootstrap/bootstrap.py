@@ -14,6 +14,7 @@ from dooservice_models import (
 )
 
 from ..config import Config
+from ..platform.pins import ImagePins
 from .pgdog import PgDogService
 from .postgres import SharedPostgresService
 from .service_status import ServiceStatus
@@ -35,14 +36,18 @@ class Bootstrap:
         config: Config,
         proxy_config: ProxyConfig,
         network_name: str = DOOSERVICE_NETWORK_NAME,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker       = docker
+        self.pins         = pins or ImagePins()
         self.config       = config
         self.proxy_config = proxy_config
         self.network_name = network_name
-        self.postgres = SharedPostgresService(docker, config.postgres, network_name)
-        self.pgdog    = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name)
-        self.proxy    = TraefikProxyService(docker, proxy_config, config.letsencrypt_dir, config.certificates_dir)
+        self.postgres = SharedPostgresService(docker, config.postgres, network_name, self.pins)
+        self.pgdog    = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name, self.pins)
+        self.proxy    = TraefikProxyService(
+            docker, proxy_config, config.letsencrypt_dir, config.certificates_dir, self.pins,
+        )
 
     async def configure(
         self,
@@ -78,7 +83,7 @@ class Bootstrap:
         await ProxyConfigRepository.save(proxy_config)
         self.proxy_config = proxy_config
         self.proxy = TraefikProxyService(
-            self.docker, proxy_config, self.config.letsencrypt_dir, self.config.certificates_dir,
+            self.docker, proxy_config, self.config.letsencrypt_dir, self.config.certificates_dir, self.pins,
         )
         return proxy_config
 

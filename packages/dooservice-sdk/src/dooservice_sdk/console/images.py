@@ -3,7 +3,8 @@
 An operator image is the Odoo image plus Claude Code, opencode and the rest: pulling it
 takes longer than anybody would wait with an empty terminal in front of them. So it is
 pulled in the background for every Odoo version this server runs development
-environments on, and refreshed now and then for new tool releases. The heartbeat
+environments on. Which image that is the platform says, by digest, once this server has
+taken one; until then it is the version's tag, refreshed now and then. The heartbeat
 announces which versions are here, and the interface offers operator consoles only
 where they are.
 """
@@ -15,7 +16,9 @@ from collections.abc import Awaitable, Callable
 import logging
 
 from dooservice_docker import DockerClient
-from dooservice_models.constants import OPERATOR_IMAGE, OPERATOR_IMAGE_REFRESH_SECONDS
+from dooservice_models.constants import OPERATOR_IMAGE_REFRESH_SECONDS
+
+from ..platform.pins import ImagePins
 
 log = logging.getLogger(__name__)
 
@@ -23,14 +26,16 @@ CAPABILITY_PREFIX = "operator/"
 
 
 class OperatorImages:
-    def __init__(self, docker: DockerClient, versions: Callable[[], Awaitable[set[str]]]) -> None:
+    def __init__(
+        self, docker: DockerClient, versions: Callable[[], Awaitable[set[str]]], pins: ImagePins | None = None,
+    ) -> None:
         self.docker = docker
         self.versions = versions
+        self.pins = pins or ImagePins()
         self.present: set[str] = set()
 
-    @staticmethod
-    def image(odoo_version: str) -> str:
-        return f"{OPERATOR_IMAGE}:{odoo_version}"
+    def image(self, odoo_version: str) -> str:
+        return self.pins.operator(odoo_version)
 
     def has(self, odoo_version: str) -> bool:
         return odoo_version in self.present

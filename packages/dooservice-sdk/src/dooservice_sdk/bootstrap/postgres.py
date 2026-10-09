@@ -17,6 +17,7 @@ from dooservice_models import (
 )
 
 from ..config import PostgresSettings
+from ..platform.pins import ImagePins
 from .service_status import ServiceStatus
 
 
@@ -26,10 +27,12 @@ class SharedPostgresService:
         docker: DockerClient,
         settings: PostgresSettings,
         network_name: str = DOOSERVICE_NETWORK_NAME,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker = docker
         self.settings = settings
         self.network_name = network_name
+        self.pins = pins or ImagePins()
 
     def pg_args(self) -> list[str]:
         pg = self.settings
@@ -65,7 +68,7 @@ class SharedPostgresService:
 
     def build_spec(self) -> ContainerSpec:
         return ContainerSpec(
-            image=POSTGRES_IMAGE,
+            image=self.pins.infrastructure("postgres", POSTGRES_IMAGE),
             name=POSTGRES_CONTAINER_NAME,
             env={
                 "POSTGRES_USER":     POSTGRES_SUPERUSER,

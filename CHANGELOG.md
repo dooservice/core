@@ -3,6 +3,38 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.2.0] — 2026-10-09
+
+El servidor entero pasa a tener versión: el manifiesto firmado fija también las imágenes
+por digest, el agente converge a él paso a paso con vuelta atrás por pieza, y la base del
+agente tiene migraciones. Compatible hacia atrás: un agente antiguo ignora los campos
+nuevos del manifiesto y del latido.
+
+### Added
+- **Plataforma en el manifiesto** (`dooservice_transport.releases`): `platform`, imágenes
+  fijadas por digest (`images.infrastructure`, `images.odoo`, `images.operator`), anillos
+  `internal → canary → early → all`, `early`, `ring_since` y `halted`.
+- **Convergencia** (`dooservice_sdk.platform`): descarga todo antes de tocar nada (y no
+  empieza sin 5 GB libres), toma las imágenes cuando el agente ya corre la versión con la
+  que vinieron, cambia PgDog, Traefik y PostgreSQL de uno en uno en la ventana con prueba
+  de salud y vuelta al contenedor anterior, y no cambia de versión mayor de PostgreSQL.
+  Una pieza que se deshizo no se reintenta en la misma plataforma.
+- **Entornos sin sorpresas**: un entorno toma la imagen nueva de Odoo en su próximo
+  despliegue, en la ventana pasados 14 días (antes si es urgente) o cuando se pide
+  (`env.renew_image`); en producción con copia previa, y si no arranca vuelve a la imagen
+  que tenía y no se le vuelve a intentar con esa.
+- `agent.settings`: el anillo «early» que decide el dueño del servidor.
+- El latido lleva `platform`: plataforma aplicada y objetivo, estado, paso deshecho, qué
+  bloquea, cada pieza compartida y los entornos con imagen pendiente o rechazada.
+- **Migraciones de la base del agente** (`dooservice_db_agent/migrations`), como las del
+  orquestador. Una base anterior recibe las tablas que le falten y se marca con la
+  migración inicial. `make agent-migration NAME=...` para las siguientes.
+
+### Changed
+- Todo contenedor se crea desde la imagen que fija la plataforma; sin plataforma, desde la
+  etiqueta de siempre. Traefik queda fijado en `v3.7.14` en lugar de `latest`.
+- Las imágenes de consola se descargan por digest en lugar de por etiqueta cada 6 horas.
+
 ## [3.1.0] — 2026-10-09
 
 El git de los servidores pasa a gitd, se puede publicar código desde la consola y las

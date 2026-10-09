@@ -64,6 +64,12 @@ class JobKind(StrEnum):
     #: passes it on: the updater runs as its own root service and survives the
     #: agent's restart.
     AGENT_UPDATE         = "agent.update"
+    #: What the server's owner decided about its updates: for now, whether it gets new
+    #: platforms before everybody else. Kept beside the update request, for the updater.
+    AGENT_SETTINGS       = "agent.settings"
+    #: Recreates an environment's container on the Odoo image the platform pins now, with
+    #: a backup first and the old image back if it does not come up.
+    ENV_RENEW_IMAGE      = "env.renew_image"
 
 
 # ── Per-kind argument structs ─────────────────────────────────────────────────

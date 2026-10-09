@@ -41,8 +41,10 @@ from .jobs import (
     TunnelConnectArgs,
     WorkersUpdateArgs,
 )
+from .platform import AgentSettingsArgs, EnvRenewImageArgs
 
 __all__ = [
+    "AgentSettingsArgs",
     "BackupCreateArgs",
     "BackupMultipartCompleteArgs",
     "BackupPolicyUpdateArgs",
@@ -64,6 +66,7 @@ __all__ = [
     "EnvLogsArgs",
     "EnvProvisionArgs",
     "EnvRebuildArgs",
+    "EnvRenewImageArgs",
     "EnvRollbackArgs",
     "EnvStartArgs",
     "EnvStopArgs",

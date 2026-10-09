@@ -85,6 +85,7 @@ def build_spec(
     addons_dir: Path | None = None,
     extra_addons_dir: Path | None = None,
     config_dir: Path | None = None,
+    image: str = "",
 ) -> ContainerSpec:
     labels = {
         LABEL_MANAGED: "true",
@@ -108,7 +109,7 @@ def build_spec(
     total_workers = environment.config.base_workers + environment.config.extra_workers
     limits = OdooResourceLimits
     return ContainerSpec(
-        image=f"{ODOO_IMAGE}:{environment.odoo_version}",
+        image=image or f"{ODOO_IMAGE}:{environment.odoo_version}",
         name=container_name(environment),
         env={
             "TZ": environment.config.timezone,

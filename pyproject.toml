@@ -41,6 +41,7 @@ dev = [
 [tool.basedpyright]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
+exclude = ["**/dooservice_db_agent/migrations", "**/.venv", "**/node_modules", "**/__pycache__"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

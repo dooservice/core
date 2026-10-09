@@ -24,6 +24,7 @@ from dooservice_models import (
 )
 
 from ..config import PgDogSettings
+from ..platform.pins import ImagePins
 from .service_status import ServiceStatus
 
 
@@ -34,15 +35,17 @@ class PgDogService:
         config_dir: Path,
         settings: PgDogSettings,
         network_name: str = DOOSERVICE_NETWORK_NAME,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker      = docker
         self.config_dir  = config_dir
         self.settings    = settings
         self.network_name = network_name
+        self.pins        = pins or ImagePins()
 
     def build_spec(self) -> ContainerSpec:
         return ContainerSpec(
-            image=PGDOG_IMAGE,
+            image=self.pins.infrastructure("pgdog", PGDOG_IMAGE),
             name=PGDOG_CONTAINER_NAME,
             volumes={str(self.config_dir): PGDOG_CONFIG_DIR},
             network=self.network_name,

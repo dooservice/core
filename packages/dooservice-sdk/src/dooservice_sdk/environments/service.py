@@ -22,7 +22,6 @@ from dooservice_models import (
     ODOO_DATA_DIR,
     ODOO_EXTRA_ADDONS_DIR,
     ODOO_EXTRA_ADDONS_MOUNT,
-    ODOO_IMAGE,
     SSL_READINESS_POLL_INTERVAL_SECONDS,
     SSL_READINESS_TIMEOUT_SECONDS,
     ContainerState,
@@ -40,6 +39,7 @@ from ..bootstrap.postgres import PostgresProvisioning
 from ..console.history import ConversationHistory
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError
 from ..paths import folder_within
+from ..platform.pins import ImagePins
 from . import modules as addons, odoo, odoo_conf
 
 log = logging.getLogger(__name__)
@@ -65,11 +65,13 @@ class EnvironmentService:
         pgdog: PgDogConfig,
         pg: PostgresProvisioning,
         projects_dir: Path | None = None,
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker = docker
         self.pgdog = pgdog
         self.pg = pg
         self.projects_dir = projects_dir
+        self.pins = pins or ImagePins()
 
     @staticmethod
     def build_environment(
@@ -180,7 +182,9 @@ class EnvironmentService:
         )
 
     async def initialize_database(self, environment: Environment, proxy_config: ProxyConfig) -> None:
-        spec = odoo.build_spec(environment, tls_enabled=proxy_config.tls.enabled)
+        spec = odoo.build_spec(
+            environment, tls_enabled=proxy_config.tls.enabled, image=self.pins.odoo(environment.odoo_version),
+        )
         init_result = await self.docker.run_ephemeral(
             image=spec.image,
             command=odoo.build_db_init_command(environment),
@@ -190,7 +194,11 @@ class EnvironmentService:
         if init_result.exit_code != 0:
             raise DatabaseInitializationFailedError(init_result.exit_code, init_result.output.strip())
 
-    async def create_container(self, environment: Environment, proxy_config: ProxyConfig) -> Environment:
+    async def create_container(
+        self, environment: Environment, proxy_config: ProxyConfig, image: str = "",
+    ) -> Environment:
+        """On the Odoo image the platform pins, or on `image` when one is given: the one an
+        environment ran before, when it did not come up on the new one."""
         addons_dir: Path | None = None
         extra_dir: Path | None = None
         config_dir: Path | None = None
@@ -223,6 +231,7 @@ class EnvironmentService:
             addons_dir=addons_dir,
             extra_addons_dir=extra_dir,
             config_dir=config_dir,
+            image=image or self.pins.odoo(environment.odoo_version),
         )
         environment.container_id = await self.docker.create_container(spec)
         return environment
@@ -373,7 +382,7 @@ class EnvironmentService:
         temp_filename = f"clone_{uuid.uuid4().hex[:8]}.zip"
         container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
         dump_result = await self.docker.run_ephemeral(
-            image=f"{ODOO_IMAGE}:{source.odoo_version}",
+            image=self.pins.odoo(source.odoo_version),
             command=odoo.build_dump_cmd(source, container_path),
             network=DOOSERVICE_NETWORK_NAME,
             volumes={
@@ -406,7 +415,7 @@ class EnvironmentService:
             volumes[str(extra_dir)] = ODOO_EXTRA_ADDONS_MOUNT
 
         load_result = await self.docker.run_ephemeral(
-            image=f"{ODOO_IMAGE}:{target.odoo_version}",
+            image=self.pins.odoo(target.odoo_version),
             command=odoo.build_load_cmd(
                 target, container_path, neutralize=neutralize, addons_paths=addons_paths
             ),
@@ -469,7 +478,7 @@ class EnvironmentService:
         volumes, addons_paths = await self.odoo_volumes(environment)
 
         result = await self.docker.run_ephemeral(
-            image=f"{ODOO_IMAGE}:{environment.odoo_version}",
+            image=self.pins.odoo(environment.odoo_version),
             command=odoo.build_db_neutralize_cmd(environment, addons_paths),
             network=DOOSERVICE_NETWORK_NAME,
             volumes=volumes,

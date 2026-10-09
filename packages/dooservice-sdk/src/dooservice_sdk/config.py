@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 import tomlkit
 
 from dooservice_models import DEFAULT_DATA_DIR, DEFAULT_PG_SUPERUSER_PASSWORD
+from dooservice_models.constants import PLATFORM_DIR_NAME
 
 
 @dataclass(slots=True)
@@ -248,6 +249,11 @@ class Config:
     def consoles_dir(self) -> Path:
         """One directory per operator console, holding the socket its container talks to."""
         return self.data_dir / "consoles"
+
+    @property
+    def platform_dir(self) -> Path:
+        """The images this server took from the platform, and where it stands on the way to the next."""
+        return self.data_dir / PLATFORM_DIR_NAME
 
     @property
     def nats_creds_path(self) -> Path:

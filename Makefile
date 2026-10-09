@@ -1,4 +1,4 @@
-.PHONY: help install clean test lint lint-fix format format-check typecheck check \
+.PHONY: help install clean agent-migration test lint lint-fix format format-check typecheck check \
         bump bump-patch bump-minor bump-major
 
 .DEFAULT_GOAL := help
@@ -26,6 +26,12 @@ install: ## Install all packages in editable mode
 clean: ## Remove caches and build artifacts
 	rm -rf .pytest_cache .ruff_cache .mypy_cache
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+
+agent-migration: ## A migration for a change to the agent's models: make agent-migration NAME=what_changed
+	@[ "$(NAME)" != "" ] || { echo "$(RED)Set NAME: make agent-migration NAME=backups_keep_their_size$(NC)"; exit 1; }
+	rm -f /tmp/dooservice-agent-migrations.db
+	cd packages/dooservice-db-agent && $(UV) run tortoise --config-file tortoise.json migrate
+	cd packages/dooservice-db-agent && $(UV) run tortoise --config-file tortoise.json makemigrations --name $(NAME)
 
 test: ## Run tests across all packages
 	$(UV) run pytest -v --tb=short || [ $$? -eq 5 ]
