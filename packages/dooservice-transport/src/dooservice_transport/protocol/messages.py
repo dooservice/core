@@ -101,5 +101,9 @@ class AgentHeartbeat(msgspec.Struct):
     update_failed:     str = ""
     gitd:              GitdState = msgspec.field(default_factory=GitdState)
     platform:          PlatformState = msgspec.field(default_factory=PlatformState)
+    #: The ids of the jobs this agent is running now. A job the orchestrator has as
+    #: running and this list leaves out was cut off by a restart. None on agents older
+    #: than the field, whose silence says nothing.
+    running_jobs:      list[str] | None = None
 
 

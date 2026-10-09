@@ -19,6 +19,7 @@ from dooservice_protocol import (
 )
 
 from ...environments import modules as addons, odoo_conf
+from ...environments.rollback import EnvironmentRollback
 from ...errors import RepositoryNotLinkedError
 from ..context import JobContext
 
@@ -28,13 +29,10 @@ log = logging.getLogger(__name__)
 class ProvisionSupport:
     @staticmethod
     async def cleanup_failed_provision(ctx: JobContext, env: Environment) -> None:
-        try:
-            if env.container_id:
-                await ctx.sdk.docker.remove_container(env.container(), force=True)
-            await ctx.sdk.environments.remove_pooler(env)
-            await ctx.sdk.environments.deprovision_postgres(env)
-        except Exception:
-            log.warning("Cleanup incomplete after provision failure for env %s", env.id, exc_info=True)
+        """Everything the job made for `env` taken away, as if it had never started."""
+        failed = await EnvironmentRollback(ctx.sdk.environments).undo(env, ctx.leftovers)
+        if failed:
+            log.warning("Rollback of %s left its %s behind", env.name, ", ".join(failed))
 
     @staticmethod
     async def run_infrastructure_steps(ctx: JobContext, env: Environment, primary_domain: str = "") -> Environment:
@@ -105,6 +103,7 @@ class EnvProvision:
             base_workers=args.base_workers,
         )
         env.config.auto_backup_enabled = args.auto_backup_enabled
+        ctx.creating(env)
         code: dict = {}
         try:
             env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.primary_domain)
@@ -134,6 +133,7 @@ class EnvClone:
             environment_id=args.environment_id,
             base_workers=args.base_workers,
         )
+        ctx.creating(target_env)
         code: dict = {}
         try:
             await ctx.progress("Recording hostname", 10)
@@ -146,6 +146,7 @@ class EnvClone:
             temp_dir, temp_filename = await ctx.sdk.environments.dump_environment_data(
                 source_env, ctx.sdk.config.projects_dir
             )
+            ctx.leaving(temp_dir / temp_filename)
             await ctx.progress("Importing data", 55)
             await ctx.sdk.environments.load_environment_data(
                 target_env, temp_dir, temp_filename, neutralize=args.neutralize

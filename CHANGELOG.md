@@ -3,6 +3,33 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.10.0] — 2026-10-09
+
+Un trabajo cortado por un reinicio del agente ya no se queda «en curso» para siempre ni deja
+nada a medias en el servidor.
+
+### Added
+- **Diario de trabajos** (`dooservice_sdk.jobs.journal.JobJournal`): cada trabajo deja una
+  entrada en `data_dir/jobs/running` al empezar, apunta qué entorno está creando y qué
+  ficheros temporales deja, y la quita al terminar. Un trabajo cancelado conserva la suya.
+- **`WorkflowDispatcher.settle_cut_off`**: al arrancar, cada trabajo que el proceso anterior
+  dejó sin terminar se resuelve una vez. Si ya había guardado su entorno se informa como
+  completado; si no, se deshace lo que creaba y se informa como fallido. La entrada solo se
+  borra cuando el informe sale, así que con el orquestador caído se resuelve al siguiente
+  arranque.
+- `WorkflowDispatcher.running` (los trabajos en marcha) y `on_change`, que avisa cuando cambia.
+- **`AgentHeartbeat.running_jobs`**: los ids de los trabajos que el agente está ejecutando.
+  `None` en agentes más antiguos.
+- `JobContext.creating(environment)` y `JobContext.leaving(path)`.
+
+### Changed
+- **Un aprovisionamiento o una clonación fallidos se deshacen enteros**
+  (`environments.rollback.EnvironmentRollback`): el contenedor, el volumen `odoo_data_…`, la
+  entrada de PgDog, la base y su usuario, el rol antiguo de casos, la carpeta del entorno y la
+  copia temporal de la clonación. Antes quedaban el volumen, la carpeta y la copia. Cada paso
+  se intenta aunque falle otro, y la carpeta solo se borra si ningún entorno guardado del
+  proyecto se llama igual.
+
 ## [3.9.0] — 2026-10-09
 
 La consola abre la IA para lo que se eligió: código o funcional.
