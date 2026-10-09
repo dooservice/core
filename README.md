@@ -92,7 +92,7 @@ Stores: projects, environments, backups, deployments, proxy config, agent settin
 
 Repository pattern — `@staticmethod` async methods that raise typed domain errors instead of returning `None`.
 
-The schema is created with `generate_schemas(safe=True)`, which adds missing tables but never adds a column to an existing one: a new field on a model needs a migration before it ships.
+The schema goes through migrations in `dooservice_db_agent/migrations/`, applied when the agent starts; a change to a model needs one: `make agent-migration NAME=what_changed`. How servers take new releases: [dooservice-agent/docs/actualizaciones.md](https://github.com/dooservice/agent/blob/main/docs/actualizaciones.md).
 
 ---
 
