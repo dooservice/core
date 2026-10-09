@@ -3,22 +3,41 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [3.7.1] — 2026-10-09
+## [3.8.0] — 2026-10-10
+
+Las imágenes de la plataforma, coherentes de punta a punta: cada imagen tiene un estado
+conocido en el servidor, nada se borra mientras se use y el latido dice con verdad dónde está
+cada servidor. Todo lo nuevo del latido son campos con valor por defecto.
+
+### Added
+- **El latido dice qué revisión corre cada cosa:** `adopted` (la plataforma con la que se
+  crea todo lo nuevo, antes de que `applied` diga que el resto la alcanzó), la revisión de
+  cada pieza compartida y la fijada (`revision`, `pinned`), la de cada entorno
+  (`environment_revisions`) y la fijada para cada versión de Odoo (`odoo_revisions`).
+- **Inventario de imágenes** (`dooservice_sdk.platform.inventory`): cada imagen de la
+  plataforma en el servidor, fijada, anterior, en uso o sobrante, y `clean` para borrar solo lo
+  sobrante. Solo mira los repositorios de la plataforma y, de los ajenos, lo que una plataforma
+  fijó: nunca otro Traefik ni las imágenes del orquestador.
+- `DockerClient.remove_unused`, `in_use`, `ids_in_use`, `every_image`, `image_name_of`, `tag_of`.
+
+### Changed
+- **Solo Odoo y Postgres guardan su imagen anterior** para volver atrás; las consolas,
+  Traefik y PgDog viejos se borran en cuanto nadie los usa.
+- **Un entorno nuevo se rechaza antes de llenar el disco**: si su imagen de Odoo no está aquí
+  y quedan menos de 5 GB, falla con `NotEnoughDiskError` y lo dice.
+- Las imágenes de consola se descargan al arrancar el agente y en cada vuelta de la
+  plataforma, no en un refresco aparte.
 
 ### Fixed
 - **Un entorno que no arranca con la imagen nueva ya no se reintenta cada noche.** Al volver
   a la imagen que tenía se apuntaba el rechazo con un digest vacío, así que nunca constaba.
 - **El agente ya no quita el nombre de una imagen que usa un contenedor.** Al adoptar una
   plataforma quitaba los nombres viejos (`dooservice-postgres:16`, `dooservice-odoo:19.0`…)
-  aunque un contenedor en marcha los usara, y `docker ps` pasaba a mostrar un id. Ahora un
-  nombre o una imagen solo se quitan cuando ningún contenedor la usa
-  (`DockerClient.remove_unused`).
+  aunque un contenedor en marcha los usara, y `docker ps` pasaba a mostrar un id.
 - **El latido dice «descargando» mientras descarga**, en vez de «al día» a mitad de vuelta.
 
 ### Removed
-- El refresco de las imágenes de consola cada 6 horas: se descargan al arrancar el agente y
-  en cada vuelta de la plataforma, que es quien decide cuál toca. Fuera
-  `OPERATOR_IMAGE_REFRESH_SECONDS`.
+- El refresco de las imágenes de consola cada 6 horas y `OPERATOR_IMAGE_REFRESH_SECONDS`.
 
 ## [3.7.0] — 2026-10-09
 
