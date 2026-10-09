@@ -9,8 +9,8 @@ anything the release key did not sign.
 
 from __future__ import annotations
 
-from .manifest import MANIFEST_PATH, PLATFORM, SIGNATURE_PATH, AgentBinary, ReleaseManifest
-from .platform import PinnedImage, PlatformImages, Ring
+from .manifest import MANIFEST_PATH, PLATFORM, SIGNATURE_PATH, AgentBinary, NoteKind, ReleaseManifest, ReleaseNote
+from .platform import RING_MINIMUM_HOURS, PinnedImage, PlatformImages, Ring
 from .signature import RELEASE_PUBLIC_KEYS, ReleaseSignature
 from .versions import AgentVersion
 
@@ -18,12 +18,15 @@ __all__ = [
     "MANIFEST_PATH",
     "PLATFORM",
     "RELEASE_PUBLIC_KEYS",
+    "RING_MINIMUM_HOURS",
     "SIGNATURE_PATH",
     "AgentBinary",
     "AgentVersion",
+    "NoteKind",
     "PinnedImage",
     "PlatformImages",
     "ReleaseManifest",
+    "ReleaseNote",
     "ReleaseSignature",
     "Ring",
 ]

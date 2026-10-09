@@ -3,6 +3,31 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.11.0] — 2026-10-09
+
+Los horarios de actualización de cada servidor se ponen desde el panel.
+
+### Added
+- **`UpdateSchedule` y `UpdateWindow`** (`dooservice_transport.protocol.update_schedule`): zona
+  horaria, actualizaciones automáticas, ventana de mantenimiento (la que corta servicio:
+  PostgreSQL, PgDog, Traefik y recrear los entornos con su imagen nueva) y ventana del agente
+  (su reinicio, que no corta nada; sin ella, a cualquier hora sin trabajos). Por defecto: zona
+  del sistema, automáticas, mantenimiento 02:00–05:00 y sin ventana de agente.
+- **`AgentSettingsArgs.schedule`**: el horario que manda el orquestador. El agente lo guarda
+  en `data_dir/update/schedule.json` (`dooservice_sdk.platform.schedule.ScheduleFile`), que
+  leen su ronda de plataforma y el actualizador; una zona que el sistema no conoce se rechaza.
+- **`UpdateClock`**: la hora en la zona del horario, con horario de verano y ventanas que
+  cruzan la medianoche, y la zona del sistema.
+- `PlatformState.schedule` y `PlatformState.system_timezone` en el latido.
+- **`ReleaseManifest.notes`** (`ReleaseNote`): las novedades para el cliente de cada versión
+  del agente y de cada build de las imágenes (`kind`), con la plataforma con la que llegaron y
+  una lista de líneas por idioma (`es`, `en`). Van firmadas con el resto, así que nadie puede
+  colar texto en el panel de los clientes; cada manifiesto conserva las anteriores y añade las
+  suyas.
+- **`Ring.minimum_hours`** y `RING_MINIMUM_HOURS`: lo mínimo que una plataforma pasa en cada
+  anillo (2, 24 y 48 horas), que antes solo sabía el workflow del agente; con ellas el
+  orquestador estima cuándo llega a cada etapa.
+
 ## [3.10.1] — 2026-10-09
 
 ### Fixed

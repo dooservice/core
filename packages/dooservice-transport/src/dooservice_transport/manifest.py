@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 import hashlib
 
 import msgspec
@@ -13,6 +14,27 @@ MANIFEST_PATH = "agent/manifest.json"
 SIGNATURE_PATH = "agent/manifest.json.sig"
 PLATFORM = "linux-amd64"
 ROLLOUT_BUCKETS = 100
+
+
+class NoteKind(StrEnum):
+    AGENT = "agent"
+    IMAGES = "images"
+
+
+class ReleaseNote(msgspec.Struct, frozen=True):
+    """What one agent release or one build of the images brings, written for the customer.
+
+    Taken from the `### Novedades` of its changelog, a line per change and language: `lines`
+    is by language code, `es` and `en`. `version` is the agent's release or the images'
+    revision, and `platform` the one it first came with, so the panel can show a server what
+    is new for it: the agent releases above its own, the builds of platforms it has not had.
+    """
+
+    kind: NoteKind
+    version: str
+    date: str = ""
+    platform: str = ""
+    lines: dict[str, list[str]] = msgspec.field(default_factory=dict)
 
 
 class AgentBinary(msgspec.Struct):
@@ -35,6 +57,8 @@ class ReleaseManifest(msgspec.Struct):
     `images` what the server's containers run; both are trusted through this document.
     `platform` names the whole of it, `ring` and `ring_since` say where the rollout is
     and since when, and `halted` that it stopped there because a server went wrong.
+    `notes` are what the latest agent releases and image builds brought, newest first, for
+    the panel to show; each manifest carries them over and adds its own.
     Agents older than these fields ignore them and follow `canary` and the share.
     """
 
@@ -52,6 +76,7 @@ class ReleaseManifest(msgspec.Struct):
     ring_since: str = ""
     early: bool = False
     halted: bool = False
+    notes: list[ReleaseNote] = msgspec.field(default_factory=list)
 
     def reaches(self, agent_id: str, early_member: bool = False) -> bool:
         """Whether the rollout has got as far as this server.

@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-from dooservice_transport.releases import AgentBinary, PinnedImage, PlatformImages, ReleaseManifest, Ring
+from dooservice_transport.releases import (
+    AgentBinary,
+    NoteKind,
+    PinnedImage,
+    PlatformImages,
+    ReleaseManifest,
+    ReleaseNote,
+    Ring,
+)
 import msgspec
 
 BINARIES = {"linux-amd64": AgentBinary(path="agent/1.88.0/dooservice-agent", sha256="ab" * 32)}
@@ -48,3 +56,17 @@ def test_an_image_is_created_from_its_digest_not_its_tag() -> None:
     assert image.reference == "ghcr.io/dooservice/dooservice-odoo@sha256:" + "c" * 64
     assert image.label == "ghcr.io/dooservice/dooservice-odoo:18.0"
     assert not PlatformImages(odoo={"18.0": image}).empty
+
+
+def test_a_manifest_carries_the_notes_of_its_releases() -> None:
+    note = {"kind": "agent", "version": "1.97.0", "platform": "2026.10.09.2000", "lines": {"es": ["Horarios"]}}
+    signed = {"version": "1.97.0", "binaries": {}, "notes": [note]}
+    manifest = msgspec.json.decode(msgspec.json.encode(signed), type=ReleaseManifest)
+    expected = ReleaseNote(
+        kind=NoteKind.AGENT, version="1.97.0", platform="2026.10.09.2000", lines={"es": ["Horarios"]}
+    )
+    assert manifest.notes == [expected]
+
+
+def test_each_ring_keeps_a_platform_its_hours() -> None:
+    assert [ring.minimum_hours for ring in Ring] == [2, 24, 48, 0]

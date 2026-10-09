@@ -6,7 +6,8 @@ The tag stays beside the digest only so that a person can tell what it is.
 
 The rings are how far a platform has gone. `internal` and `canary` are servers named by
 id, `early` the servers whose owners asked to go first, and `all` everybody else, by the
-share in `rollout_percent`.
+share in `rollout_percent`. A platform spends at least `minimum_hours` in a ring before the
+hourly rollout moves it on, if nothing went wrong there.
 """
 
 from __future__ import annotations
@@ -33,6 +34,13 @@ class Ring(StrEnum):
     def next(self) -> Ring:
         rings = list(Ring)
         return rings[min(self.order + 1, len(rings) - 1)]
+
+    @property
+    def minimum_hours(self) -> int:
+        return RING_MINIMUM_HOURS[self]
+
+
+RING_MINIMUM_HOURS = {Ring.INTERNAL: 2, Ring.CANARY: 24, Ring.EARLY: 48, Ring.ALL: 0}
 
 
 class PinnedImage(msgspec.Struct, frozen=True):

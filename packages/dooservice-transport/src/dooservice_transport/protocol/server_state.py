@@ -6,6 +6,8 @@ from enum import StrEnum
 
 import msgspec
 
+from .update_schedule import UpdateSchedule
+
 
 class GitdState(msgspec.Struct):
     """How this server's gitd is doing, as the agent sees it on each heartbeat.
@@ -57,6 +59,9 @@ class PlatformState(msgspec.Struct):
     `adopted` is the platform whose images everything new is made from, which comes before
     `applied`: the shared containers and the environments take them later. The revisions are
     tags: what each environment runs, by id, and what the platform pins for each Odoo version.
+
+    `schedule` is the hours this server updates by, as it applies them, and `system_timezone`
+    the time zone its system runs on, which the schedule falls back to.
     """
 
     applied: str = ""
@@ -71,3 +76,5 @@ class PlatformState(msgspec.Struct):
     adopted: str = ""
     environment_revisions: dict[str, str] = msgspec.field(default_factory=dict)
     odoo_revisions: dict[str, str] = msgspec.field(default_factory=dict)
+    schedule: UpdateSchedule = msgspec.field(default_factory=UpdateSchedule)
+    system_timezone: str = ""

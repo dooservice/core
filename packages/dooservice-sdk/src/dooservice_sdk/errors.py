@@ -195,3 +195,10 @@ class PostgresMajorChangeError(PlatformError):
         super().__init__(
             f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration"
         )
+
+
+class UnknownTimezoneError(CoreError):
+    """The update hours named a time zone this server's system does not know."""
+
+    def __init__(self, timezone: str) -> None:
+        super().__init__(f"unknown time zone {timezone!r}")
