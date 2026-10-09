@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 
 from docker.errors import APIError
-from dooservice_transport.releases import PlatformImages
+from dooservice_transport.releases import PinnedImage, PlatformImages
 
 from dooservice_db_agent import EnvironmentRepository
 from dooservice_docker import DockerClient, DockerError
@@ -34,7 +34,7 @@ class PlatformDownloads:
         return ""
 
     @staticmethod
-    async def wanted(images: PlatformImages) -> list[str]:
+    async def wanted(images: PlatformImages) -> list[PinnedImage]:
         """The shared images, and the Odoo and console images of the versions in use here."""
         live = [
             environment
@@ -45,18 +45,19 @@ class PlatformDownloads:
         console_versions = {
             environment.odoo_version for environment in live if environment.mode == EnvironmentMode.DEVELOPMENT
         }
-        references = [image.reference for image in images.infrastructure.values()]
-        references += [image.reference for version, image in images.odoo.items() if version in odoo_versions]
-        references += [image.reference for version, image in images.operator.items() if version in console_versions]
-        return references
+        wanted = list(images.infrastructure.values())
+        wanted += [image for version, image in images.odoo.items() if version in odoo_versions]
+        wanted += [image for version, image in images.operator.items() if version in console_versions]
+        return wanted
 
     async def fetch(self, images: PlatformImages) -> str:
-        """Pull what is missing. Says what could not be pulled, or nothing when all is here."""
-        for reference in await self.wanted(images):
-            if await self.docker.image_id(reference):
+        """Pull what is missing, by name and checked by digest. Says what could not be
+        pulled, or nothing when all is here."""
+        for image in await self.wanted(images):
+            if await self.docker.carries(image.label, image.reference):
                 continue
             try:
-                await self.docker.pull_image(reference)
+                await self.docker.ensure_image(image.label, image.reference)
             except (DockerError, APIError, OSError) as failed:
-                return f"pull {reference}: {failed}"
+                return f"pull {image.label}: {failed}"
         return ""

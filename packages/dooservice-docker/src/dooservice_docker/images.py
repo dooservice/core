@@ -51,6 +51,15 @@ class ContainerImages:
             return False
         return True
 
+    async def carries(self, name: str, reference: str) -> bool:
+        """Whether `name` is here and is exactly what `reference` names, by its digest."""
+        try:
+            found = await asyncio.to_thread(self.docker.images.get, name)
+        except ImageNotFound:
+            return False
+        digest = reference.partition("@")[2]
+        return any(entry.endswith(f"@{digest}") for entry in found.attrs.get("RepoDigests", []))
+
     async def tag_image(self, image: str, name: str) -> None:
         """Give an image already here another name, `repository:tag`."""
         repository, _, tag = name.rpartition(":")

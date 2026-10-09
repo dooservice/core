@@ -93,7 +93,7 @@ class PlatformConvergence:
         """Every pinned image here under the name the platform gives it, every round: one
         somebody removed or renamed by hand is put right. Nothing is downloaded for it."""
         for name, reference in self.sdk.pins.document.aliases().items():
-            if await self.sdk.docker.image_id(reference):
+            if await self.sdk.docker.image_id(name) or await self.sdk.docker.image_id(reference):
                 await self.sdk.docker.ensure_image(name)
         report = PlatformReport(self.sdk, self.images())
         self.state = await report.complete(self.state, state)

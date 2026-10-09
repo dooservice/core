@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+import contextlib
 import os
 from typing import cast
 
 import docker
-from docker.errors import ImageNotFound, NotFound
+from docker.errors import APIError, ImageNotFound, NotFound
 from docker.models.containers import Container
 from docker.utils import parse_host
 
@@ -20,7 +21,7 @@ from dooservice_models import (
     ExecStatus,
 )
 
-from .errors import DockerSocketUnavailableError, ImagePullFailedError
+from .errors import DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
 from .payload import container_spec_to_kwargs, volumes_to_payload
 from .stream import ExecStream, LogStream
@@ -33,25 +34,30 @@ class DockerClient(ContainerImages):
         self.docker = docker_client or docker.from_env()
         self.aliases: Callable[[], dict[str, str]] = dict
 
-    async def ensure_image(self, image: str) -> None:
-        """Make sure an image is here, and is the right one, before a container uses it.
+    async def ensure_image(self, image: str, reference: str = "") -> None:
+        """Make sure an image is here, and is the one pinned, before a container uses it.
 
-        A name a platform pinned is this server's own: no registry has it. It is made to
-        point at the pinned digest, pulled when missing, and whatever it named before is
-        removed if nothing uses it. Anything else is pulled when it is not here.
+        A pinned image is pulled by its name — the dated tag it was built with, which the
+        registry never moves — and kept only if it is the digest the platform signed; if it
+        is not, the digest is pulled and given the name. Pulled by name, an image goes by
+        one name on the server and not by its digest besides. Anything not pinned is pulled
+        when it is not here.
         """
-        reference = self.aliases().get(image)
-        if reference is None:
+        reference = reference or self.aliases().get(image, "")
+        if not reference:
             if not await self.image_id(image):
                 await self.pull_image(image)
             return
-        if not await self.image_id(reference):
-            await self.pull_image(reference)
+        if await self.carries(image, reference):
+            return
         previous = await self.image_id(image)
-        if previous != await self.image_id(reference):
+        with contextlib.suppress(DockerError, APIError):
+            await self.pull_image(image)
+        if not await self.carries(image, reference):
+            await self.pull_image(reference)
             await self.tag_image(reference, image)
-            if previous:
-                await self.remove_image(previous)
+        if previous and previous != await self.image_id(image):
+            await self.remove_image(previous)
 
     async def pull_image(self, image: str) -> None:
         """Downloads an image, and says why when it cannot.
