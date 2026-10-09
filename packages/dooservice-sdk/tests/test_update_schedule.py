@@ -15,6 +15,7 @@ from dooservice_sdk import DooServiceSDK
 from dooservice_sdk.errors import UnknownTimezoneError
 from dooservice_sdk.jobs.context import JobContext
 from dooservice_sdk.jobs.handlers.platform import AgentSettings
+from dooservice_sdk.platform.requested import RequestedPlatform
 from dooservice_sdk.platform.schedule import ScheduleFile, UpdateClock
 
 LIMA = UpdateSchedule(timezone="America/Lima", maintenance_window=UpdateWindow(2, 5))
@@ -92,3 +93,12 @@ async def test_a_time_zone_this_server_does_not_know_is_refused(tmp_path: Path) 
     with pytest.raises(UnknownTimezoneError):
         await AgentSettings().run(settings_job(tmp_path, {"schedule": {"timezone": "Mars/Olympus"}}))
     assert ScheduleFile(tmp_path).read() == UpdateSchedule()
+
+
+def test_a_requested_platform_covers_that_one_only(tmp_path: Path) -> None:
+    requested = RequestedPlatform(tmp_path)
+    assert not requested.covers("2026.10.09.2018")
+    requested.set("2026.10.09.2018")
+    assert requested.covers("2026.10.09.2018")
+    assert not requested.covers("2026.10.12.0300")
+    assert not requested.covers("")

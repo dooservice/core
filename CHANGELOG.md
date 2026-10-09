@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.13.0] — 2026-10-09
+
+### Added
+- **`platform.requested.RequestedPlatform`**: la plataforma que alguien pidió con «Actualizar
+  ahora», apuntada por el agente en `update/requested-platform`. Su ronda la da por alcanzada
+  aunque el anillo no haya llegado al servidor, y solo esa: la siguiente va por anillos. Lo
+  que corta servicio sigue esperando a la ventana de mantenimiento.
+
 ## [3.12.0] — 2026-10-09
 
 Los entornos de desarrollo dejan de congelarse.
