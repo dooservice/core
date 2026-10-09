@@ -15,7 +15,6 @@ from dooservice_models import (
     ODOO_ADDONS_MOUNT,
     ODOO_CPU_SHARES_PER_WORKER,
     ODOO_DATA_DIR,
-    ODOO_EXTRA_ADDONS_MOUNT,
     ODOO_IMAGE,
     ODOO_MEMORY_SAFETY,
     ODOO_WORKER_BASE_MB,
@@ -83,7 +82,6 @@ def build_spec(
     tls_enabled: bool = False,
     certificates_from_file: bool = False,
     addons_dir: Path | None = None,
-    extra_addons_dir: Path | None = None,
     config_dir: Path | None = None,
     image: str = "",
 ) -> ContainerSpec:
@@ -101,8 +99,6 @@ def build_spec(
     volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
     if addons_dir is not None:
         volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
-    if extra_addons_dir is not None:
-        volumes[str(extra_addons_dir)] = ODOO_EXTRA_ADDONS_MOUNT
     if config_dir is not None:
         volumes[str(config_dir)] = ODOO_CONFIG_DIR
 

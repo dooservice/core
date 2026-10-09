@@ -74,7 +74,7 @@ class SubmoduleSync:
         odoo_conf.write(
             env_root / "config" / "odoo.conf",
             env,
-            addons.scan_both(env_root),
+            addons.scan_environment(env_root),
             ctx.sdk.config.pgdog.default_pool_size,
         )
 
@@ -131,7 +131,7 @@ class GitPull:
 
             await ctx.progress("Updating Odoo config", 65)
             env_root  = ctx.sdk.config.projects_dir / project.name / env.name
-            new_paths = addons.scan_both(env_root)
+            new_paths = addons.scan_environment(env_root)
             old_paths = odoo_conf.read_addons_path(env_root / "config" / "odoo.conf")
             odoo_conf.write(
                 env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size

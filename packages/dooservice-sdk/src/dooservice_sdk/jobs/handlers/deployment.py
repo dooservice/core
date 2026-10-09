@@ -66,7 +66,7 @@ class EnvRollback:
                 odoo_conf.write(
                     env_root / "config" / "odoo.conf",
                     env,
-                    addons.scan_both(env_root),
+                    addons.scan_environment(env_root),
                     ctx.sdk.config.pgdog.default_pool_size,
                 )
                 await EnvironmentRepository.update_git(

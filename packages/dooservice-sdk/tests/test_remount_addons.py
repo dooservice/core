@@ -20,7 +20,6 @@ import pytest
 from dooservice_docker import DockerClient
 from dooservice_models import (
     ODOO_ADDONS_DIR,
-    ODOO_EXTRA_ADDONS_DIR,
     ContainerState,
     Environment,
     EnvironmentMode,
@@ -33,6 +32,8 @@ from dooservice_sdk.environments.odoo_conf import read_addons_path
 from dooservice_sdk.environments.service import EnvironmentService
 
 VIEJO = "container-viejo"
+#: Where the platform once checked out what it added beside the repository.
+EXTRA_ADDONS = "/mnt/extra-addons"
 
 
 class DockerDoble:
@@ -113,8 +114,8 @@ def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(service_module.ProxyConfigRepository, "get_or_default", staticmethod(get_or_default))
 
     env_dir = tmp_path / project.name / environment.name
-    (env_dir / "extra-addons" / "ventas").mkdir(parents=True)
-    (env_dir / "extra-addons" / "ventas" / "__manifest__.py").write_text("{}")
+    (env_dir / "addons" / "ventas").mkdir(parents=True)
+    (env_dir / "addons" / "ventas" / "__manifest__.py").write_text("{}")
 
     def servicio(docker: DockerDoble) -> EnvironmentService:
         return EnvironmentService(
@@ -155,7 +156,7 @@ async def test_no_se_lleva_el_volumen_de_datos(montado) -> None:
 
 
 async def test_no_toca_el_que_ya_esta_bien(montado) -> None:
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_ADDONS_DIR, ODOO_EXTRA_ADDONS_DIR}})
+    docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_ADDONS_DIR}})
 
     assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
     assert docker.stopped == []
@@ -164,14 +165,14 @@ async def test_no_toca_el_que_ya_esta_bien(montado) -> None:
 
 async def test_recrea_al_que_solo_montaba_el_repositorio(montado) -> None:
     """El reparto anterior: un solo árbol, el del cliente, colgado de extra-addons."""
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_EXTRA_ADDONS_DIR}})
+    docker = DockerDoble({VIEJO: {"/var/lib/odoo", EXTRA_ADDONS}})
 
     assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["rebuilt"]
 
 
-async def test_un_proyecto_sin_repositorio_solo_necesita_extra_addons(montado) -> None:
+async def test_un_proyecto_sin_repositorio_no_necesita_montajes(montado) -> None:
     montado.project.has_repository = False
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_EXTRA_ADDONS_DIR}})
+    docker = DockerDoble({VIEJO: {"/var/lib/odoo"}})
 
     assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
 
@@ -193,14 +194,14 @@ async def test_reapunta_el_addons_path_a_lo_que_hay_en_disco(montado) -> None:
 
     await montado.servicio(DockerDoble({VIEJO: {"/var/lib/odoo"}})).remount_addons()
 
-    assert read_addons_path(conf) == [ODOO_EXTRA_ADDONS_DIR]
+    assert read_addons_path(conf) == [ODOO_ADDONS_DIR]
 
 
 async def test_un_contenedor_rehecho_por_fuera_se_encuentra_por_su_nombre(montado) -> None:
     """La fila se quedó con un identificador que ya no existe, que es como un entorno
     acaba pareciendo que no tiene contenedor."""
     nombre = f"odoo_{montado.environment.id.hex}"
-    docker = DockerDoble({nombre: {"/var/lib/odoo", ODOO_EXTRA_ADDONS_DIR}})
+    docker = DockerDoble({nombre: {"/var/lib/odoo", EXTRA_ADDONS}})
 
     informe = await montado.servicio(docker).remount_addons()
 

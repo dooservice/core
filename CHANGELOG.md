@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.4.0] — 2026-10-09
+
+### Removed
+- **`extra-addons`**: los entornos ya no crean ese directorio, el contenedor de Odoo no lo
+  monta en `/mnt/extra-addons` y `addons_path` solo lleva el repositorio del proyecto con
+  sus submódulos. Lo mismo para las operaciones puntuales (neutralizar, cargar copias) y el
+  puente de consolas. `scan_both` pasa a ser `scan_environment`; fuera
+  `ODOO_EXTRA_ADDONS_DIR`, `ODOO_EXTRA_ADDONS_MOUNT` y `Layout.extra_dir`.
+  Lo que hubiera en ese directorio se queda en disco, pero Odoo deja de cargarlo en cuanto
+  se reescribe el `odoo.conf` del entorno: hay que declararlo antes como submódulo.
+
 ## [3.3.1] — 2026-10-09
 
 ### Changed

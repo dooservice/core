@@ -32,15 +32,6 @@ class Layout:
         """
         return self.env_dir(project_name, env_name) / "addons"
 
-    def extra_dir(self, project_name: str, env_name: str) -> Path:
-        """Where the repositories the platform adds are checked out: beside theirs.
-
-        A sibling directory rather than a folder inside their repository, so adding an
-        addon never shows up as a change of theirs and nothing has to be hidden from
-        their `git status`.
-        """
-        return self.env_dir(project_name, env_name) / "extra-addons"
-
     @property
     def pools_dir(self) -> Path:
         """Where gitd keeps one copy of each repository, beside the projects directory.

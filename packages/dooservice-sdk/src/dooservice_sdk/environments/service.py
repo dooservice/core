@@ -20,8 +20,6 @@ from dooservice_models import (
     ODOO_ADDONS_MOUNT,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
-    ODOO_EXTRA_ADDONS_DIR,
-    ODOO_EXTRA_ADDONS_MOUNT,
     SSL_READINESS_POLL_INTERVAL_SECONDS,
     SSL_READINESS_TIMEOUT_SECONDS,
     ContainerState,
@@ -200,7 +198,6 @@ class EnvironmentService:
         """On the Odoo image the platform pins, or on `image` when one is given: the one an
         environment ran before, when it did not come up on the new one."""
         addons_dir: Path | None = None
-        extra_dir: Path | None = None
         config_dir: Path | None = None
 
         if self.projects_dir is not None:
@@ -212,24 +209,17 @@ class EnvironmentService:
                 if project.has_repository:
                     addons_dir = env_root / "addons"
                     addons_dir.mkdir(parents=True, exist_ok=True)
-                # Always mounted, even empty: a container is not recreated when somebody
-                # adds their first addon, and a directory that appears later under a
-                # mount that was never made is a directory Odoo will never see.
-                extra_dir = env_root / "extra-addons"
-                extra_dir.mkdir(parents=True, exist_ok=True)
-                odoo_conf.write(conf_path, environment, addons_paths=addons.scan_both(env_root))
+                odoo_conf.write(conf_path, environment, addons_paths=addons.scan_environment(env_root))
             except Exception:
                 log.warning("Could not write odoo.conf for env %s", environment.id, exc_info=True)
                 config_dir = None
                 addons_dir = None
-                extra_dir = None
 
         spec = odoo.build_spec(
             environment,
             tls_enabled=proxy_config.tls.enabled,
             certificates_from_file=proxy_config.tls.from_file,
             addons_dir=addons_dir,
-            extra_addons_dir=extra_dir,
             config_dir=config_dir,
             image=image or self.pins.odoo(environment.odoo_version),
         )
@@ -240,11 +230,11 @@ class EnvironmentService:
         await self.docker.start_container(environment.container())
 
     async def remount_addons(self) -> list[Remount]:
-        """Give the containers that predate the two addon trees the mounts they lack.
+        """Give the containers that lack the project's repository the mount they need.
 
-        A container keeps the mounts it was born with, so the ones created before addons
-        were split into `addons` and `extra-addons` never see either directory, however
-        well the platform writes them. Recreating the container is the only way to change
+        A container keeps the mounts it was born with, so one created before the project's
+        repository was mounted at `/mnt/addons` never sees it, however well the platform
+        writes it. Recreating the container is the only way to change
         that, and it is all this does: nothing on disk is touched, and the data volume is
         named, so it outlives the container that mounted it.
 
@@ -288,14 +278,12 @@ class EnvironmentService:
         return name if await self.docker.container_present(name) else ""
 
     async def missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
-        """Which of the addon trees this environment should load are not mounted.
+        """Whether the project's repository is mounted, when the project has one.
 
-        Both are asked for: an environment whose repository was mounted as the only tree
-        has `extra-addons` and lacks `addons`, and one from before either existed lacks
-        the two. The directories are named as they are inside the container, without the
-        `:ro` the mount carries, which is how Docker reports them back.
+        Named as it is inside the container, without the `:ro` the mount carries, which is
+        how Docker reports it back.
         """
-        wanted = {ODOO_EXTRA_ADDONS_DIR}
+        wanted: set[str] = set()
         try:
             project = await ProjectRepository.get_by_id(environment.project_id)
         except Exception:
@@ -403,7 +391,7 @@ class EnvironmentService:
         neutralize: bool = True,
     ) -> None:
         container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
-        addons_dir, extra_dir, addons_paths = await self.addons_mount(target)
+        addons_dir, addons_paths = await self.addons_mount(target)
 
         volumes: dict[str, str] = {
             f"odoo_data_{target.id.hex}": ODOO_DATA_DIR,
@@ -411,8 +399,6 @@ class EnvironmentService:
         }
         if neutralize and addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
-        if neutralize and extra_dir is not None:
-            volumes[str(extra_dir)] = ODOO_EXTRA_ADDONS_MOUNT
 
         load_result = await self.docker.run_ephemeral(
             image=self.pins.odoo(target.odoo_version),
@@ -426,30 +412,25 @@ class EnvironmentService:
         if load_result.exit_code != 0:
             raise CloneFailedError("load", load_result.output.strip())
 
-    async def addons_mount(self, environment: Environment) -> tuple[Path | None, Path | None, list[str]]:
-        """The two trees this environment loads from, and the paths inside them.
+    async def addons_mount(self, environment: Environment) -> tuple[Path | None, list[str]]:
+        """The tree this environment loads from, and the paths inside it.
 
         Scanning beats reading `addons_path` back out of `odoo.conf`: it is the same
         function that writes that file in the first place, so it stays right even for an
         environment whose conf was never rewritten after a sync.
         """
         if self.projects_dir is None:
-            return None, None, []
+            return None, []
         try:
             project = await ProjectRepository.get_by_id(environment.project_id)
         except Exception:
             log.warning("Could not resolve the addons of env %s", environment.id, exc_info=True)
-            return None, None, []
+            return None, []
         env_dir = self.projects_dir / project.name / environment.name
         addons_dir = env_dir / "addons"
-        extra_dir = env_dir / "extra-addons"
-        if not addons_dir.exists() and not extra_dir.exists():
-            return None, None, []
-        return (
-            addons_dir if addons_dir.exists() else None,
-            extra_dir if extra_dir.exists() else None,
-            addons.scan_both(env_dir),
-        )
+        if not addons_dir.exists():
+            return None, []
+        return addons_dir, addons.scan_environment(env_dir)
 
     async def odoo_volumes(self, environment: Environment) -> tuple[dict[str, str], list[str]]:
         """What a one-shot Odoo container needs to act on this environment as its server would.
@@ -463,15 +444,13 @@ class EnvironmentService:
             project = await ProjectRepository.get_by_id(environment.project_id)
             config_dir = str(self.projects_dir / project.name / environment.name / "config")
 
-        addons_dir, extra_dir, addons_paths = await self.addons_mount(environment)
+        addons_dir, addons_paths = await self.addons_mount(environment)
 
         volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
         if config_dir is not None:
             volumes[config_dir] = odoo.ODOO_CONFIG_DIR
         if addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
-        if extra_dir is not None:
-            volumes[str(extra_dir)] = ODOO_EXTRA_ADDONS_MOUNT
         return volumes, addons_paths
 
     async def neutralize_database(self, environment: Environment) -> None:

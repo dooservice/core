@@ -1,15 +1,14 @@
 """What an environment loads, read from the disk rather than from a list somebody keeps.
 
-Two trees, mounted apart: the customer's repository and what the platform checked out
-beside it. Both are walked the same way — a directory holding a manifest is a module, and
-its parent is a path Odoo has to be told about.
+One tree: the project's repository, with the submodules it declares. A directory holding
+a manifest is a module, and its parent is a path Odoo has to be told about.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from dooservice_models import ODOO_ADDONS_DIR, ODOO_EXTRA_ADDONS_DIR
+from dooservice_models import ODOO_ADDONS_DIR
 
 MANIFESTS = ("__manifest__.py", "__openerp__.py")
 
@@ -30,14 +29,6 @@ def scan(addons_path: Path, container_dir: str = ODOO_ADDONS_DIR) -> list[str]:
     return sorted(parents)
 
 
-def scan_both(env_dir: Path) -> list[str]:
-    """Everything this environment loads: their repository first, then what we added.
-
-    Order is what Odoo resolves a module name with, and theirs winning is the right
-    default: an addon the platform added should never quietly replace their own.
-    """
-    return scan(env_dir / "addons", ODOO_ADDONS_DIR) + scan(
-        env_dir / "extra-addons", ODOO_EXTRA_ADDONS_DIR
-    )
-
-
+def scan_environment(env_dir: Path) -> list[str]:
+    """Everything this environment loads: its repository and the submodules it declares."""
+    return scan(env_dir / "addons", ODOO_ADDONS_DIR)

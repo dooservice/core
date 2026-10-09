@@ -77,7 +77,7 @@ class ProvisionSupport:
         odoo_conf.write(
             env_root / "config" / "odoo.conf",
             env,
-            addons.scan_both(env_root),
+            addons.scan_environment(env_root),
             ctx.sdk.config.pgdog.default_pool_size,
         )
         if env.container_id:
@@ -239,7 +239,7 @@ class EnvRebuild:
             odoo_conf.write(
             env_root / "config" / "odoo.conf",
             env,
-            addons.scan_both(env_root),
+            addons.scan_environment(env_root),
             ctx.sdk.config.pgdog.default_pool_size,
         )
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
