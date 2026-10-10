@@ -3,6 +3,37 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.15.0] — 2026-10-10
+
+### Added
+- **Retención nueva** (`backup/retention.py`, `windows.py`, `suspicion.py`). El predeploy
+  caduca por tiempo: 24 h en producción, 6 h en desarrollo y 72 h si el despliegue
+  falló, como máximo 3 a la vez. Manuales: 3 en producción y 2 en desarrollo. Una copia
+  de una décima parte o menos que la anterior del mismo tipo no ocupa hueco y se conserva
+  una semana; tres seguidas del nuevo tamaño son lo normal. En producción quedan siempre
+  2 copias buenas completas.
+- **Huella SHA-256** de cada backup al crearlo (migración del agente `0002`), enviada al
+  orquestador y comprobada antes de restaurar.
+- **`BackupUpkeep`**: reenvía durante 24 h las copias que no subieron, y libera las copias
+  locales de backups ya guardados cuando queda menos de un tercio del disco.
+- **La última nocturna se queda también en el disco** una vez guardada en remoto, si el
+  disco lo permite; la restauración la usa sin descargar.
+- **`PreDeployBackup`**: reutiliza un backup de menos de 15 minutos; en desarrollo no sale
+  del servidor.
+- **Restauración de prueba** (`backup.verify`, `BackupVerification`): carga `dump.sql` en
+  una base aparte directamente en PostgreSQL, cuenta tablas y usuarios y la borra.
+- **Copias selladas** (`dooservice_transport.sealed_backup`): cifrado por partes con una
+  clave por organización, para subir y descargar en streaming.
+- `StorageClient.objects()` para listar un bucket.
+
+### Changed
+- **Un backup solo se marca retirado cuando sus copias remotas se borraron**; si no, la
+  ronda siguiente lo intenta otra vez. Antes se marcaba igual y el objeto quedaba en el
+  bucket sin registro.
+- **El log de subida dice el error real** (`Failure`): el tipo del fallo y el código y el
+  mensaje del proveedor. Antes, un corte de conexión salía en blanco.
+- Se retira `latest_only` de la retención y del protocolo.
+
 ## [3.14.2] — 2026-10-10
 
 ### Added

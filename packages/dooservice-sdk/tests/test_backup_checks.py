@@ -1,0 +1,83 @@
+"""The small judgements around a backup: what an upload error says, when a deploy reuses
+the backup it already has, and how a restore test reads what came back."""
+
+from __future__ import annotations
+
+from typing import cast
+import uuid
+
+import httpx
+
+from dooservice_db_agent.repositories import BackupRepository
+from dooservice_models import (
+    Backup,
+    BackupSource,
+    BackupStatus,
+    BackupType,
+    Environment,
+    EnvironmentConfig,
+    EnvironmentMode,
+    StorageType,
+)
+from dooservice_sdk.backup.failure import Failure
+from dooservice_sdk.backup.pre_deploy import PreDeployBackup
+from dooservice_sdk.backup.service import BackupService
+from dooservice_sdk.backup.verification import BackupVerification
+
+CAP = "<Error><Code>AccessDenied</Code><Message>storage cap exceeded</Message></Error>"
+
+
+def test_a_refusal_quotes_the_provider() -> None:
+    request = httpx.Request("PUT", "https://s3.example/part")
+    error = httpx.HTTPStatusError("", request=request, response=httpx.Response(403, text=CAP, request=request))
+
+    assert str(Failure(error)) == "HTTP 403 AccessDenied storage cap exceeded"
+
+
+def test_a_dropped_connection_is_named_even_without_a_message() -> None:
+    """It used to log nothing at all: "failed after 0 parts:"."""
+    assert str(Failure(httpx.WriteError(""))) == "WriteError"
+
+
+def test_a_restore_test_reads_its_figures() -> None:
+    output = "errors=0\ntables=812\nusers=14\n"
+
+    assert BackupVerification.figures(output) == {"errors": 0, "tables": 812, "users": 14}
+
+
+class Counting(BackupService):
+    def __init__(self) -> None:
+        self.created: list[dict] = []
+
+    async def create(self, environment, project_name, **options) -> Backup:
+        self.created.append(options)
+        return cast("Backup", None)
+
+
+def shop(mode: EnvironmentMode) -> Environment:
+    return Environment(id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode=mode, config=EnvironmentConfig())
+
+
+async def test_a_deploy_right_after_a_backup_uses_that_backup(db) -> None:
+    environment = shop(EnvironmentMode.PRODUCTION)
+    manual = Backup(
+        id=uuid.uuid4(), environment_id=environment.id, environment_name="shop", project_name="shop",
+        backup_type=BackupType.FULL, storage_type=StorageType.S3, filename="a.zip",
+        status=BackupStatus.COMPLETED, source=BackupSource.MANUAL,
+    )
+    await BackupRepository.save(manual)
+    backups = Counting()
+
+    taken = await PreDeployBackup(backups).take(environment, "shop", "main")
+
+    assert taken.id == manual.id
+    assert backups.created == []
+
+
+async def test_a_development_pre_deploy_stays_on_the_server(db) -> None:
+    backups = Counting()
+
+    await PreDeployBackup(backups).take(shop(EnvironmentMode.DEVELOPMENT), "shop", "dev")
+
+    assert backups.created[0]["offsite"] is False
+    assert backups.created[0]["source"] == BackupSource.PRE_DEPLOY

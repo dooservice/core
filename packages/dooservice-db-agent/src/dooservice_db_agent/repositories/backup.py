@@ -24,6 +24,7 @@ class BackupRepository:
             description=backup.description,
             status=backup.status.value,
             source=backup.source.value,
+            sha256=backup.sha256,
         )
 
     @staticmethod
@@ -34,8 +35,11 @@ class BackupRepository:
         filename: str | None = None,
         size_bytes: int | None = None,
         storage_type: StorageType | None = None,
+        sha256: str | None = None,
     ) -> None:
         updates: dict = {"status": status.value}
+        if sha256 is not None:
+            updates["sha256"] = sha256
         if filename is not None:
             updates["filename"] = filename
         if size_bytes is not None:
@@ -77,8 +81,6 @@ class BackupRepository:
     @staticmethod
     async def mark_dropped(backup_id: UUID) -> None:
         await BackupModel.filter(id=backup_id).update(status=BackupStatus.DROPPED.value)
-
-
 
     @staticmethod
     async def get_latest() -> Backup | None:

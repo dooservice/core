@@ -13,11 +13,16 @@ same way — with the identity this orchestrator signed for this agent.
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 from pathlib import Path
 
 from dooservice_transport import credentials
+from dooservice_transport.sealed_backup import BackupOpener
 import httpx
+
+from .failure import Failure
+from .sealing import PartSealer
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +79,7 @@ class OrchestratorStorage:
         environment_name: str,
         filename: str,
         file_size: int,
+        sha256: str = "",
     ) -> list[dict]:
         """Where this backup should go. An empty list means: keep it here.
 
@@ -100,6 +106,7 @@ class OrchestratorStorage:
                     "environment_name": environment_name,
                     "filename": filename,
                     "file_size": file_size,
+                    "sha256": sha256,
                 },
                 PLAN_TIMEOUT_SECONDS,
             )
@@ -131,7 +138,9 @@ class OrchestratorStorage:
         was told to expect.
         """
         part_size = plan["part_size"]
+        sealer = PartSealer(plan["seal_key"], part_size, len(plan["part_urls"])) if plan.get("seal_key") else None
         parts: list[dict] = []
+        sent = 0
         try:
             async with httpx.AsyncClient(timeout=PART_TIMEOUT_SECONDS) as client:
                 with local_path.open("rb") as handle:
@@ -139,9 +148,11 @@ class OrchestratorStorage:
                         chunk = handle.read(part_size)
                         if not chunk:
                             break
-                        parts.append({"PartNumber": number, "ETag": await self.put_part(client, url, chunk)})
+                        body = sealer.part(number, chunk) if sealer else chunk
+                        parts.append({"PartNumber": number, "ETag": await self.put_part(client, url, body)})
+                        sent += len(body)
         except Exception as error:
-            log.error("Upload to %s failed after %d parts: %s", plan["destination"], len(parts), error)
+            log.error("Upload to %s failed after %d parts: %s", plan["destination"], len(parts), Failure(error))
             await self.abort(plan)
             return False
 
@@ -154,7 +165,7 @@ class OrchestratorStorage:
                     "destination": plan["destination"],
                     "upload_id": plan["upload_id"],
                     "parts": parts,
-                    "size_bytes": local_path.stat().st_size,
+                    "size_bytes": sent,
                 },
                 PLAN_TIMEOUT_SECONDS,
             )
@@ -174,7 +185,7 @@ class OrchestratorStorage:
             try:
                 return await OrchestratorStorage.sent(client, url, chunk)
             except (httpx.TransportError, httpx.HTTPStatusError) as error:
-                log.warning("Part upload failed (attempt %d of %d): %s", attempt, PART_ATTEMPTS, error)
+                log.warning("Part upload failed (attempt %d of %d): %s", attempt, PART_ATTEMPTS, Failure(error))
                 await asyncio.sleep(2**attempt)
         return await OrchestratorStorage.sent(client, url, chunk)
 
@@ -210,6 +221,7 @@ class OrchestratorStorage:
                 {"credential": self.credential(), "backup_id": backup_id},
                 PLAN_TIMEOUT_SECONDS,
             )
+            opener = BackupOpener(base64.b64decode(reply["seal_key"])) if reply.get("seal_key") else None
             async with (
                 httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT_SECONDS) as client,
                 client.stream("GET", reply["download_url"]) as response,
@@ -217,17 +229,24 @@ class OrchestratorStorage:
                 response.raise_for_status()
                 with local_path.open("wb") as handle:
                     async for chunk in response.aiter_bytes():
-                        handle.write(chunk)
+                        handle.write(opener.feed(chunk) if opener else chunk)
+                    if opener:
+                        handle.write(opener.finish())
         except Exception as error:
-            log.error("Could not fetch backup %s: %s", backup_id, error)
+            log.error("Could not fetch backup %s: %s", backup_id, Failure(error))
             return False
         return True
 
-    async def forget(self, backup_id: str) -> None:
-        """Ask for every copy to be removed. Never fatal: a copy left behind costs
-        storage, and raising here would leave the caller unable to finish a delete."""
+    async def forget(self, backup_id: str) -> bool:
+        """Ask for every copy to be removed. True only when the orchestrator says they are.
+
+        Never raises, and never pretends. A backup used to be marked retired whatever the
+        answer, so a copy that could not be deleted stayed in the bucket with nothing on
+        file pointing at it. Now the caller keeps the record and the next round asks
+        again.
+        """
         if not self.configured:
-            return
+            return False
         try:
             await self.post(
                 "/agents/backup-storage/deletions",
@@ -235,4 +254,7 @@ class OrchestratorStorage:
                 PLAN_TIMEOUT_SECONDS,
             )
         except Exception as error:
-            log.error("Could not remove the stored copies of %s: %s", backup_id, error)
+            log.error("Could not remove the stored copies of %s: %s", backup_id, Failure(error))
+            return False
+        return True
+

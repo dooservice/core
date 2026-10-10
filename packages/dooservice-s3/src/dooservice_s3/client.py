@@ -18,6 +18,15 @@ from .error import S3DeleteError, S3DownloadError, S3InspectError, S3MultipartEr
 
 
 @dataclass(frozen=True)
+class StoredObject:
+    """An object in the bucket, as a listing gives it."""
+
+    key: str
+    size: int
+    modified: datetime
+
+
+@dataclass(frozen=True)
 class MultipartUpload:
     """An upload begun in the bucket and not finished, with when it was begun."""
 
@@ -175,3 +184,20 @@ class StorageClient:
             return found
 
         return await asyncio.to_thread(list_pending)
+
+    async def objects(self, prefix: str = "") -> list[StoredObject]:
+        """Every object under `prefix`, for comparing a bucket against what is on file."""
+
+        def list_all() -> list[StoredObject]:
+            found: list[StoredObject] = []
+            for page in self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
+                found += [
+                    StoredObject(key=entry["Key"], size=entry["Size"], modified=entry["LastModified"])
+                    for entry in page.get("Contents", [])
+                ]
+            return found
+
+        try:
+            return await asyncio.to_thread(list_all)
+        except ClientError as e:
+            raise S3InspectError(prefix or "/") from e

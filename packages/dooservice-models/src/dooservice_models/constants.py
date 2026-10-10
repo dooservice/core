@@ -91,11 +91,11 @@ DOWNLOAD_CHUNK_SIZE  = 50 * 1024 * 1024  # 50 MB per download chunk
 DAILY_BACKUPS_KEPT   = 7
 WEEKLY_BACKUPS_KEPT  = 4
 MONTHLY_BACKUPS_KEPT = 3
-# The safety net under a deploy, and nothing older: reverting to a commit from two
-# months ago is not a rollback, it is a restore, and that is what the dailies are for.
+# The most pre-deploy backups kept at once. How long each one lives is a time, not a
+# count, and is decided by the retention policy.
 PRE_DEPLOY_BACKUPS_KEPT = 3
 # Somebody took these by hand for a reason, and the reason expires.
-MANUAL_BACKUPS_KEPT = 5
+MANUAL_BACKUPS_KEPT = 3
 
 CONSOLE_READ_CHUNK_BYTES = 32 * 1024
 CONSOLE_UNACKED_WINDOW_BYTES = 256 * 1024

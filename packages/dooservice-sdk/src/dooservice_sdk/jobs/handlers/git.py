@@ -9,7 +9,7 @@ from dooservice_git.errors import UnreadableAddressError
 import msgspec
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
-from dooservice_models import BackupSource, BackupType, DeploymentStatus, EnvironmentDeployment
+from dooservice_models import DeploymentStatus, EnvironmentDeployment
 from dooservice_protocol import (
     GitdFreeSpaceArgs,
     GitPullArgs,
@@ -20,6 +20,7 @@ from dooservice_protocol import (
     SubmoduleSyncArgs,
 )
 
+from ...backup.pre_deploy import PreDeployBackup
 from ...environments import modules as addons, odoo_conf
 from ..context import JobContext
 
@@ -127,13 +128,7 @@ class GitPull:
         branch  = args.branch or env.branch
 
         await ctx.progress("Creating pre-deploy backup", 0)
-        commit_short = (env.commit or "")[:7] or "—"
-        backup = await ctx.sdk.backups.create(
-            env, project.name,
-            backup_type=BackupType.DATABASE,
-            description=f"pre-deploy · {branch or '?'} @ {commit_short}",
-            source=BackupSource.PRE_DEPLOY,
-        )
+        backup = await PreDeployBackup(ctx.sdk.backups).take(env, project.name, branch or "")
 
         revision   = await DeploymentRepository.next_revision(env_id)
         deployment = EnvironmentDeployment(

@@ -88,9 +88,7 @@ class BackupRetention:
         env_id = UUID(args.environment_id)
         environment = await ctx.sdk.environments.get(env_id)
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
-        going = await ctx.sdk.backups.apply_retention(
-            env_id, project.name, dry_run=args.dry_run, latest_only=args.latest_only
-        )
+        going = await ctx.sdk.backups.apply_retention(env_id, project.name, dry_run=args.dry_run)
         forgotten = 0
         if args.forget_history:
             forgotten = (
@@ -100,7 +98,6 @@ class BackupRetention:
             )
         return {
             "dry_run": args.dry_run,
-            "latest_only": args.latest_only,
             "forgotten": forgotten,
             "retired": len(going),
             "bytes": sum(backup.size_bytes for backup in going),

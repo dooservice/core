@@ -145,6 +145,7 @@ class BackupModel(Model):
     status = fields.CharField(max_length=20, default="completed")
     source = fields.CharField(max_length=20, default="manual")
     created_at = fields.DatetimeField(auto_now_add=True)
+    sha256 = fields.CharField(max_length=64, default="")
 
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "backups"
@@ -164,6 +165,7 @@ class BackupModel(Model):
             status=BackupStatus(self.status),
             source=BackupSource(self.source),
             created_at=self.created_at.isoformat() if self.created_at else "",
+            sha256=self.sha256,
         )
 
 

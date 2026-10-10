@@ -42,3 +42,4 @@ class Backup(msgspec.Struct):
     status: BackupStatus = BackupStatus.COMPLETED
     source: BackupSource = BackupSource.MANUAL
     created_at: str = ""
+    sha256: str = ""

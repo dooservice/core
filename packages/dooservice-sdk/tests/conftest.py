@@ -17,6 +17,7 @@ import uuid
 
 import pytest_asyncio
 
+from dooservice_db_agent.db import close_db, init_db
 from dooservice_docker import DockerClient
 from dooservice_sdk.bridge import BridgeMode, BridgeSpec
 
@@ -129,3 +130,11 @@ async def odoo() -> AsyncIterator[Odoo19]:
     await instance.start()
     yield instance
     await instance.stop()
+
+
+@pytest_asyncio.fixture
+async def db() -> AsyncIterator[None]:
+    """The agent's own database, in memory and migrated, for tests that read and write backups."""
+    await init_db("sqlite://:memory:")
+    yield
+    await close_db()

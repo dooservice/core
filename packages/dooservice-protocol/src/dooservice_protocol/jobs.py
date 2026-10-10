@@ -52,6 +52,7 @@ class JobKind(StrEnum):
     PROXY_CERTIFICATE_REQUEST = "proxy.certificate_request"
     PROXY_CERTIFICATE         = "proxy.certificate"
     BACKUP_RETENTION     = "backup.retention"
+    BACKUP_VERIFY        = "backup.verify"
     CONSOLE_OPEN         = "console.open"
     CONSOLE_CLOSE        = "console.close"
     # Asked of a server that is being exposed, and of the relay that carries it.
@@ -245,17 +246,24 @@ class BackupRetentionArgs(msgspec.Struct):
     `dry_run` is what makes this safe to point at a fleet that has been keeping every
     backup it ever took: it answers with what it would let go, and touches nothing.
 
-    `latest_only` purges down to the newest backup once, keeping what a deployment still
-    points at. It is not a policy: the next night the windows start filling again.
-
     `forget_history` deletes the records of backups that no longer have a file — retired
     or failed — after the policy has run, so what is left describes what exists.
     """
 
     environment_id: str
     dry_run:        bool = True
-    latest_only:    bool = False
     forget_history: bool = False
+
+
+class BackupVerifyArgs(msgspec.Struct):
+    """Restore one backup into a database of its own, count what came back, drop it.
+
+    `backup_id` empty means the newest good backup of the environment that is not a
+    pre-deploy one: that is the one somebody would restore after a disaster.
+    """
+
+    environment_id: str
+    backup_id:      str = ""
 
 
 class ProxyConfigureArgs(msgspec.Struct):

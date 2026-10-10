@@ -13,18 +13,19 @@ import uuid
 from uuid import UUID
 import zipfile
 
-from dooservice_db_agent import BackupRepository, DeploymentRepository
+from dooservice_db_agent import BackupRepository, DeploymentRepository, EnvironmentRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
     DOOSERVICE_NETWORK_NAME,
     ODOO_BACKUPS_DIR,
     ODOO_DATA_DIR,
-    PRE_DEPLOY_BACKUPS_KEPT,
     Backup,
     BackupSource,
     BackupStatus,
     BackupType,
+    DeploymentStatus,
     Environment,
+    EnvironmentMode,
     StorageType,
 )
 
@@ -35,8 +36,10 @@ from ..errors import (
     RestoreFailedError,
 )
 from ..platform.pins import ImagePins
+from .checksum import Fingerprint
+from .local_copies import LocalCopies
 from .orchestrated import OrchestratorStorage
-from .retention import retirable
+from .retention import Retention
 
 log = logging.getLogger(__name__)
 
@@ -65,7 +68,14 @@ class BackupService:
         backup_type: BackupType = BackupType.FULL,
         description: str = "",
         source: BackupSource = BackupSource.MANUAL,
+        offsite: bool = True,
     ) -> Backup:
+        """Dump the environment, fingerprint the file and send it wherever it goes.
+
+        `offsite` False keeps it on this server only. A development deploy takes one of
+        these on every pull, they matter for a few hours, and uploading each of them was
+        bandwidth and storage spent on nothing.
+        """
         host_dir = self.backups_dir(project_name, environment.name)
         host_dir.mkdir(parents=True, exist_ok=True)
 
@@ -105,7 +115,11 @@ class BackupService:
                 raise BackupFailedError(result.output.strip())
 
             size = (host_dir / filename).stat().st_size
-            stored_filename, storage_type = await self.store(backup, environment, host_dir, filename, size)
+            backup.sha256 = await Fingerprint.taken(host_dir / filename)
+            backup.size_bytes = size
+            stored_filename, storage_type = filename, StorageType.LOCAL
+            if offsite:
+                stored_filename, storage_type = await self.store(backup, environment, host_dir, filename, size)
 
             await BackupRepository.update_status(
                 backup.id,
@@ -113,6 +127,7 @@ class BackupService:
                 filename=stored_filename,
                 size_bytes=size,
                 storage_type=storage_type,
+                sha256=backup.sha256,
             )
             backup.filename = stored_filename
             backup.storage_type = storage_type
@@ -146,7 +161,7 @@ class BackupService:
             return filename, StorageType.LOCAL
 
         plans = await self.storage.plan_upload(
-            str(backup.id), str(environment.id), backup.project_name, environment.name, filename, size
+            str(backup.id), str(environment.id), backup.project_name, environment.name, filename, size, backup.sha256
         )
         if not plans:
             return filename, StorageType.LOCAL
@@ -161,7 +176,10 @@ class BackupService:
         if stored == 0:
             return filename, StorageType.LOCAL
 
-        local_path.unlink(missing_ok=True)
+        if LocalCopies.worth_keeping(backup, host_dir):
+            LocalCopies.release(host_dir, await BackupRepository.list_for_environment(environment.id), backup.id)
+        else:
+            local_path.unlink(missing_ok=True)
         return plans[0]["object_key"], StorageType.S3
 
     async def restore(
@@ -185,17 +203,7 @@ class BackupService:
             raise RestoreFailedError("that backup belongs to another project")
 
         host_dir = self.backups_dir(backup.project_name, backup.environment_name)
-        host_dir.mkdir(parents=True, exist_ok=True)
-        fetched = backup.storage_type == StorageType.S3
-        if fetched:
-            if self.storage is None:
-                raise RestoreFailedError("this server has nowhere to fetch stored backups from")
-            local_path = host_dir / backup.filename.split("/")[-1]
-            if not await self.storage.download(str(backup.id), local_path):
-                local_path.unlink(missing_ok=True)
-                raise RestoreFailedError("could not fetch that backup from where it is stored")
-        else:
-            local_path = host_dir / backup.filename
+        local_path, fetched = await self.fetch(backup)
 
         try:
             self.ensure_whole(local_path)
@@ -212,6 +220,29 @@ class BackupService:
             if fetched:
                 local_path.unlink(missing_ok=True)
         return safety
+
+    async def fetch(self, backup: Backup) -> tuple[Path, bool]:
+        """The file of a backup on this disk, and whether it was downloaded to get it.
+
+        A stored backup whose file is still kept here is not downloaded again. Whatever
+        the file, it has to match the fingerprint taken when it was made: a restore from
+        a file that changed since is a restore of something else.
+        """
+        host_dir = self.backups_dir(backup.project_name, backup.environment_name)
+        host_dir.mkdir(parents=True, exist_ok=True)
+        path = LocalCopies.path(host_dir, backup)
+        fetched = backup.storage_type == StorageType.S3 and not path.is_file()
+        if fetched:
+            if self.storage is None:
+                raise RestoreFailedError("this server has nowhere to fetch stored backups from")
+            if not await self.storage.download(str(backup.id), path):
+                path.unlink(missing_ok=True)
+                raise RestoreFailedError("could not fetch that backup from where it is stored")
+        if path.is_file() and not await Fingerprint.matches(path, backup.sha256):
+            if fetched:
+                path.unlink(missing_ok=True)
+            raise RestoreFailedError("the backup file does not match the fingerprint taken when it was made")
+        return path, fetched
 
     @staticmethod
     def ensure_whole(path: Path) -> None:
@@ -256,62 +287,71 @@ class BackupService:
     async def list(self, environment_id: UUID) -> list[Backup]:
         return await BackupRepository.list_for_environment(environment_id)
 
-    async def drop(self, backup: Backup, project_name: str) -> None:
-        """Delete the physical file and mark the backup as DROPPED.
+    async def drop(self, backup: Backup, project_name: str) -> bool:
+        """Remove the file and mark the backup DROPPED — only once the file is gone.
 
-        The DB record is preserved as permanent history. Only the file on local
-        disk or S3 is removed to free storage.
+        The record is kept as history. A copy the orchestrator could not delete leaves
+        the backup as it was, so the next round tries again instead of the bucket
+        keeping an object nothing on file points at.
         """
-        await self.remove_file(backup, project_name)
+        if not await self.remove_file(backup, project_name):
+            log.warning("Backup %s kept: its stored copies could not be removed yet", backup.id)
+            return False
         await BackupRepository.update_status(backup.id, BackupStatus.DROPPED)
+        return True
 
     async def delete(self, backup: Backup, project_name: str) -> None:
-        await self.remove_file(backup, project_name)
+        if not await self.remove_file(backup, project_name):
+            raise BackupFailedError("its stored copies could not be removed; try again in a moment")
         await BackupRepository.delete(backup.id)
 
-    async def apply_retention(
-        self, environment_id: UUID, project_name: str, dry_run: bool = False, latest_only: bool = False
-    ) -> list[Backup]:
+    async def apply_retention(self, environment_id: UUID, project_name: str, dry_run: bool = False) -> list[Backup]:
         """Let go of what the policy no longer keeps, and say what went.
 
-        The deployments are read first because a pre-deploy backup one of them still
-        points at is the only thing making that revision reversible. Only the last few
-        revisions count: reverting to a commit from two months ago is not a rollback,
-        and the dailies already cover that.
+        The deployments are read for the ones that failed: their pre-deploy backup is
+        what somebody will want while working out what happened, so it stays longer.
 
-        `dry_run` answers the same question without acting on it, which is what makes
-        this safe to point at an environment that has been keeping every backup it
-        ever took.
+        `dry_run` answers the same question without acting on it. Without it, what is
+        returned is what actually went: a backup whose copies could not be removed is
+        still there, and is not reported as retired.
         """
+        environment = await EnvironmentRepository.get(environment_id)
         backups = await BackupRepository.list_for_environment(environment_id)
         deployments = await DeploymentRepository.list_for_environment(environment_id)
-        protected = {
-            deployment.backup_id
-            for deployment in deployments[:PRE_DEPLOY_BACKUPS_KEPT]
-            if deployment.backup_id is not None
-        }
-
-        going = retirable(backups, protected, latest_only)
+        policy = Retention(
+            production=environment.mode == EnvironmentMode.PRODUCTION,
+            now=datetime.now(UTC),
+            failed_deploys=frozenset(
+                deployment.backup_id
+                for deployment in deployments
+                if deployment.status == DeploymentStatus.FAILED and deployment.backup_id is not None
+            ),
+        )
+        going = policy.retirable(backups)
         if dry_run:
             return going
+        retired: list[Backup] = []
         for backup in going:
             try:
-                await self.drop(backup, project_name)
+                if await self.drop(backup, project_name):
+                    retired.append(backup)
             except Exception:
                 log.exception("could not retire backup %s", backup.id)
-        return going
+        return retired
 
-    async def remove_file(self, backup: Backup, project_name: str) -> None:
-        """Get rid of the bytes, wherever they are.
+    async def remove_file(self, backup: Backup, project_name: str) -> bool:
+        """Get rid of the bytes, wherever they are. True once they are gone.
 
         A stored backup may have several copies and this agent does not track them —
-        the orchestrator does, and removes them all when asked.
+        the orchestrator does, and removes them all when asked. The file kept here of a
+        stored backup goes only after they do.
         """
-        if backup.storage_type == StorageType.LOCAL:
-            host_dir = self.backups_dir(project_name, backup.environment_name)
-            (host_dir / backup.filename).unlink(missing_ok=True)
-        elif self.storage is not None:
-            await self.storage.forget(str(backup.id))
+        path = LocalCopies.path(self.backups_dir(project_name, backup.environment_name), backup)
+        stored = backup.storage_type == StorageType.S3
+        if stored and (self.storage is None or not await self.storage.forget(str(backup.id))):
+            return False
+        path.unlink(missing_ok=True)
+        return True
 
     async def register_uploaded(
         self,

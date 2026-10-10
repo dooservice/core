@@ -5,105 +5,92 @@ something broke asks for "before the weekend" or "before the month closed", and 
 windows — daily, weekly, monthly — answer that without making somebody pick numbers
 they have no way to judge.
 
-Nothing here reads a database, opens a socket or looks at the clock. It takes a list
-and gives back the ids that survive, which is what makes a policy about dates
-testable without inventing ninety days of real backups.
+A pre-deploy backup is kept for a time, not by count. It is there to undo a deploy
+that went wrong, and it stops being useful as soon as people work on top of the new
+code: restoring it a week later would throw that week away. It used to stay until the
+next deploy, which on a quiet environment meant for ever.
+
+Nothing here reads a database, opens a socket or looks at the clock: `now` is given.
+It takes a list and gives back the ids that survive, which is what makes a policy
+about dates testable without inventing ninety days of real backups.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from datetime import datetime
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 import uuid
 
 from dooservice_models import (
-    DAILY_BACKUPS_KEPT,
     MANUAL_BACKUPS_KEPT,
-    MONTHLY_BACKUPS_KEPT,
     PRE_DEPLOY_BACKUPS_KEPT,
-    WEEKLY_BACKUPS_KEPT,
     Backup,
     BackupSource,
     BackupStatus,
 )
 
-PURGE_CAPABILITY = "retention/purge"
-"""Announced on the heartbeat by agents that understand `latest_only`.
+from .suspicion import Suspicion
+from .timeline import Timeline
+from .windows import Windows
 
-An older agent given the flag ignores it and runs the ordinary policy — harmless, but a
-report of what a purge would free would then be a report of something else. So the
-orchestrator only sends a purge to an agent that says it can do one.
-"""
-
-
-def taken_at(backup: Backup) -> datetime:
-    """When it was taken. The struct carries an ISO string, not a datetime — the
-    domain layer loses the type on the way out of the database, and parsing it back
-    here is what keeps this module free of one."""
-    return datetime.fromisoformat(backup.created_at)
+DEVELOPMENT_MANUAL_BACKUPS_KEPT = 2
+PRE_DEPLOY_KEPT = timedelta(hours=24)
+DEVELOPMENT_PRE_DEPLOY_KEPT = timedelta(hours=6)
+FAILED_DEPLOY_BACKUP_KEPT = timedelta(hours=72)
+SUSPICIOUS_KEPT = timedelta(days=7)
+GOOD_BACKUPS_FLOOR = 2
 
 
-def newest_per_bucket(backups: Iterable[Backup], bucket: Callable[[datetime], object], limit: int) -> set[uuid.UUID]:
-    """The newest backup of each of the last `limit` buckets.
+@dataclass(frozen=True)
+class Retention:
+    """The policy for one environment at one moment.
 
-    A bucket is a day, a week or a month. Two backups on the same day are one day, and
-    the older one is not what anybody would restore — so each bucket keeps one, and
-    the count is of buckets rather than of backups.
+    `failed_deploys` are the pre-deploy backups of deploys that did not finish: somebody
+    has to look at those, so they stay three days instead of one.
+
+    In production two good backups always stay, whatever the windows say. That floor is
+    what the windows cannot promise when every recent backup is suspicious.
     """
-    kept: dict[object, uuid.UUID] = {}
-    for backup in sorted(backups, key=taken_at, reverse=True):
-        key = bucket(taken_at(backup))
-        if key in kept:
-            continue
-        if len(kept) == limit:
-            break
-        kept[key] = backup.id
-    return set(kept.values())
 
+    production: bool
+    now: datetime
+    failed_deploys: frozenset[uuid.UUID] = field(default_factory=frozenset)
 
-def newest(backups: Iterable[Backup], limit: int) -> set[uuid.UUID]:
-    return {backup.id for backup in sorted(backups, key=taken_at, reverse=True)[:limit]}
+    def survivors(self, backups: Iterable[Backup]) -> set[uuid.UUID]:
+        alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
+        doubtful = Suspicion.among(alive)
+        good = [backup for backup in alive if backup.id not in doubtful]
+        keep = Windows.of([backup for backup in good if backup.source == BackupSource.SCHEDULED])
+        keep |= Timeline.newest([b for b in good if b.source == BackupSource.MANUAL], self.manual_kept)
+        keep |= self.pre_deploys([b for b in alive if b.source == BackupSource.PRE_DEPLOY])
+        keep |= {b.id for b in alive if b.id in doubtful and Timeline.age(b, self.now) < SUSPICIOUS_KEPT}
+        if self.production:
+            keep |= self.floor([b for b in good if b.source != BackupSource.PRE_DEPLOY], keep)
+        return keep
 
+    def retirable(self, backups: Iterable[Backup]) -> list[Backup]:
+        """The completed backups the policy lets go, newest first."""
+        listed = list(backups)
+        keep = self.survivors(listed)
+        going = [b for b in listed if b.status == BackupStatus.COMPLETED and b.id not in keep]
+        return sorted(going, key=Timeline.taken_at, reverse=True)
 
-def survivors(backups: Iterable[Backup], protected: set[uuid.UUID], latest_only: bool = False) -> set[uuid.UUID]:
-    """Everything worth keeping, out of one environment's backups.
+    @property
+    def manual_kept(self) -> int:
+        return MANUAL_BACKUPS_KEPT if self.production else DEVELOPMENT_MANUAL_BACKUPS_KEPT
 
-    `protected` are the ones a deployment still points at: retiring one of those
-    leaves a revision that claims to be reversible and is not.
+    def pre_deploys(self, backups: list[Backup]) -> set[uuid.UUID]:
+        lasts = PRE_DEPLOY_KEPT if self.production else DEVELOPMENT_PRE_DEPLOY_KEPT
+        fresh = [backup for backup in backups if Timeline.age(backup, self.now) < lasts]
+        failed = {
+            backup.id
+            for backup in backups
+            if backup.id in self.failed_deploys and Timeline.age(backup, self.now) < FAILED_DEPLOY_BACKUP_KEPT
+        }
+        return Timeline.newest(fresh, PRE_DEPLOY_BACKUPS_KEPT) | failed
 
-    Only `completed` backups are decided about. A `dropped` one has no file left to
-    remove, a `failed` one never had one, and an `in_progress` one may be being
-    written right now — none of them are this function's business, so none of them
-    appear in the answer.
-
-    A backup that falls in several windows is kept once. The Monday backup is both the
-    newest of its day and the newest of its week; it is the same object either way,
-    and the union says so without anything being copied or promoted.
-
-    `latest_only` is a one-off purge, not a policy: what stays is the newest backup and the
-    newest pre-deploy backup, two at most. Deployments older than that last pre-deploy stop
-    being reversible — deliberately, it is what the purge is for, and the screen asks for
-    a backup before it offers to revert one. The windows fill back up from the next night.
-    """
-    alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
-    scheduled = [backup for backup in alive if backup.source == BackupSource.SCHEDULED]
-
-    if latest_only:
-        regular = [backup for backup in alive if backup.source != BackupSource.PRE_DEPLOY]
-        pre_deploy = [backup for backup in alive if backup.source == BackupSource.PRE_DEPLOY]
-        return newest(regular, 1) | newest(pre_deploy, 1)
-
-    keep = set(protected)
-    keep |= newest_per_bucket(scheduled, lambda when: when.date(), DAILY_BACKUPS_KEPT)
-    keep |= newest_per_bucket(scheduled, lambda when: when.isocalendar()[:2], WEEKLY_BACKUPS_KEPT)
-    keep |= newest_per_bucket(scheduled, lambda when: (when.year, when.month), MONTHLY_BACKUPS_KEPT)
-    keep |= newest([b for b in alive if b.source == BackupSource.PRE_DEPLOY], PRE_DEPLOY_BACKUPS_KEPT)
-    keep |= newest([b for b in alive if b.source == BackupSource.MANUAL], MANUAL_BACKUPS_KEPT)
-    return keep
-
-
-def retirable(backups: Iterable[Backup], protected: set[uuid.UUID], latest_only: bool = False) -> list[Backup]:
-    """The completed backups that the policy lets go, newest first."""
-    keep = survivors(backups, protected, latest_only)
-    going = [b for b in backups if b.status == BackupStatus.COMPLETED and b.id not in keep]
-    return sorted(going, key=taken_at, reverse=True)
+    @staticmethod
+    def floor(good: list[Backup], keep: set[uuid.UUID]) -> set[uuid.UUID]:
+        missing = GOOD_BACKUPS_FLOOR - sum(1 for backup in good if backup.id in keep)
+        return Timeline.newest([backup for backup in good if backup.id not in keep], missing)
