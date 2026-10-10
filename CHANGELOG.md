@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [Sin publicar] — coautor y reglas de los pull requests
+
+### Added
+- **Reglas de los pull requests escritos en la consola** (`code/pull_rules.py`): título
+  `[TAG] modulo: resumen` (etiquetas de Odoo, módulos en minúscula, 80 caracteres como
+  máximo) y descripción con `Resumen`, `Motivo`, `Cambios`, `Cómo probar`, `Despliegue`,
+  `Riesgos` y `Referencias`, en ese orden y en el idioma de quien publica (en inglés si no
+  es español). Se comprueban antes de empujar nada; si no se cumplen, `PullRulesError`
+  dice qué falla y trae la plantilla.
+
+### Changed
+- **Cada pull request termina con «🤖 Generado con Dooservice»** (o «Generated with
+  Dooservice»), en el idioma de quien publica, también el de cada submódulo. El texto
+  generado desde los commits ya no dice «con dooservice».
+
 ## [3.14.1] — 2026-10-10
 
 ### Fixed

@@ -1,8 +1,10 @@
-"""The title and description of a pull request nobody wrote, made from its commits.
+"""The title and description of a pull request nobody wrote, made from its commits, and the
+line that closes every pull request.
 
 An AI agent in the console writes its own, from what it did and why. The panel's button
 publishes without asking anybody to write anything, so it says what the commits say, in
-the language of whoever published.
+the language of whoever published. Every description ends saying it came from Dooservice,
+in that same language.
 """
 
 from __future__ import annotations
@@ -10,13 +12,15 @@ from __future__ import annotations
 WORDS = {
     "en": {
         "changes": "{count} changes from {environment}",
-        "footer": "Published from the {environment} environment with dooservice.",
+        "footer": "Published from the {environment} environment.",
+        "signature": "🤖 Generated with [Dooservice](https://dooservice.sh)",
         "submodules": "It points at new commits of its submodules, published here:",
         "for": "For {project}.",
     },
     "es": {
         "changes": "{count} cambios desde {environment}",
-        "footer": "Publicado desde el entorno {environment} con dooservice.",
+        "footer": "Publicado desde el entorno {environment}.",
+        "signature": "🤖 Generado con [Dooservice](https://dooservice.sh)",
         "submodules": "Apunta a commits nuevos de sus submódulos, publicados aquí:",
         "for": "Para {project}.",
     },
@@ -39,6 +43,9 @@ class PullTexts:
 
     def for_project(self, body: str, project: str) -> str:
         return f"{body}\n\n{self.words['for'].format(project=project)}"
+
+    def signed(self, body: str) -> str:
+        return f"{body.rstrip()}\n\n---\n{self.words['signature']}"
 
     def with_submodules(self, body: str, opened: list[dict]) -> str:
         """The project's description, naming the pull requests its submodules need merged."""

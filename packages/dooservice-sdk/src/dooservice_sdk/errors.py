@@ -179,6 +179,10 @@ class PublishFailedError(CoreError):
         super().__init__(f"not published: {said}")
 
 
+class PullRulesError(CoreError):
+    """A pull request written in a console that breaks the rules; the message says what to fix."""
+
+
 class PlatformError(CoreError):
     """A step on the way to the published platform, which was put back."""
 
