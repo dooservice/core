@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.14.1] — 2026-10-10
+
+### Fixed
+- **PostgreSQL se vuelve a actualizar dentro de su versión mayor.** La comprobación de que la
+  imagen fijada no cambia de mayor cortaba la etiqueta por el punto, y las etiquetas fechadas
+  (`16-20261009-3`) no lo llevan: comparaba `16` con `16-20261009-3`, lo tomaba por otra
+  mayor y se negaba, sin tocar el contenedor. `InfrastructureUpdate.major_of` lee `16`,
+  `16.4` y `16-20261009-3` como 16.
+
 ## [3.14.0] — 2026-10-10
 
 ### Added

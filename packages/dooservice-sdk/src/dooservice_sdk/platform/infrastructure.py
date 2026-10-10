@@ -82,5 +82,10 @@ class InfrastructureUpdate:
             return
         answer = await self.docker.run_command(POSTGRES_CONTAINER_NAME, ["cat", f"{POSTGRES_DATA_DIR}/PG_VERSION"])
         running = answer.output.strip()
-        if answer.exit_code == 0 and running and running != pinned.tag.split(".")[0]:
+        if answer.exit_code == 0 and running and running != self.major_of(pinned.tag):
             raise PostgresMajorChangeError(running, pinned.tag)
+
+    @staticmethod
+    def major_of(tag: str) -> str:
+        """The major a PostgreSQL tag names: `16`, `16.4` and `16-20261009-3` are all 16."""
+        return tag.split("-", 1)[0].split(".", 1)[0]
