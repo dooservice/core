@@ -3,7 +3,7 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [Sin publicar] — coautor y reglas de los pull requests
+## [3.14.2] — 2026-10-10
 
 ### Added
 - **Reglas de los pull requests escritos en la consola** (`code/pull_rules.py`): título
