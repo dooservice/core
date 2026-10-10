@@ -24,6 +24,6 @@ class Migration(migrations.Migration):
         AddFieldIfMissing(
             model_name="BackupModel",
             name="sha256",
-            field=fields.CharField(default="", max_length=64),
+            field=fields.CharField(default="", db_default="", max_length=64),
         ),
     ]

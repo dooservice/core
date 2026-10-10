@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.15.1] — 2026-10-10
+
+### Fixed
+- **La migración `0002` del agente ya no impide arrancar a un servidor con backups.** La
+  columna `sha256` se añadía sin valor por defecto en la base, y SQLite no añade una
+  columna `NOT NULL` así a una tabla con filas: el agente 1.102.0 no arrancaba y la
+  actualización se deshacía. Ahora lleva `db_default=""`, y la prueba de la migración
+  parte de una tabla con un backup guardado.
+
 ## [3.15.0] — 2026-10-10
 
 ### Added

@@ -145,7 +145,7 @@ class BackupModel(Model):
     status = fields.CharField(max_length=20, default="completed")
     source = fields.CharField(max_length=20, default="manual")
     created_at = fields.DatetimeField(auto_now_add=True)
-    sha256 = fields.CharField(max_length=64, default="")
+    sha256 = fields.CharField(max_length=64, default="", db_default="")
 
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         table = "backups"
