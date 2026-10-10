@@ -35,6 +35,13 @@ def test_an_old_agent_ignores_what_it_does_not_know() -> None:
     assert old.canary == ["agent-1"]
 
 
+def test_the_internal_servers_are_named_before_the_ring_reaches_them() -> None:
+    manifest = ReleaseManifest(version="1.88.0", binaries=BINARIES, ring=Ring.INTERNAL, internal_servers=["agent-1"])
+    decoded = msgspec.json.decode(msgspec.json.encode(manifest), type=ReleaseManifest)
+    assert decoded.internal_servers == ["agent-1"]
+    assert not decoded.reaches("agent-1")
+
+
 def test_early_servers_get_it_only_once_the_ring_says_so() -> None:
     manifest = ReleaseManifest(version="1.88.0", binaries=BINARIES, ring=Ring.CANARY)
     assert not manifest.reaches("customer", early_member=True)

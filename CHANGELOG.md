@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.14.0] — 2026-10-10
+
+### Added
+- **`ReleaseManifest.internal_servers`**: todos los servidores de los anillos `internal` y
+  `canary`, en el anillo que esté la plataforma. `canary` solo nombra a los que ya alcanzó, y
+  con eso el panel mostraba a un servidor de prueba como «Acceso anticipado» mientras la
+  plataforma seguía en `internal`. Los agentes anteriores ignoran el campo.
+
 ## [3.13.0] — 2026-10-09
 
 ### Added
