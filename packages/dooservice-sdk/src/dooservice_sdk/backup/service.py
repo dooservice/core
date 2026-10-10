@@ -28,6 +28,7 @@ from dooservice_models import (
     EnvironmentMode,
     StorageType,
 )
+from dooservice_protocol import BackupOrigin
 
 from ..environments import odoo
 from ..errors import (
@@ -183,7 +184,13 @@ class BackupService:
         return plans[0]["object_key"], StorageType.S3
 
     async def restore(
-        self, backup: Backup, environment: Environment, project_name: str, *, safety_copy: bool = True
+        self,
+        backup: Backup,
+        environment: Environment,
+        project_name: str,
+        *,
+        safety_copy: bool = True,
+        origin: str = BackupOrigin.ANY,
     ) -> Backup | None:
         """Put a backup back into an environment, without ever losing what was there for nothing.
 
@@ -196,6 +203,8 @@ class BackupService:
         A backup of the database only carries no filestore, and loading it used to delete
         every attachment the environment had. The filestore is moved aside before the
         load and put back after it, so a database-only restore leaves the files alone.
+
+        `origin` is where the file comes from, as `fetch` takes it.
         """
         if backup.status is not BackupStatus.COMPLETED:
             raise RestoreFailedError("only a completed backup can be restored")
@@ -203,7 +212,7 @@ class BackupService:
             raise RestoreFailedError("that backup belongs to another project")
 
         host_dir = self.backups_dir(backup.project_name, backup.environment_name)
-        local_path, fetched = await self.fetch(backup)
+        local_path, fetched = await self.fetch(backup, origin)
 
         try:
             self.ensure_whole(local_path)
@@ -221,21 +230,29 @@ class BackupService:
                 local_path.unlink(missing_ok=True)
         return safety
 
-    async def fetch(self, backup: Backup) -> tuple[Path, bool]:
+    async def fetch(self, backup: Backup, origin: str = BackupOrigin.ANY) -> tuple[Path, bool]:
         """The file of a backup on this disk, and whether it was downloaded to get it.
 
-        A stored backup whose file is still kept here is not downloaded again. Whatever
-        the file, it has to match the fingerprint taken when it was made: a restore from
-        a file that changed since is a restore of something else.
+        A stored backup whose file is still kept here is not downloaded again, unless
+        `origin` asks for a stored copy: `primary` or `vault` downloads from there, next to
+        the copy kept here so that one stays, and `server` refuses to download at all.
+        Whatever the file, it has to match the fingerprint taken when it was made: a
+        restore from a file that changed since is a restore of something else.
         """
         host_dir = self.backups_dir(backup.project_name, backup.environment_name)
         host_dir.mkdir(parents=True, exist_ok=True)
         path = LocalCopies.path(host_dir, backup)
-        fetched = backup.storage_type == StorageType.S3 and not path.is_file()
+        stored = backup.storage_type == StorageType.S3
+        asked_elsewhere = origin not in (BackupOrigin.ANY, BackupOrigin.SERVER)
+        fetched = stored and (asked_elsewhere or not path.is_file())
+        if fetched and origin == BackupOrigin.SERVER:
+            raise RestoreFailedError("this server keeps no copy of that backup")
         if fetched:
+            if path.is_file():
+                path = path.with_name(f"fetched-{path.name}")
             if self.storage is None:
                 raise RestoreFailedError("this server has nowhere to fetch stored backups from")
-            if not await self.storage.download(str(backup.id), path):
+            if not await self.storage.download(str(backup.id), path, origin):
                 path.unlink(missing_ok=True)
                 raise RestoreFailedError("could not fetch that backup from where it is stored")
         if path.is_file() and not await Fingerprint.matches(path, backup.sha256):
@@ -308,26 +325,12 @@ class BackupService:
     async def apply_retention(self, environment_id: UUID, project_name: str, dry_run: bool = False) -> list[Backup]:
         """Let go of what the policy no longer keeps, and say what went.
 
-        The deployments are read for the ones that failed: their pre-deploy backup is
-        what somebody will want while working out what happened, so it stays longer.
-
         `dry_run` answers the same question without acting on it. Without it, what is
         returned is what actually went: a backup whose copies could not be removed is
         still there, and is not reported as retired.
         """
-        environment = await EnvironmentRepository.get(environment_id)
         backups = await BackupRepository.list_for_environment(environment_id)
-        deployments = await DeploymentRepository.list_for_environment(environment_id)
-        policy = Retention(
-            production=environment.mode == EnvironmentMode.PRODUCTION,
-            now=datetime.now(UTC),
-            failed_deploys=frozenset(
-                deployment.backup_id
-                for deployment in deployments
-                if deployment.status == DeploymentStatus.FAILED and deployment.backup_id is not None
-            ),
-        )
-        going = policy.retirable(backups)
+        going = (await self.policy(environment_id)).retirable(backups)
         if dry_run:
             return going
         retired: list[Backup] = []
@@ -338,6 +341,22 @@ class BackupService:
             except Exception:
                 log.exception("could not retire backup %s", backup.id)
         return retired
+
+    @staticmethod
+    async def policy(environment_id: UUID) -> Retention:
+        """The retention of this environment now. The deployments are read for the ones
+        that failed: their pre-deploy backup stays longer."""
+        environment = await EnvironmentRepository.get(environment_id)
+        deployments = await DeploymentRepository.list_for_environment(environment_id)
+        return Retention(
+            production=environment.mode == EnvironmentMode.PRODUCTION,
+            now=datetime.now(UTC),
+            failed_deploys=frozenset(
+                deployment.backup_id
+                for deployment in deployments
+                if deployment.status == DeploymentStatus.FAILED and deployment.backup_id is not None
+            ),
+        )
 
     async def remove_file(self, backup: Backup, project_name: str) -> bool:
         """Get rid of the bytes, wherever they are. True once they are gone.

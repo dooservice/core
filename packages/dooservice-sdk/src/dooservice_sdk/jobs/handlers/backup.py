@@ -45,7 +45,7 @@ class BackupRestore:
         project = await ctx.sdk.projects.get_by_id(env.project_id)
         backup  = await ctx.sdk.backups.get(UUID(args.backup_id))
         await ctx.progress("Taking a backup of the environment as it is", 10)
-        safety  = await ctx.sdk.backups.restore(backup, env, project.name)
+        safety  = await ctx.sdk.backups.restore(backup, env, project.name, origin=args.origin)
         return {
             "restored":         True,
             "backup_id":        args.backup_id,

@@ -29,6 +29,7 @@ class FakeStorage:
         self.uploads = uploads
         self.forgets = forgets
         self.downloaded: list[str] = []
+        self.origins: list[str] = []
 
     async def plan_upload(self, backup_id, *_) -> list[dict]:
         return [{"destination": "b2", "object_key": f"org/shop/shop/2026-10/{backup_id}.zip"}]
@@ -39,9 +40,10 @@ class FakeStorage:
     async def forget(self, backup_id) -> bool:
         return self.forgets
 
-    async def download(self, backup_id, path) -> bool:
+    async def download(self, backup_id, path, origin="") -> bool:
         self.downloaded.append(backup_id)
-        Path(path).write_bytes(b"downloaded")
+        self.origins.append(origin)
+        Path(path).write_bytes(b"the night's zip")
         return True
 
 

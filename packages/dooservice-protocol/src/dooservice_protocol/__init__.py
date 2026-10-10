@@ -2,6 +2,7 @@ from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEv
 from .jobs import (
     BackupCreateArgs,
     BackupMultipartCompleteArgs,
+    BackupOrigin,
     BackupPolicyUpdateArgs,
     BackupRestoreArgs,
     BackupRetentionArgs,
@@ -49,6 +50,7 @@ __all__ = [
     "AgentSettingsArgs",
     "BackupCreateArgs",
     "BackupMultipartCompleteArgs",
+    "BackupOrigin",
     "BackupPolicyUpdateArgs",
     "BackupRestoreArgs",
     "BackupRetentionArgs",

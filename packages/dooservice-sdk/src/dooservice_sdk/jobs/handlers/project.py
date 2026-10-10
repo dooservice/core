@@ -6,6 +6,7 @@ import msgspec
 
 from dooservice_protocol import ProjectCreateArgs, ProjectDeleteArgs, QueryBackupsArgs, QueryEnvironmentsArgs
 
+from ...backup.listing import BackupListing
 from ..context import JobContext
 
 
@@ -64,5 +65,4 @@ class QueryEnvironments:
 class QueryBackups:
     async def run(self, ctx: JobContext) -> dict:
         args    = msgspec.convert(ctx.args, QueryBackupsArgs)
-        backups = await ctx.sdk.backups.list(UUID(args.environment_id))
-        return {"backups": [msgspec.to_builtins(backup) for backup in backups]}
+        return {"backups": await BackupListing(ctx.sdk.backups).entries(UUID(args.environment_id))}

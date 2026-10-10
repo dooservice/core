@@ -20,10 +20,16 @@ from .timeline import Timeline
 class Windows:
     @classmethod
     def of(cls, scheduled: list[Backup]) -> set[uuid.UUID]:
-        keep = cls.newest_per_bucket(scheduled, lambda when: when.date(), DAILY_BACKUPS_KEPT)
-        keep |= cls.newest_per_bucket(scheduled, lambda when: when.isocalendar()[:2], WEEKLY_BACKUPS_KEPT)
-        keep |= cls.newest_per_bucket(scheduled, lambda when: (when.year, when.month), MONTHLY_BACKUPS_KEPT)
-        return keep
+        return set().union(*cls.each(scheduled).values())
+
+    @classmethod
+    def each(cls, scheduled: list[Backup]) -> dict[str, set[uuid.UUID]]:
+        """What each window keeps, by its name, for saying why a backup is still there."""
+        return {
+            "daily": cls.newest_per_bucket(scheduled, lambda when: when.date(), DAILY_BACKUPS_KEPT),
+            "weekly": cls.newest_per_bucket(scheduled, lambda when: when.isocalendar()[:2], WEEKLY_BACKUPS_KEPT),
+            "monthly": cls.newest_per_bucket(scheduled, lambda when: (when.year, when.month), MONTHLY_BACKUPS_KEPT),
+        }
 
     @staticmethod
     def newest_per_bucket(

@@ -144,9 +144,19 @@ class BackupCreateArgs(msgspec.Struct):
     description: str = ""
 
 
+class BackupOrigin(StrEnum):
+    """Where a restore takes its file from. None named takes the fastest there is."""
+
+    ANY = ""
+    SERVER = "server"
+    PRIMARY = "primary"
+    VAULT = "vault"
+
+
 class BackupRestoreArgs(msgspec.Struct):
     environment_id: str
     backup_id: str
+    origin: BackupOrigin = BackupOrigin.ANY
 
 
 

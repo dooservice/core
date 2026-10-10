@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.16.0] — 2026-10-10
+
+### Added
+- **La lista de backups dice por qué se conserva cada uno** (`backup/keeping.py`):
+  diaria, semanal, mensual, manual, previa a despliegue, en revisión o mínimo de
+  seguridad, con la misma política que decide qué se elimina. También dice si el fichero
+  sigue en el servidor (`backup/listing.py`).
+- **Restaurar desde un origen elegido** (`BackupOrigin`: servidor, principal o
+  inmutable). Una copia pedida a otra ubicación se descarga junto a la que guarda el
+  servidor, sin sustituirla. El agente lo anuncia con `backup/origin`.
+
+### Changed
+- `Windows.each()` dice qué guarda cada ventana; `BackupService.policy()` reúne la
+  política de un entorno para la retención y para la lista.
+
 ## [3.15.1] — 2026-10-10
 
 ### Fixed

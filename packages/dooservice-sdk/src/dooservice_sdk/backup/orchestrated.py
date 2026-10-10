@@ -211,14 +211,15 @@ class OrchestratorStorage:
         except Exception as error:
             log.error("Could not abort the upload to %s: %s", plan["destination"], error)
 
-    async def download(self, backup_id: str, local_path: Path) -> bool:
-        """Pull a backup back, for a restore."""
+    async def download(self, backup_id: str, local_path: Path, origin: str = "") -> bool:
+        """Pull a backup back, for a restore. `origin` names the kind of place it comes
+        from, `primary` or `vault`; empty lets the orchestrator take the first that has it."""
         if not self.configured:
             return False
         try:
             reply = await self.post(
                 "/agents/backup-storage/downloads",
-                {"credential": self.credential(), "backup_id": backup_id},
+                {"credential": self.credential(), "backup_id": backup_id, "origin": origin},
                 PLAN_TIMEOUT_SECONDS,
             )
             opener = BackupOpener(base64.b64decode(reply["seal_key"])) if reply.get("seal_key") else None
