@@ -18,6 +18,7 @@ from dooservice_protocol import (
     WorkersUpdateArgs,
 )
 
+from ...backup.cloning import ClonedBackup
 from ...environments import modules as addons, odoo_conf
 from ...environments.rollback import EnvironmentRollback
 from ...errors import RepositoryNotLinkedError
@@ -142,15 +143,25 @@ class EnvClone:
             await ctx.sdk.environments.provision_postgres(target_env)
             await ctx.progress("Configuring connection pooler", 30)
             await ctx.sdk.environments.configure_pooler(target_env)
-            await ctx.progress("Exporting source data", 40)
-            temp_dir, temp_filename = await ctx.sdk.environments.dump_environment_data(
-                source_env, ctx.sdk.config.projects_dir
-            )
-            ctx.leaving(temp_dir / temp_filename)
+            fetched = False
+            if args.backup_id:
+                await ctx.progress("Taking the backup", 40)
+                path, fetched = await ClonedBackup(ctx.sdk.backups).file(args.backup_id, source_env, args.origin)
+                if fetched:
+                    ctx.leaving(path)
+            else:
+                await ctx.progress("Exporting source data", 40)
+                temp_dir, temp_filename = await ctx.sdk.environments.dump_environment_data(
+                    source_env, ctx.sdk.config.projects_dir
+                )
+                path = temp_dir / temp_filename
+                ctx.leaving(path)
             await ctx.progress("Importing data", 55)
             await ctx.sdk.environments.load_environment_data(
-                target_env, temp_dir, temp_filename, neutralize=args.neutralize
+                target_env, path.parent, path.name, neutralize=args.neutralize
             )
+            if args.backup_id and fetched:
+                path.unlink(missing_ok=True)
             await ctx.progress("Creating container", 68)
             target_env = await ctx.sdk.environments.create_container(target_env, proxy)
             await ctx.progress("Starting container", 78)

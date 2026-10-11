@@ -119,12 +119,25 @@ class EnvDeleteArgs(msgspec.Struct):
     environment_id: str
 
 
+class BackupOrigin(StrEnum):
+    """Where a restore takes its file from. None named takes the fastest there is."""
+
+    ANY = ""
+    SERVER = "server"
+    PRIMARY = "primary"
+    VAULT = "vault"
+
+
 class EnvCloneArgs(msgspec.Struct):
     """Copy an environment's data into a new one.
 
     `base_workers` is the new environment's, decided by whoever checked that it fits:
     a clone of a four-worker production is a development environment, not a second
     production-sized one.
+
+    `backup_id` clones a full backup of the source instead of the source as it is now,
+    its file taken from `origin` the way a restore takes it. An agent says it can with
+    `clone/from-backup`; one that cannot ignores the field.
     """
 
     source_environment_id: str
@@ -135,6 +148,8 @@ class EnvCloneArgs(msgspec.Struct):
     neutralize:            bool             = True
     base_workers:          int              = 0
     sealed_token:          str              = ""
+    backup_id:             str              = ""
+    origin:                BackupOrigin     = BackupOrigin.ANY
     token_repos:           list[str]        = msgspec.field(default_factory=list)
 
 
@@ -142,15 +157,6 @@ class BackupCreateArgs(msgspec.Struct):
     environment_id: str
     backup_type: str = "full"  # full | database
     description: str = ""
-
-
-class BackupOrigin(StrEnum):
-    """Where a restore takes its file from. None named takes the fastest there is."""
-
-    ANY = ""
-    SERVER = "server"
-    PRIMARY = "primary"
-    VAULT = "vault"
 
 
 class BackupRestoreArgs(msgspec.Struct):

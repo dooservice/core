@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.18.0] — 2026-10-11
+
+### Added
+- **Clonar desde una copia de seguridad** (`EnvCloneArgs.backup_id`, `origin`;
+  `backup/cloning.py`): el clon toma una copia completa del entorno en lugar de
+  exportarlo como está. La copia tiene que ser del entorno clonado, estar completada,
+  ser completa (una de solo base de datos no lleva adjuntos) y coincidir con su huella;
+  si no, se rechaza antes de crear nada. El fichero descargado se borra al cargarlo. El
+  agente lo anuncia con `clone/from-backup` (`CLONE_CAPABILITY`).
+
 ## [3.17.0] — 2026-10-11
 
 ### Added
