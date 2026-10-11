@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from dooservice_transport.releases import (
     AgentBinary,
     NoteKind,
@@ -77,3 +79,20 @@ def test_a_manifest_carries_the_notes_of_its_releases() -> None:
 
 def test_each_ring_keeps_a_platform_its_hours() -> None:
     assert [ring.minimum_hours for ring in Ring] == [2, 24, 48, 0]
+
+
+def test_a_platform_says_when_it_was_made_whichever_way_it_is_named() -> None:
+    made = "2026-10-14T12:00:00+00:00"
+    named_now = ReleaseManifest(version="1.0.0", binaries={}, platform="2026.10.3", platform_at=made)
+    named_before = ReleaseManifest(version="1.0.0", binaries={}, platform="2026.10.09.0737")
+
+    assert named_now.made_at() == datetime(2026, 10, 14, 12, 0, tzinfo=UTC)
+    assert named_before.made_at() == datetime(2026, 10, 9, 7, 37, tzinfo=UTC)
+    assert ReleaseManifest(version="1.0.0", binaries={}, platform="2026.10.3").made_at() is None
+
+
+def test_an_agent_reads_a_manifest_with_fields_it_does_not_know() -> None:
+    """Fields are only ever added, so a server installed long ago still reads what is signed now."""
+    document = b'{"version": "1.0.0", "binaries": {}, "platform": "2026.10.3", "a_field_from_later": true}'
+
+    assert msgspec.json.decode(document, type=ReleaseManifest).platform == "2026.10.3"

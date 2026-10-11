@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.17.0] — 2026-10-11
+
+### Added
+- **Una plataforma dice cuándo se hizo** (`ReleaseManifest.platform_at`, `made_at()`): las
+  plataformas se llaman ahora por su mes y su número (`2026.10.3`), y el nombre ya no es
+  la fecha. `made_at()` la lee de `platform_at` o, en las de antes, del nombre. Los
+  agentes instalados ignoran el campo.
+
+### Changed
+- Prueba guardiana de las migraciones del agente: una columna obligatoria sin
+  `db_default` no pasa.
+
 ## [3.16.1] — 2026-10-11
 
 ### Fixed

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from enum import StrEnum
 import hashlib
 
@@ -14,6 +15,7 @@ MANIFEST_PATH = "agent/manifest.json"
 SIGNATURE_PATH = "agent/manifest.json.sig"
 PLATFORM = "linux-amd64"
 ROLLOUT_BUCKETS = 100
+OLD_PLATFORM_NAME = "%Y.%m.%d.%H%M"
 
 
 class NoteKind(StrEnum):
@@ -57,8 +59,11 @@ class ReleaseManifest(msgspec.Struct):
 
     `companions` are the binaries that travel with this agent, by name — `gitd` — and
     `images` what the server's containers run; both are trusted through this document.
-    `platform` names the whole of it, `ring` and `ring_since` say where the rollout is
-    and since when, and `halted` that it stopped there because a server went wrong.
+    `platform` names the whole of it — `2026.10.3`, the third of that month — and
+    `platform_at` says when it was made, kept as it moves from ring to ring; `ring` and
+    `ring_since` say where the rollout is and since when, and `halted` that it stopped there
+    because a server went wrong. A platform named the old way, `2026.10.09.0737`, has no
+    `platform_at`: its name is the moment it was made.
     `notes` are what the latest agent releases and image builds brought, newest first, for
     the panel to show; each manifest carries them over and adds its own.
     Agents older than these fields ignore them and follow `canary` and the share.
@@ -74,6 +79,7 @@ class ReleaseManifest(msgspec.Struct):
     internal_servers: list[str] = msgspec.field(default_factory=list)
     published_at: str = ""
     platform: str = ""
+    platform_at: str = ""
     images: PlatformImages = msgspec.field(default_factory=PlatformImages)
     ring: Ring = Ring.ALL
     ring_since: str = ""
@@ -91,6 +97,15 @@ class ReleaseManifest(msgspec.Struct):
             return True
         place = int(hashlib.sha256(agent_id.encode()).hexdigest()[:8], 16) % ROLLOUT_BUCKETS
         return place < self.rollout_percent
+
+    def made_at(self) -> datetime | None:
+        """When this platform was made: its `platform_at`, or the moment an old name says."""
+        try:
+            if self.platform_at:
+                return datetime.fromisoformat(self.platform_at)
+            return datetime.strptime(self.platform, OLD_PLATFORM_NAME).replace(tzinfo=UTC)
+        except ValueError:
+            return None
 
     def binary(self) -> AgentBinary:
         """The build for the platform agents run on."""
