@@ -17,7 +17,13 @@ import zipfile
 
 import msgspec
 
-from dooservice_models import DOOSERVICE_NETWORK_NAME, POSTGRES_CONTAINER_NAME, POSTGRES_IMAGE, Backup
+from dooservice_models import (
+    DOOSERVICE_NETWORK_NAME,
+    POSTGRES_CONTAINER_NAME,
+    POSTGRES_IMAGE,
+    POSTGRES_SUPERUSER,
+    Backup,
+)
 
 from .service import BackupService
 
@@ -74,7 +80,11 @@ class BackupVerification:
         result = await self.backups.docker.run_ephemeral(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
             command=["sh", "-c", SCRIPT.format(name=name)],
-            env={"PGHOST": POSTGRES_CONTAINER_NAME, "PGUSER": "postgres", "PGPASSWORD": self.superuser_password},
+            env={
+                "PGHOST": POSTGRES_CONTAINER_NAME,
+                "PGUSER": POSTGRES_SUPERUSER,
+                "PGPASSWORD": self.superuser_password,
+            },
             network=DOOSERVICE_NETWORK_NAME,
             volumes={str(work): WORK_DIR},
         )

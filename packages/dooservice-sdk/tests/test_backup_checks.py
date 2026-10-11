@@ -3,6 +3,8 @@ the backup it already has, and how a restore test reads what came back."""
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 import uuid
 
@@ -10,6 +12,7 @@ import httpx
 
 from dooservice_db_agent.repositories import BackupRepository
 from dooservice_models import (
+    POSTGRES_SUPERUSER,
     Backup,
     BackupSource,
     BackupStatus,
@@ -22,7 +25,7 @@ from dooservice_models import (
 from dooservice_sdk.backup.failure import Failure
 from dooservice_sdk.backup.pre_deploy import PreDeployBackup
 from dooservice_sdk.backup.service import BackupService
-from dooservice_sdk.backup.verification import BackupVerification
+from dooservice_sdk.backup.verification import BackupVerification, Verdict
 
 CAP = "<Error><Code>AccessDenied</Code><Message>storage cap exceeded</Message></Error>"
 
@@ -45,6 +48,27 @@ def test_a_restore_test_reads_its_figures() -> None:
     assert BackupVerification.figures(output) == {"errors": 0, "tables": 812, "users": 14}
 
 
+class Ephemeral:
+    def __init__(self) -> None:
+        self.env: dict[str, str] = {}
+
+    async def run_ephemeral(self, **options) -> SimpleNamespace:
+        self.env = options["env"]
+        return SimpleNamespace(output="errors=0\ntables=812\nusers=14\n")
+
+
+async def test_a_restore_test_signs_in_as_the_platform_superuser(tmp_path: Path) -> None:
+    """It signed in as `postgres`, a role no server has, and every test failed on Sunday."""
+    docker = Ephemeral()
+    backups = SimpleNamespace(docker=docker, pins=SimpleNamespace(infrastructure=lambda _name, image: image))
+    found = Verdict(backup_id="b")
+
+    await BackupVerification(cast("BackupService", backups), "secret").load(tmp_path, found)
+
+    assert docker.env["PGUSER"] == POSTGRES_SUPERUSER
+    assert found.ok
+
+
 class Counting(BackupService):
     def __init__(self) -> None:
         self.created: list[dict] = []
@@ -61,9 +85,15 @@ def shop(mode: EnvironmentMode) -> Environment:
 async def test_a_deploy_right_after_a_backup_uses_that_backup(db) -> None:
     environment = shop(EnvironmentMode.PRODUCTION)
     manual = Backup(
-        id=uuid.uuid4(), environment_id=environment.id, environment_name="shop", project_name="shop",
-        backup_type=BackupType.FULL, storage_type=StorageType.S3, filename="a.zip",
-        status=BackupStatus.COMPLETED, source=BackupSource.MANUAL,
+        id=uuid.uuid4(),
+        environment_id=environment.id,
+        environment_name="shop",
+        project_name="shop",
+        backup_type=BackupType.FULL,
+        storage_type=StorageType.S3,
+        filename="a.zip",
+        status=BackupStatus.COMPLETED,
+        source=BackupSource.MANUAL,
     )
     await BackupRepository.save(manual)
     backups = Counting()

@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.16.1] — 2026-10-11
+
+### Fixed
+- **La prueba de restauración semanal entra como el superusuario de la plataforma**
+  (`dooservice_admin`). Entraba como `postgres`, un rol que ningún servidor tiene, y la
+  primera prueba de cada servidor falló sin llegar a restaurar nada.
+
 ## [3.16.0] — 2026-10-10
 
 ### Added
