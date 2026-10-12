@@ -47,6 +47,7 @@ class ControlAction(StrEnum):
     AI_BEGIN = "ai_begin"
     AI_END   = "ai_end"
     PUBLISH  = "publish"
+    RECORD   = "record"
 
 
 class ExitCode:
@@ -68,6 +69,14 @@ class PublishRequest(msgspec.Struct):
 Publish = Callable[[str, str], Awaitable[dict]]
 
 
+class RecordRequest(msgspec.Struct):
+    text: str = ""
+
+
+Record = Callable[[str], Awaitable[None]]
+RECORDED_CHARACTERS = 2000
+
+
 class LogsRequest(msgspec.Struct):
     lines:  int  = OPERATOR_LOGS_DEFAULT_LINES
     follow: bool = False
@@ -84,6 +93,7 @@ class ControlServer:
         docker:       DockerClient,
         holds:        EnvironmentHolds,
         publish:      Publish | None = None,
+        record:       Record | None = None,
     ) -> None:
         self.socket_path = socket_path
         self.session_id  = session_id
@@ -91,6 +101,7 @@ class ControlServer:
         self.docker      = docker
         self.holds       = holds
         self.publish     = publish
+        self.record      = record
         self.server: asyncio.Server | None = None
         self.connections: set[asyncio.Task] = set()
 
@@ -183,6 +194,10 @@ class ControlServer:
                 self.holds.claim_ai(self.workspace.environment_id, self.session_id)
             case ControlAction.AI_END:
                 self.holds.release_ai(self.workspace.environment_id, self.session_id)
+            case ControlAction.RECORD:
+                if self.record is not None:
+                    request = msgspec.convert(args, RecordRequest)
+                    await self.record(request.text[:RECORDED_CHARACTERS])
             case ControlAction.PUBLISH:
                 if self.publish is None:
                     raise PublishNeedsTokenError()

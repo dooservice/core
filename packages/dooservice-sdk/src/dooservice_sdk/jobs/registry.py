@@ -3,7 +3,7 @@ from __future__ import annotations
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_verify import BackupVerify
 from .handlers.code import CodePublish
-from .handlers.console import ConsoleClose, ConsoleOpen
+from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
 from .handlers.domain import DomainRemove, DomainSet, DomainVerify
@@ -75,6 +75,7 @@ JOBS: dict[str, type] = {
     "proxy.certificate":          ProxyCertificate,
     "console.open":               ConsoleOpen,
     "console.close":              ConsoleClose,
+    "console.allow_changes":      ConsoleAllowChanges,
     "tunnel.key":                 TunnelKey,
     "tunnel.connect":             TunnelConnect,
     "tunnel.disconnect":          TunnelDisconnect,

@@ -126,6 +126,7 @@ class OperatorSidecar:
             "PGAPPNAME": "dooservice-console",
             "DOOSERVICE_LANGUAGE": workspace.language,
             "DOOSERVICE_AI_MODE_CHOSEN": str(workspace.ai_mode),
+            **self.read_only(workspace),
             **self.author(workspace),
             **self.history(workspace),
         }
@@ -140,6 +141,14 @@ class OperatorSidecar:
             "DOOSERVICE_AI_RESUME": "1" if workspace.resume else "0",
             "OPENCODE_DB": f"{OPERATOR_HISTORY}/opencode/opencode.db",
         }
+
+    @staticmethod
+    def read_only(workspace: OperatorWorkspace) -> dict[str, str]:
+        """On production every connection opens read only; the console's own tools lift it
+        while changes are allowed, and only then."""
+        if workspace.stage != "production":
+            return {}
+        return {"PGOPTIONS": "-c default_transaction_read_only=on"}
 
     @staticmethod
     def author(workspace: OperatorWorkspace) -> dict[str, str]:

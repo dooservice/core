@@ -29,6 +29,8 @@ from dooservice_models.constants import (
     CONSOLE_MAX_SECONDS,
     CONSOLE_OFFSET_HEADER_BYTES,
     CONSOLE_PING_TIMEOUT_SECONDS,
+    CONSOLE_PRODUCTION_IDLE_TIMEOUT_SECONDS,
+    CONSOLE_PRODUCTION_MAX_SECONDS,
     CONSOLE_READ_CHUNK_BYTES,
     CONSOLE_REPLAY_BYTES,
     CONSOLE_TERMINAL_ENVIRONMENT,
@@ -62,6 +64,7 @@ class ConsoleSession:
         target:       OperatorTarget,
         cols:         int,
         rows:         int,
+        production:   bool = False,
     ) -> None:
         self.session_id   = session_id
         self.agent_id     = agent_id
@@ -70,6 +73,8 @@ class ConsoleSession:
         self.target       = target
         self.cols         = cols
         self.rows         = rows
+        self.idle_seconds = CONSOLE_PRODUCTION_IDLE_TIMEOUT_SECONDS if production else CONSOLE_IDLE_TIMEOUT_SECONDS
+        self.max_seconds  = CONSOLE_PRODUCTION_MAX_SECONDS if production else CONSOLE_MAX_SECONDS
 
         self.container_id: str | None    = None
         self.exec_id: str | None         = None
@@ -156,9 +161,9 @@ class ConsoleSession:
             now = time.monotonic()
             if now - self.last_ping > CONSOLE_PING_TIMEOUT_SECONDS:
                 self.finish(EndReason.ABANDONED)
-            elif now - self.last_activity > CONSOLE_IDLE_TIMEOUT_SECONDS:
+            elif now - self.last_activity > self.idle_seconds:
                 self.finish(EndReason.IDLE)
-            elif now - self.started_at > CONSOLE_MAX_SECONDS:
+            elif now - self.started_at > self.max_seconds:
                 self.finish(EndReason.EXPIRED)
 
     async def on_input(self, message: Msg) -> None:

@@ -55,6 +55,7 @@ class JobKind(StrEnum):
     BACKUP_VERIFY        = "backup.verify"
     CONSOLE_OPEN         = "console.open"
     CONSOLE_CLOSE        = "console.close"
+    CONSOLE_ALLOW_CHANGES = "console.allow_changes"
     # Asked of a server that is being exposed, and of the relay that carries it.
     # The first four go to the server, the last four to the relay.
     TUNNEL_KEY           = "tunnel.key"
@@ -483,6 +484,10 @@ class ConsoleOpenArgs(msgspec.Struct):
 
     `ai_mode` is what the person chose the AI for; an orchestrator that does not send it
     gets `code`, what a console with a repository always was.
+
+    `production` is the orchestrator saying it means a production environment, which an
+    agent opens only when told so, read only, without the repository and for at most half
+    an hour; `production_ai` that the organization lets the AI tools in there too.
     """
 
     session_id:     str
@@ -497,11 +502,21 @@ class ConsoleOpenArgs(msgspec.Struct):
     user_id:        str = ""
     resume:         bool = True
     ai_mode:        ConsoleAiMode = ConsoleAiMode.CODE
+    production:     bool = False
+    production_ai:  bool = False
 
 
 class ConsoleCloseArgs(msgspec.Struct):
     session_id: str
     reason:     str = "closed"
+
+
+class ConsoleAllowChangesArgs(msgspec.Struct):
+    """Until when, in seconds since the epoch, a production session may change its database;
+    zero takes it back."""
+
+    session_id: str
+    until:      float = 0
 
 
 class TunnelConnectArgs(msgspec.Struct):

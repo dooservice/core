@@ -1,9 +1,10 @@
 """Opening and closing a terminal on one environment.
 
-Production is refused here as well as in the orchestrator. The orchestrator is the
-one that knows who is asking; this is the one that knows what it would be opening, and
-until production has its own barriers a request that slipped past the first check must
-still not reach a production container.
+Production has a barrier here as well as in the orchestrator. The orchestrator knows who
+is asking and what their organization allows; this knows what it would be opening. A
+production environment opens only when the request says it means production, the AI
+tools only when it also says the organization allows them, and always without the
+repository, without publishing and with the database read only.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from uuid import UUID
 import msgspec
 
 from dooservice_models import Environment, EnvironmentMode, RuntimeState
-from dooservice_protocol import ConsoleCloseArgs, ConsoleOpenArgs
+from dooservice_protocol import ConsoleAllowChangesArgs, ConsoleCloseArgs, ConsoleOpenArgs
 
 from ...code import CodePublisher
 from ...console import OperatorWorkspace
@@ -43,8 +44,11 @@ class ConsoleOpen:
         if not SESSION_ID.match(args.session_id):
             raise ConsoleNotAllowedError("the session id is not one this agent accepts")
         environment = await ctx.sdk.environments.get(UUID(args.environment_id))
-        if environment.mode == EnvironmentMode.PRODUCTION:
-            raise ConsoleNotAllowedError("production environments are not open to consoles yet")
+        production = environment.mode == EnvironmentMode.PRODUCTION
+        if production and not args.production:
+            raise ConsoleNotAllowedError("a production environment opens only when the request says it means it")
+        if production and args.tool.is_ai and not args.production_ai:
+            raise ConsoleNotAllowedError("the AI tools are not allowed on this organization's production")
         if environment.runtime_state != RuntimeState.RUNNING or not environment.container_id:
             raise EnvironmentNotRunningError(args.environment_id)
 
@@ -60,7 +64,8 @@ class ConsoleOpen:
         workspace.history_dir = str(history) if history else None
         workspace.resume = args.resume
         workspace.ai_mode = args.ai_mode
-        target = ctx.consoles.operator_target(args, workspace, remote_url, self.publisher(ctx, args, environment))
+        publisher = None if production else self.publisher(ctx, args, environment)
+        target = ctx.consoles.operator_target(args, workspace, remote_url, publisher)
         return await ctx.consoles.open(args, target)
 
     @staticmethod
@@ -85,7 +90,11 @@ class ConsoleOpen:
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
         env_root = ctx.sdk.config.projects_dir / project.name / environment.name
         addons_dir = ctx.sdk.git.where.addons_dir(project.name, environment.name)
-        has_repository = environment.has_repository and (addons_dir / ".git").is_dir()
+        has_repository = (
+            environment.mode != EnvironmentMode.PRODUCTION
+            and environment.has_repository
+            and (addons_dir / ".git").is_dir()
+        )
         remote_url = f"git@github.com:{project.repo_full_name}.git" if project.repo_full_name else None
         workspace = OperatorWorkspace(
             environment_id=str(environment.id),
@@ -116,3 +125,11 @@ class ConsoleClose:
             raise ConsolesUnavailableError()
         args = msgspec.convert(ctx.args, ConsoleCloseArgs)
         return await ctx.consoles.close(args.session_id, args.reason)
+
+
+class ConsoleAllowChanges:
+    async def run(self, ctx: JobContext) -> dict:
+        if ctx.consoles is None:
+            raise ConsolesUnavailableError()
+        args = msgspec.convert(ctx.args, ConsoleAllowChangesArgs)
+        return await ctx.consoles.allow_changes(args.session_id, args.until)

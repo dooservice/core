@@ -21,6 +21,7 @@ from .sidecar import OperatorSidecar, OperatorWorkspace
 from .working_copy import WorkingCopyGuard
 
 log = logging.getLogger(__name__)
+CHANGES_UNTIL_FILE = "changes-until"
 
 
 class OperatorTarget:
@@ -57,6 +58,15 @@ class OperatorTarget:
             )
         await self.control.start()
         return await self.sidecar.start(self.workspace, self.remote_url)
+
+    def allow_changes(self, until: float) -> None:
+        """Until when the session may change its database, in the file its tools read;
+        written whole, then moved into place, so they never read half of it."""
+        written = self.control_dir / CHANGES_UNTIL_FILE
+        partial = written.with_suffix(".partial")
+        partial.write_text(f"{until:.0f}\n")
+        partial.chmod(0o644)
+        partial.replace(written)
 
     def command(self) -> list[str]:
         match self.tool:

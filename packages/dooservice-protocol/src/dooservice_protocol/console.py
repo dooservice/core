@@ -41,13 +41,15 @@ class ConsoleEventType(StrEnum):
     RESET = "reset"
     EXIT  = "exit"
     ERROR = "error"
+    COMMAND = "command"
 
 
 class ConsoleEvent(msgspec.Struct, omit_defaults=True):
     """Agent to browser, and to the orchestrator.
 
     `reset` means the output the browser asked to resume from is no longer kept: it
-    should clear the screen and draw what follows from `offset`.
+    should clear the screen and draw what follows from `offset`. `command` is something
+    run in a production session, in `message`, for the orchestrator to keep.
     """
 
     type:      ConsoleEventType

@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.19.0] — 2026-10-12
+
+### Added
+- **Consolas en producción, cuando el orquestador lo pide** (`ConsoleOpenArgs.production`,
+  `production_ai`): el agente abre un entorno de producción solo si la petición dice que
+  lo es, las herramientas de IA solo si la organización las permite, siempre sin el
+  repositorio ni publicación, con todas las conexiones de la base en solo lectura
+  (`PGOPTIONS`) y como mucho media hora, diez minutos sin actividad.
+- **Permitir cambios por un tiempo** (`console.allow_changes`, `ConsoleAllowChangesArgs`):
+  el agente escribe hasta cuándo en el directorio de control de la sesión
+  (`changes-until`), donde lo leen las herramientas de la consola.
+- **Lo que se ejecuta en producción queda registrado** (`ControlAction.RECORD`,
+  `ConsoleEventType.COMMAND`): la consola lo envía por su canal de control y el agente
+  lo publica como evento de la sesión para que el orquestador lo guarde.
+
 ## [3.18.0] — 2026-10-11
 
 ### Added

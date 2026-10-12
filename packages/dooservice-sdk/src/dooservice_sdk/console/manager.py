@@ -14,11 +14,13 @@ from pathlib import Path
 import shutil
 from uuid import UUID
 
+from dooservice_transport import subjects
+import msgspec
 from nats.aio.client import Client as NatsClient
 
 from dooservice_docker import DockerClient
 from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
-from dooservice_protocol import ConsoleOpenArgs
+from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
 from .control import ControlServer, Publish
@@ -94,10 +96,20 @@ class ConsoleManager:
             self.docker,
             self.holds,
             publish,
+            self.recorder(args.session_id) if workspace.stage == "production" else None,
         )
         return OperatorTarget(
             self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
         )
+
+    def recorder(self, session_id: str):
+        """What a production session runs, sent to the orchestrator to keep."""
+
+        async def record(text: str) -> None:
+            event = ConsoleEvent(type=ConsoleEventType.COMMAND, message=text)
+            await self.nc.publish(subjects.console_evt(self.agent_id, session_id), msgspec.json.encode(event))
+
+        return record
 
     async def open(self, args: ConsoleOpenArgs, target: OperatorTarget) -> dict:
         """Accept a session and start it in the background.
@@ -120,6 +132,7 @@ class ConsoleManager:
             target=target,
             cols=args.cols,
             rows=args.rows,
+            production=args.production,
         )
         await session.listen()
         self.sessions[args.session_id] = session
@@ -143,6 +156,14 @@ class ConsoleManager:
             return {"closed": False}
         session.finish(reason)
         return {"closed": True}
+
+    async def allow_changes(self, session_id: str, until: float) -> dict:
+        """Write until when the session may change its database where its tools read it."""
+        session = self.sessions.get(session_id)
+        if session is None:
+            return {"allowed": False}
+        session.target.allow_changes(until)
+        return {"allowed": until > 0}
 
     async def shutdown(self) -> None:
         for session in list(self.sessions.values()):
