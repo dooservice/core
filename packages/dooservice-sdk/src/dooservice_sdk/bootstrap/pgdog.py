@@ -218,6 +218,28 @@ class PgDogConfig:
         await self.reload()
 
 
+    async def add_user(self, database: str, user: str, password: str, pool_size: int) -> None:
+        """One more user of a database PgDog already serves, such as a console's own."""
+        users = self.load(self.users_toml)
+        entry = table()
+        entry["name"] = user
+        entry["database"] = database
+        entry["password"] = password
+        entry["pool_size"] = pool_size
+        self.aot(users, "users").append(entry)
+        self.save(self.users_toml, users)
+        await self.reload()
+
+    async def remove_user(self, database: str, user: str) -> None:
+        users = self.load(self.users_toml)
+        kept = aot()
+        for item in self.aot(users, "users"):
+            if not (item.get("name") == user and item.get("database") == database):
+                kept.append(item)
+        users["users"] = kept
+        self.save(self.users_toml, users)
+        await self.reload()
+
     async def update_pool_size(self, database: str, user: str, workers: int) -> None:
         """Recalculate and apply pool_size after a worker count change."""
         tenant_pool = self.pool_size_for_workers(workers)

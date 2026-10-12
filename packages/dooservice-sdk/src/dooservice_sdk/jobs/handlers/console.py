@@ -22,6 +22,8 @@ from ...code import CodePublisher
 from ...console import OperatorWorkspace
 from ...console.control import Publish
 from ...console.history import ConversationHistory
+from ...console.production_access import ProductionAccess
+from ...console.read_role import ConsoleReadRole
 from ...environments import odoo_conf
 from ...errors import (
     ConsoleNotAllowedError,
@@ -65,7 +67,8 @@ class ConsoleOpen:
         workspace.resume = args.resume
         workspace.ai_mode = args.ai_mode
         publisher = None if production else self.publisher(ctx, args, environment)
-        target = ctx.consoles.operator_target(args, workspace, remote_url, publisher)
+        access = ProductionAccess(ConsoleReadRole(ctx.sdk.services.pg, ctx.sdk.pgdog), args.session_id, workspace)
+        target = ctx.consoles.operator_target(args, workspace, remote_url, publisher, access if production else None)
         return await ctx.consoles.open(args, target)
 
     @staticmethod

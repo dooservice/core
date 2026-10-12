@@ -133,10 +133,10 @@ class PostgresProvisioning:
     async def drop_role(self, role: str) -> None:
         await self.sql(f"DROP ROLE IF EXISTS {role}")
 
-    async def sql(self, statement: str) -> None:
+    async def sql(self, statement: str, database: str = "postgres") -> None:
         result = await self.docker.run_command(
             POSTGRES_CONTAINER_NAME,
-            ["psql", "-U", POSTGRES_SUPERUSER, "-d", "postgres", "-c", statement],
+            ["psql", "-v", "ON_ERROR_STOP=1", "-U", POSTGRES_SUPERUSER, "-d", database, "-c", statement],
         )
         if result.exit_code != 0:
             raise RuntimeError(f"psql error in {POSTGRES_CONTAINER_NAME}: {result.output.strip()}")

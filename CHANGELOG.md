@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.20.0] — 2026-10-12
+
+### Changed
+- **Una consola en producción lee con un usuario de base de datos propio**
+  (`console/read_role.py`, `console/production_access.py`): el agente lo crea al abrir la
+  sesión, con contraseña nueva, `SELECT` sobre las tablas del entorno y nada más, lo da
+  de alta en PgDog, y lo borra con todo lo concedido al cerrarla. Sin cambios permitidos
+  la base rechaza cualquier escritura, venga de la herramienta que venga; `PGOPTIONS` no
+  bastaba, porque Odoo abre sus transacciones en lectura y escritura explícitamente.
+- **Permitir cambios deja las credenciales del entorno, no solo la hora**
+  (`write-credentials` en el directorio de control, que el contenedor solo puede leer),
+  y el propio agente las retira al vencer el plazo, aunque nadie se lo diga.
+- Odoo 19 borra al arrancar la fila `base.partially_updated_database` de
+  `ir_config_parameter`: el usuario de la consola puede borrar esa fila y ninguna otra,
+  por seguridad por filas en esa tabla, que nunca se aplica a su dueño.
+
+### Added
+- `PgDogConfig.add_user` / `remove_user`; `PostgresProvisioning.sql(database=…)`.
+
 ## [3.19.0] — 2026-10-12
 
 ### Added

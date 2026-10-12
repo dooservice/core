@@ -3,7 +3,10 @@ the AI only when the organization allows it, and for half an hour at most."""
 
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -11,8 +14,8 @@ import pytest
 from dooservice_models import EnvironmentMode, RuntimeState
 from dooservice_sdk.console import ConsoleSession
 from dooservice_sdk.console.control import ControlAction, ControlServer
+from dooservice_sdk.console.production_access import ProductionAccess
 from dooservice_sdk.console.sidecar import OperatorSidecar
-from dooservice_sdk.console.target import OperatorTarget
 from dooservice_sdk.errors import ConsoleNotAllowedError
 from dooservice_sdk.jobs.handlers.console import ConsoleOpen
 
@@ -47,14 +50,47 @@ def test_a_production_session_is_shorter() -> None:
     assert session(False).max_seconds > 1800
 
 
-def test_changes_are_allowed_until_a_moment_written_whole(tmp_path: Path) -> None:
-    target = OperatorTarget(None, "s1", None, workspace(None), None, tmp_path, None, None)  # type: ignore[arg-type]
+class FakeReadRole:
+    def __init__(self) -> None:
+        self.dropped: list[str] = []
 
-    target.allow_changes(1_900_000_000)
+    async def create(self, session_id: str, database: str) -> tuple[str, str]:
+        return "console_ro_s1", "read-password"
 
-    assert (tmp_path / "changes-until").read_text() == "1900000000\n"
-    assert not (tmp_path / "changes-until.partial").exists()
-    assert oct((tmp_path / "changes-until").stat().st_mode)[-3:] == "644"
+    async def drop(self, session_id: str, database: str) -> None:
+        self.dropped.append(session_id)
+
+
+async def test_the_container_knows_only_the_read_role_until_changes_are_allowed(tmp_path: Path) -> None:
+    production = workspace(None)
+    production.stage = "production"
+    role = FakeReadRole()
+    access = ProductionAccess(role, "s1", production)  # type: ignore[arg-type]
+
+    await access.open()
+    assert (production.database_user, production.database_password) == ("console_ro_s1", "read-password")
+    assert not (tmp_path / "write-credentials").exists()
+
+    access.allow(tmp_path, time.time() + 600)
+    credentials = json.loads((tmp_path / "write-credentials").read_text())
+    assert (credentials["user"], credentials["password"]) == ("u", "p")
+    assert oct((tmp_path / "write-credentials").stat().st_mode)[-3:] == "600"
+
+    access.allow(tmp_path, 0)
+    assert not (tmp_path / "write-credentials").exists()
+    assert not (tmp_path / "changes-until").exists()
+
+    await access.close(tmp_path)
+    assert role.dropped == ["s1"]
+
+
+async def test_the_write_credentials_go_by_themselves_when_the_time_is_up(tmp_path: Path) -> None:
+    access = ProductionAccess(FakeReadRole(), "s1", workspace(None))  # type: ignore[arg-type]
+
+    access.allow(tmp_path, time.time() + 0.05)
+    await asyncio.sleep(0.1)
+
+    assert not (tmp_path / "write-credentials").exists()
 
 
 async def test_what_a_production_session_runs_is_recorded(tmp_path: Path) -> None:

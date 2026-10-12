@@ -27,6 +27,7 @@ from .control import ControlServer, Publish
 from .history import ConversationHistory
 from .holds import EnvironmentHolds
 from .images import OperatorImages
+from .production_access import ProductionAccess
 from .session import ConsoleSession, EndReason
 from .sidecar import (
     LABEL_CONSOLE_ADDONS,
@@ -87,6 +88,7 @@ class ConsoleManager:
         workspace: OperatorWorkspace,
         remote_url: str | None,
         publish: Publish | None = None,
+        production: ProductionAccess | None = None,
     ) -> OperatorTarget:
         control_dir = self.sessions_dir() / args.session_id
         control = ControlServer(
@@ -100,6 +102,7 @@ class ConsoleManager:
         )
         return OperatorTarget(
             self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
+            production,
         )
 
     def recorder(self, session_id: str):

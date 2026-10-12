@@ -17,11 +17,11 @@ from dooservice_protocol import ConsoleTool
 
 from .control import ControlServer
 from .holds import EnvironmentHolds
+from .production_access import ProductionAccess
 from .sidecar import OperatorSidecar, OperatorWorkspace
 from .working_copy import WorkingCopyGuard
 
 log = logging.getLogger(__name__)
-CHANGES_UNTIL_FILE = "changes-until"
 
 
 class OperatorTarget:
@@ -37,6 +37,7 @@ class OperatorTarget:
         control_dir: Path,
         control:     ControlServer,
         holds:       EnvironmentHolds,
+        production:  ProductionAccess | None = None,
     ) -> None:
         self.docker      = docker
         self.session_id  = session_id
@@ -46,6 +47,7 @@ class OperatorTarget:
         self.control_dir = control_dir
         self.control     = control
         self.holds       = holds
+        self.production  = production
         self.sidecar     = OperatorSidecar(docker, session_id, control_dir)
         self.guard       = WorkingCopyGuard(Path(workspace.addons_dir)) if workspace.addons_dir else None
 
@@ -56,17 +58,15 @@ class OperatorTarget:
             await self.holds.acquire(
                 self.workspace.environment_id, self.session_id, lambda: asyncio.to_thread(guard.lend),
             )
+        if self.production is not None:
+            await self.production.open()
         await self.control.start()
         return await self.sidecar.start(self.workspace, self.remote_url)
 
     def allow_changes(self, until: float) -> None:
-        """Until when the session may change its database, in the file its tools read;
-        written whole, then moved into place, so they never read half of it."""
-        written = self.control_dir / CHANGES_UNTIL_FILE
-        partial = written.with_suffix(".partial")
-        partial.write_text(f"{until:.0f}\n")
-        partial.chmod(0o644)
-        partial.replace(written)
+        """Only a production session takes changes; any other already has them."""
+        if self.production is not None:
+            self.production.allow(self.control_dir, until)
 
     def command(self) -> list[str]:
         match self.tool:
@@ -95,6 +95,8 @@ class OperatorTarget:
             await self.control.stop()
         except Exception:
             log.warning("Console %s: could not close its socket", self.session_id, exc_info=True)
+        if self.production is not None:
+            await self.production.close(self.control_dir)
         shutil.rmtree(self.control_dir, ignore_errors=True)
         if removed:
             await self.holds.release(self.workspace.environment_id, self.session_id, self.reclaim)
