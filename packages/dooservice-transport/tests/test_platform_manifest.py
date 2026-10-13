@@ -37,13 +37,6 @@ def test_an_old_agent_ignores_what_it_does_not_know() -> None:
     assert old.canary == ["agent-1"]
 
 
-def test_the_internal_servers_are_named_before_the_ring_reaches_them() -> None:
-    manifest = ReleaseManifest(version="1.88.0", binaries=BINARIES, ring=Ring.INTERNAL, internal_servers=["agent-1"])
-    decoded = msgspec.json.decode(msgspec.json.encode(manifest), type=ReleaseManifest)
-    assert decoded.internal_servers == ["agent-1"]
-    assert not decoded.reaches("agent-1")
-
-
 def test_early_servers_get_it_only_once_the_ring_says_so() -> None:
     manifest = ReleaseManifest(version="1.88.0", binaries=BINARIES, ring=Ring.CANARY)
     assert not manifest.reaches("customer", early_member=True)
@@ -53,7 +46,7 @@ def test_early_servers_get_it_only_once_the_ring_says_so() -> None:
 
 
 def test_rings_go_in_order_and_stop_at_everybody() -> None:
-    assert Ring.INTERNAL.next() is Ring.CANARY
+    assert Ring.CANARY.next() is Ring.EARLY
     assert Ring.EARLY.next() is Ring.ALL
     assert Ring.ALL.next() is Ring.ALL
     assert Ring.EARLY.includes(Ring.CANARY)
@@ -78,7 +71,7 @@ def test_a_manifest_carries_the_notes_of_its_releases() -> None:
 
 
 def test_each_ring_keeps_a_platform_its_hours() -> None:
-    assert [ring.minimum_hours for ring in Ring] == [2, 24, 48, 0]
+    assert [ring.minimum_hours for ring in Ring] == [24, 48, 0]
 
 
 def test_a_platform_says_when_it_was_made_whichever_way_it_is_named() -> None:

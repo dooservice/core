@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.22.0] — 2026-10-13
+
+### Removed
+- **`ReleaseManifest.internal_servers`**: solo servía para que el panel mostrara la etapa de
+  cada servidor, y esa tarjeta ya no existe. `canary` sigue: es lo que dice a un servidor
+  nombrado que la plataforma ya le llegó.
+- **El anillo `internal`** (`Ring.INTERNAL`): ninguna plataforma lo usa desde que el primer
+  anillo es `canary`. Un manifiesto firmado con ese anillo ya no se puede leer.
+
 ## [3.21.0] — 2026-10-13
 
 ### Changed

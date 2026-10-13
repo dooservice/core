@@ -4,10 +4,10 @@ An image is named by its digest, never by its tag: a tag is a pointer anybody wi
 rights can move, and moving one has changed what servers ran without anybody deciding it.
 The tag stays beside the digest only so that a person can tell what it is.
 
-The rings are how far a platform has gone. `internal` and `canary` are servers named by
-id, `early` the servers whose owners asked to go first, and `all` everybody else, by the
-share in `rollout_percent`. A platform spends at least `minimum_hours` in a ring before the
-hourly rollout moves it on, if nothing went wrong there.
+The rings are how far a platform has gone. `canary` are servers named by id, `early` the
+servers whose owners asked to go first, and `all` everybody else, by the share in
+`rollout_percent`. A platform spends at least `minimum_hours` in a ring before the hourly
+rollout moves it on, if nothing went wrong there.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ import msgspec
 
 
 class Ring(StrEnum):
-    INTERNAL = "internal"
     CANARY = "canary"
     EARLY = "early"
     ALL = "all"
@@ -40,7 +39,7 @@ class Ring(StrEnum):
         return RING_MINIMUM_HOURS[self]
 
 
-RING_MINIMUM_HOURS = {Ring.INTERNAL: 2, Ring.CANARY: 24, Ring.EARLY: 48, Ring.ALL: 0}
+RING_MINIMUM_HOURS = {Ring.CANARY: 24, Ring.EARLY: 48, Ring.ALL: 0}
 
 
 class PinnedImage(msgspec.Struct, frozen=True):

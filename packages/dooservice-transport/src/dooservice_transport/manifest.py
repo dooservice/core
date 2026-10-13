@@ -52,10 +52,8 @@ class ReleaseManifest(msgspec.Struct):
     `min_version` is the oldest agent still allowed to work: below it, a server updates
     at once whatever its settings, and the orchestrator sends it nothing else. `urgent`
     skips the server's maintenance window. `canary` lists the servers the platform has
-    reached by name, `internal_servers` all those named for the internal and canary rings
-    whichever ring it is in, so the panel can tell their stage, `early` whether it has
-    reached the servers that asked to go first, and `rollout_percent` the share of
-    everybody else.
+    reached by name, `early` whether it has reached the servers that asked to go first, and
+    `rollout_percent` the share of everybody else.
 
     `companions` are the binaries that travel with this agent, by name — `gitd` — and
     `images` what the server's containers run; both are trusted through this document.
@@ -76,7 +74,6 @@ class ReleaseManifest(msgspec.Struct):
     urgent: bool = False
     rollout_percent: int = 0
     canary: list[str] = msgspec.field(default_factory=list)
-    internal_servers: list[str] = msgspec.field(default_factory=list)
     published_at: str = ""
     platform: str = ""
     platform_at: str = ""
