@@ -1,17 +1,21 @@
 """The customer's own repository, cloned and moved about through gitd.
 
-A failure to read names the repository and the key it was read with.
+A failure to read names the repository and the key it was read with. Any other failure
+names the repository it was about and what git said, as gitd reported it: blaming the
+key for a submodule git could not fetch sends whoever reads it to the wrong place.
 """
 
 from __future__ import annotations
 
 import msgspec
 
-from ...errors import CommitNotFoundError, GitdFailure, RepositoryNotReadError
+from ...errors import CommitNotFoundError, GitdFailure, GitError, RepositoryNotReadError
 from ...repo import Repo
 from ..layout import Layout
 from .credentials import KEYS_ONLY, GitdCredentials, Reading
 from .workspaces import GitdWorkspaces
+
+ACCESS_REASONS = frozenset({"REASON_AUTH_REQUIRED", "REASON_AUTH_REFUSED", "REASON_NOT_FOUND"})
 
 
 class Fetched(msgspec.Struct):
@@ -76,7 +80,9 @@ class GitdFetch:
                 raise CommitNotFoundError(commit_sha) from failure
             raise
 
-    def not_read(self, project_name: str, url: str, failure: GitdFailure) -> RepositoryNotReadError:
+    def not_read(self, project_name: str, url: str, failure: GitdFailure) -> GitError:
+        if failure.reason not in ACCESS_REASONS:
+            return failure
         return RepositoryNotReadError(url, str(self.layout.project_key_path(project_name)), failure.said)
 
 

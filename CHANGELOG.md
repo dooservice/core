@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.22.1] — 2026-10-13
+
+### Fixed
+- **Un fallo que no es de acceso ya no culpa a la clave del proyecto.** `GitdFetch` solo
+  responde «could not read … with the key at …» (`RepositoryNotReadError`) cuando gitd dice
+  que el acceso falló (`REASON_AUTH_REQUIRED`, `REASON_AUTH_REFUSED`, `REASON_NOT_FOUND`).
+  Cualquier otro fallo llega como gitd lo reportó: el repositorio y lo que git dijo. Un
+  submódulo que git no pudo traer salía como si la clave del repositorio principal no
+  sirviera.
+
 ## [3.22.0] — 2026-10-13
 
 ### Removed
