@@ -29,10 +29,17 @@ from .service import BackupService
 
 ROOM_NEEDED = 3
 WORK_DIR = "/work"
+#: The one error every dump made by the pg_dump of the Odoo images (18) gives on the
+#: platform's PostgreSQL (16): a `SET` of a setting 16 does not have. Odoo's own restore
+#: goes past it, as `psql` does without ON_ERROR_STOP, so it says nothing about the backup.
+HARMLESS = 'unrecognized configuration parameter "transaction_timeout"'
+SHOWN_ERRORS = 3
 SCRIPT = (
     "dropdb --if-exists {name} && createdb {name} && "
     "psql -q -d {name} -f /work/dump.sql 2> /work/errors.txt > /dev/null; "
-    "echo errors=$(grep -c 'ERROR:' /work/errors.txt); "
+    "grep -F 'ERROR:' /work/errors.txt | grep -vF '{harmless}' > /work/failed.txt; "
+    "echo errors=$(wc -l < /work/failed.txt); "
+    "head -n {shown} /work/failed.txt | sed 's/^/error: /'; "
     "psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
     "where table_schema = 'public'\"; "
     "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
@@ -79,7 +86,7 @@ class BackupVerification:
         name = f"verify_{uuid.uuid4().hex[:12]}"
         result = await self.backups.docker.run_ephemeral(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
-            command=["sh", "-c", SCRIPT.format(name=name)],
+            command=["sh", "-c", SCRIPT.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],
             env={
                 "PGHOST": POSTGRES_CONTAINER_NAME,
                 "PGUSER": POSTGRES_SUPERUSER,
@@ -93,7 +100,7 @@ class BackupVerification:
         verdict.tables = figures.get("tables", 0)
         verdict.users = figures.get("users", 0)
         verdict.ok = verdict.errors == 0 and verdict.tables > 0 and verdict.users > 0
-        verdict.detail = "" if verdict.ok else result.output.strip()[-500:]
+        verdict.detail = "" if verdict.ok else self.why(result.output)
 
     @staticmethod
     def figures(output: str) -> dict[str, int]:
@@ -103,3 +110,9 @@ class BackupVerification:
             if key in ("errors", "tables", "users") and value.strip().isdigit():
                 found[key] = int(value)
         return found
+
+    @staticmethod
+    def why(output: str) -> str:
+        """What made it fail: the errors the restore gave, or the end of what it said."""
+        errors = [line.removeprefix("error: ") for line in output.splitlines() if line.startswith("error: ")]
+        return ("\n".join(errors) or output.strip())[-500:]

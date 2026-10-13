@@ -49,12 +49,15 @@ def test_a_restore_test_reads_its_figures() -> None:
 
 
 class Ephemeral:
-    def __init__(self) -> None:
+    def __init__(self, output: str = "errors=0\ntables=812\nusers=14\n") -> None:
         self.env: dict[str, str] = {}
+        self.command: list[str] = []
+        self.output = output
 
     async def run_ephemeral(self, **options) -> SimpleNamespace:
         self.env = options["env"]
-        return SimpleNamespace(output="errors=0\ntables=812\nusers=14\n")
+        self.command = options["command"]
+        return SimpleNamespace(output=self.output)
 
 
 async def test_a_restore_test_signs_in_as_the_platform_superuser(tmp_path: Path) -> None:
@@ -111,3 +114,28 @@ async def test_a_development_pre_deploy_stays_on_the_server(db) -> None:
 
     assert backups.created[0]["offsite"] is False
     assert backups.created[0]["source"] == BackupSource.PRE_DEPLOY
+
+
+def verification(docker: Ephemeral) -> BackupVerification:
+    backups = SimpleNamespace(docker=docker, pins=SimpleNamespace(infrastructure=lambda _name, image: image))
+    return BackupVerification(cast("BackupService", backups), "secret")
+
+
+async def test_the_setting_newer_dumps_carry_does_not_fail_a_restore_test(tmp_path: Path) -> None:
+    """pg_dump 18 writes `SET transaction_timeout`, which PostgreSQL 16 refuses; every
+    restore test failed on that one line while the restore itself was whole."""
+    docker = Ephemeral()
+
+    await verification(docker).load(tmp_path, Verdict(backup_id="b"))
+
+    assert 'grep -vF \'unrecognized configuration parameter "transaction_timeout"\'' in docker.command[-1]
+
+
+async def test_a_failed_restore_test_says_which_errors_it_had(tmp_path: Path) -> None:
+    output = "errors=1\nerror: psql:/work/dump.sql:90: ERROR:  relation \"x\" does not exist\ntables=5\nusers=1\n"
+    found = Verdict(backup_id="b")
+
+    await verification(Ephemeral(output)).load(tmp_path, found)
+
+    assert not found.ok
+    assert found.detail == 'psql:/work/dump.sql:90: ERROR:  relation "x" does not exist'

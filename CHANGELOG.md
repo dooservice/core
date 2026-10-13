@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.22.2] — 2026-10-13
+
+### Fixed
+- **La prueba de restauración ya no falla en copias sanas.** El `pg_dump` de las imágenes
+  de Odoo es el 18 y escribe `SET transaction_timeout = 0;`, un ajuste que el PostgreSQL 16
+  de la plataforma no tiene: esa línea da un error y todo lo demás se restaura. La prueba
+  contaba ese error y marcaba fallida cada copia, aunque la restauración real de Odoo
+  pasa por encima de él (`psql` sin `ON_ERROR_STOP`). Ahora no lo cuenta, y cualquier otro
+  error queda en el detalle de la prueba con su texto, hasta tres.
+
 ## [3.22.1] — 2026-10-13
 
 ### Fixed
