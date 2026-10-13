@@ -199,7 +199,7 @@ class ProjectCreateArgs(msgspec.Struct):
     name:           str
     has_repository: bool       = False
     repo_full_name: str | None = None
-    odoo_version:   str        = "19.0"
+    odoo_version:   str        = ""
     timezone:       str        = "UTC"
     language:       str        = "en_US"
 

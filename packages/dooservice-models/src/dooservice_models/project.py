@@ -18,7 +18,7 @@ class Project(msgspec.Struct):
     has_repository: bool
     created_at:     datetime
     updated_at:     datetime
-    odoo_version:   str        = "19.0"
+    odoo_version:   str        = ""
     timezone:       str        = "UTC"
     language:       str        = "en_US"
     repo_full_name: str | None = None

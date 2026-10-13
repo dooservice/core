@@ -8,6 +8,7 @@ from uuid import UUID
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_models import (
+    OdooVersionMissingError,
     Project,
     ProjectHasEnvironmentsError,
     ProjectNameAlreadyExistsError,
@@ -26,11 +27,13 @@ class ProjectService:
         *,
         has_repository: bool       = False,
         repo_full_name: str | None = None,
-        odoo_version:   str        = "19.0",
+        odoo_version:   str,
         timezone:       str        = "UTC",
         language:       str        = "en_US",
     ) -> Project:
         ensure_valid_name(name)
+        if not odoo_version:
+            raise OdooVersionMissingError(name)
         now = datetime.now(UTC)
         return Project(
             id=uuid.uuid4(),
@@ -50,7 +53,7 @@ class ProjectService:
         *,
         has_repository: bool       = False,
         repo_full_name: str | None = None,
-        odoo_version:   str        = "19.0",
+        odoo_version:   str,
         timezone:       str        = "UTC",
         language:       str        = "en_US",
     ) -> Project:

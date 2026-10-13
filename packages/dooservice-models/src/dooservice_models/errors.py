@@ -33,6 +33,13 @@ class ProjectNameAlreadyExistsError(ConflictError):
         super().__init__(f"project '{name}' already exists" if name else "project already exists")
 
 
+class OdooVersionMissingError(ValueError):
+    """A project is always made for one Odoo version: there is no version to assume."""
+
+    def __init__(self, project: str) -> None:
+        super().__init__(f"project {project} was asked for without an Odoo version")
+
+
 class InvalidNameError(ValueError):
     """A project or environment name that would not be one folder under its parent."""
 

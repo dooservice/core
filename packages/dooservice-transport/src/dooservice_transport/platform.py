@@ -60,11 +60,27 @@ class PinnedImage(msgspec.Struct, frozen=True):
 
 class PlatformImages(msgspec.Struct):
     """`infrastructure` by component — `postgres`, `pgdog`, `traefik` — and the Odoo and
-    console images by Odoo version, of which a server only fetches the ones it uses."""
+    console images by Odoo version, of which a server only fetches the ones it uses.
+
+    The Odoo versions are the keys of `odoo`: a version exists on the platform once it has
+    an image here, and nowhere else says which ones there are. `preview` lists those Odoo
+    has not released yet, built to try them out.
+    """
 
     infrastructure: dict[str, PinnedImage] = msgspec.field(default_factory=dict)
     odoo: dict[str, PinnedImage] = msgspec.field(default_factory=dict)
     operator: dict[str, PinnedImage] = msgspec.field(default_factory=dict)
+    preview: list[str] = msgspec.field(default_factory=list)
+
+    @property
+    def odoo_versions(self) -> list[str]:
+        """Newest first, by number: 20.0 before 19.0, and 100.0 after both."""
+        return sorted(self.odoo, key=lambda version: tuple(int(part) for part in version.split(".") if part.isdigit()), reverse=True)
+
+    @property
+    def latest_odoo(self) -> str:
+        """The newest version Odoo has released, or nothing before the first platform."""
+        return next((version for version in self.odoo_versions if version not in self.preview), "")
 
     @property
     def empty(self) -> bool:

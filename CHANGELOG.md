@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.21.0] — 2026-10-13
+
+### Changed
+- **Las versiones de Odoo salen de la plataforma.** `PlatformImages.odoo_versions` son las
+  claves de `odoo`, de la más nueva a la más vieja, y `latest_odoo` la más nueva que Odoo
+  ya lanzó; `PlatformImages.preview` lista las que aún no, construidas para probarlas. Una
+  versión existe en cuanto tiene imagen en el manifiesto: ningún otro sitio la escribe.
+- **Ninguna versión de Odoo se da por supuesta.** `ProjectCreateArgs.odoo_version`,
+  `Project.odoo_version` y `Environment.odoo_version` pasan de `"19.0"` a vacío, y
+  `ProjectService.build_project` / `create` la exigen: sin ella responden
+  `OdooVersionMissingError`. La columna de la base del agente no cambia: siempre se
+  escribe la versión recibida.
+
 ## [3.20.0] — 2026-10-12
 
 ### Changed

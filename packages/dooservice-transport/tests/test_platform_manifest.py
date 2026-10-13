@@ -96,3 +96,11 @@ def test_an_agent_reads_a_manifest_with_fields_it_does_not_know() -> None:
     document = b'{"version": "1.0.0", "binaries": {}, "platform": "2026.10.3", "a_field_from_later": true}'
 
     assert msgspec.json.decode(document, type=ReleaseManifest).platform == "2026.10.3"
+
+
+def test_the_odoo_versions_are_the_ones_with_an_image_newest_first() -> None:
+    image = PinnedImage(repository="ghcr.io/dooservice/dooservice-odoo", tag="20.0", digest="sha256:" + "0" * 64)
+    images = PlatformImages(odoo=dict.fromkeys(("9.0", "19.0", "20.0", "21.0"), image), preview=["21.0"])
+    assert images.odoo_versions == ["21.0", "20.0", "19.0", "9.0"]
+    assert images.latest_odoo == "20.0"
+    assert PlatformImages().latest_odoo == ""
