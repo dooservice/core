@@ -54,9 +54,7 @@ class ProvisionSupport:
         return env
 
     @staticmethod
-    async def clone_repo(
-        ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None
-    ) -> dict:
+    async def clone_repo(ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None) -> dict:
         """Clone the project's repository; no branch means the repository's default one.
 
         Each repository is read with what the job says opens it: the account's token for
@@ -64,13 +62,13 @@ class ProvisionSupport:
         back is what the job reports: the submodules nobody could read, and every one of
         them as it is on disk now.
         """
-        project  = await ProjectRepository.get_by_id(env.project_id)
+        project = await ProjectRepository.get_by_id(env.project_id)
         if not repo_full_name:
             raise RepositoryNotLinkedError(project.name)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
-        backend  = await ctx.sdk.git.backend()
-        result   = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", ctx.reading())
+        backend = await ctx.sdk.git.backend()
+        result = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", ctx.reading())
         env.branch = branch
         env.commit = result.commit
         odoo_conf.write(
@@ -91,7 +89,7 @@ class EnvProvision:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvProvisionArgs)
         await ctx.progress("Preparing configuration", 0)
-        env  = await ctx.sdk.environments.prepare_environment(
+        env = await ctx.sdk.environments.prepare_environment(
             args.project_name,
             EnvironmentMode(args.mode),
             environment_id=args.environment_id,
@@ -192,10 +190,10 @@ class EnvRebuild:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, EnvRebuildArgs)
+        args = msgspec.convert(ctx.args, EnvRebuildArgs)
         env_id = UUID(args.environment_id)
 
-        env     = await EnvironmentRepository.get(env_id)
+        env = await EnvironmentRepository.get(env_id)
         project = await ProjectRepository.get_by_id(env.project_id)
         await EnvironmentRepository.update_runtime_state(env.id, RuntimeState.PROVISIONING)
         try:
@@ -244,16 +242,16 @@ class EnvRebuild:
         code: dict = {}
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
-            env_root   = ctx.sdk.config.projects_dir / project.name / env.name
-            backend    = await ctx.sdk.git.backend()
-            result     = await backend.fetch.pull(project.name, env.name, env.branch or "", ctx.reading())
+            env_root = ctx.sdk.config.projects_dir / project.name / env.name
+            backend = await ctx.sdk.git.backend()
+            result = await backend.fetch.pull(project.name, env.name, env.branch or "", ctx.reading())
             env.commit = result.commit
             odoo_conf.write(
-            env_root / "config" / "odoo.conf",
-            env,
-            addons.scan_environment(env_root),
-            ctx.sdk.config.pgdog.default_pool_size,
-        )
+                env_root / "config" / "odoo.conf",
+                env,
+                addons.scan_environment(env_root),
+                ctx.sdk.config.pgdog.default_pool_size,
+            )
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
             code = {
                 "pending_submodules": result.pending_submodules,
@@ -272,14 +270,14 @@ class EnvRebuild:
 class EnvStart:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvStartArgs)
-        env  = await ctx.sdk.environments.start(UUID(args.environment_id))
+        env = await ctx.sdk.environments.start(UUID(args.environment_id))
         return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}
 
 
 class EnvStop:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvStopArgs)
-        env  = await ctx.sdk.environments.stop(UUID(args.environment_id))
+        env = await ctx.sdk.environments.stop(UUID(args.environment_id))
         return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}
 
 
@@ -289,7 +287,7 @@ class EnvDelete:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, EnvDeleteArgs)
+        args = msgspec.convert(ctx.args, EnvDeleteArgs)
         env_id = UUID(args.environment_id)
         if ctx.scheduler is not None:
             ctx.scheduler.unregister(env_id)
@@ -306,9 +304,9 @@ class EnvDelete:
 
 class WorkersUpdate:
     async def run(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, WorkersUpdateArgs)
+        args = msgspec.convert(ctx.args, WorkersUpdateArgs)
         env_id = UUID(args.environment_id)
-        env    = await EnvironmentRepository.get(env_id)
+        env = await EnvironmentRepository.get(env_id)
         env.config.base_workers = args.workers
         await EnvironmentRepository.update_config(env_id, env.config)
         await ctx.sdk.environments.update_pooler_workers(env)
@@ -318,9 +316,9 @@ class WorkersUpdate:
 
 class BackupPolicyUpdate:
     async def run(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, BackupPolicyUpdateArgs)
+        args = msgspec.convert(ctx.args, BackupPolicyUpdateArgs)
         env_id = UUID(args.environment_id)
-        env    = await EnvironmentRepository.get(env_id)
+        env = await EnvironmentRepository.get(env_id)
         env.config.auto_backup_enabled = args.auto_backup_enabled
         await EnvironmentRepository.update_config(env_id, env.config)
         return {"auto_backup_enabled": env.config.auto_backup_enabled}

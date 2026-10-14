@@ -3,6 +3,34 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.23.0] — 2026-10-14
+
+### Security
+- **La contraseña del superusuario de PostgreSQL ya no tiene un valor por defecto
+  conocido.** Si la configuración del agente no nombra una, el servidor genera una
+  aleatoria (`secrets.token_hex(32)`) la primera vez que la necesita, la guarda en
+  `{data_dir}/secrets/postgres-superuser` (0600) y usa siempre esa. Nadie tiene que
+  escribirla y dos servidores nunca comparten la misma. La que trae la configuración
+  sigue mandando.
+
+### Changed
+- **El agente escucha a través de protocolos pequeños** (`dooservice_transport.inboxes`,
+  `dooservice_sdk.console.bus`): lo que usa de NATS, nada más. `AgentTransport.listen()`
+  recibe la conexión y el stream.
+- `CutOffJobs` recibe el deshacer del entorno en vez del SDK entero; `PostgresMajor` y
+  `ReadRefusal` son clases propias.
+- `DockerClient.run_command` dice qué pasó cuando un comando termina sin código de salida
+  (`CommandGaveNoResultError`) en vez de suponerlo.
+- Tipos propios para `nkeys` y para lo que el puente usa de Odoo (`typings/`).
+- **Cero avisos de lint, tipos y formato**, sin un solo `noqa`, `type: ignore`,
+  `pyright: ignore` ni `cast`; los tests usan las clases reales con lo justo sustituido.
+  `make check` ejecuta lint, formato, tipos y tests; el CI de cada push y el del release
+  ejecutan exactamente eso.
+
+### Removed
+- `DEFAULT_PG_SUPERUSER_PASSWORD`, excepciones de ruff copiadas de otro proyecto y los
+  separadores de sección.
+
 ## [3.22.2] — 2026-10-13
 
 ### Fixed

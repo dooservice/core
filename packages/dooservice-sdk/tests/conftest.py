@@ -25,7 +25,7 @@ ODOO_IMAGE = "odoo:19"
 POSTGRES_IMAGE = "postgres:17-alpine"
 DATABASE = "bridgetest"
 DB_USER = "odoo"
-DB_PASSWORD = "odoo"  # noqa: S105
+DB_PASSWORD = "odoo"
 INSTALL_TIMEOUT_SECONDS = 900
 
 CONFIG = """[options]
@@ -75,10 +75,8 @@ class Odoo19:
 
     def write_config(self) -> None:
         conf = self.config_dir / "odoo.conf"
-        conf.write_text(
-            CONFIG.format(host=self.postgres, user=DB_USER, password=DB_PASSWORD, database=DATABASE)
-        )
-        os.chmod(self.config_dir, 0o755)  # noqa: S103
+        conf.write_text(CONFIG.format(host=self.postgres, user=DB_USER, password=DB_PASSWORD, database=DATABASE))
+        os.chmod(self.config_dir, 0o755)
         os.chmod(conf, 0o644)
 
     async def install_base(self) -> None:
@@ -121,7 +119,6 @@ class Odoo19:
                 await self.docker.remove_container(name, force=True)
         with suppress(Exception):
             await self.docker.remove_network(self.network)
-
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")

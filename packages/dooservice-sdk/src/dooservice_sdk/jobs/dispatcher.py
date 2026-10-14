@@ -5,6 +5,7 @@ import logging
 import time
 
 from ..console import ConsoleManager
+from ..environments.rollback import EnvironmentRollback
 from ..sdk import DooServiceSDK
 from .context import JobContext
 from .errors import UnknownJobKindError
@@ -15,9 +16,9 @@ from .scheduler import BackupSchedulerProtocol
 
 log = logging.getLogger(__name__)
 
-ReportProgressFn  = Callable[[str, str, int], Awaitable[None]]
+ReportProgressFn = Callable[[str, str, int], Awaitable[None]]
 ReportCompletedFn = Callable[[str, dict], Awaitable[None]]
-ReportFailedFn    = Callable[[str, str], Awaitable[None]]
+ReportFailedFn = Callable[[str, str], Awaitable[None]]
 
 
 async def noop_progress(stage: str, pct: int) -> None:
@@ -27,20 +28,20 @@ async def noop_progress(stage: str, pct: int) -> None:
 class WorkflowDispatcher:
     def __init__(
         self,
-        sdk:       DooServiceSDK,
+        sdk: DooServiceSDK,
         scheduler: BackupSchedulerProtocol | None = None,
-        consoles:  ConsoleManager | None = None,
+        consoles: ConsoleManager | None = None,
     ) -> None:
-        self.sdk       = sdk
+        self.sdk = sdk
         self.scheduler = scheduler
-        self.consoles  = consoles
-        self.journal   = JobJournal(sdk.config.data_dir)
-        self.running:  dict[str, str] = {}
+        self.consoles = consoles
+        self.journal = JobJournal(sdk.config.data_dir)
+        self.running: dict[str, str] = {}
         self.on_change: Callable[[], None] = lambda: None
 
     async def settle_cut_off(self, on_completed: ReportCompletedFn, on_failed: ReportFailedFn) -> None:
         """Report, and roll back, the jobs the previous run of this agent never ended."""
-        await CutOffJobs(self.sdk, self.journal).settle(on_completed, on_failed)
+        await CutOffJobs(EnvironmentRollback(self.sdk.environments), self.journal).settle(on_completed, on_failed)
 
     async def handle_sync(self, kind: str, args: dict) -> dict:
         handler_class = JOBS.get(kind)
@@ -57,12 +58,12 @@ class WorkflowDispatcher:
 
     async def run(
         self,
-        job_id:           str,
-        kind:             str,
-        args:             dict,
-        on_progress:      ReportProgressFn,
-        on_completed:     ReportCompletedFn,
-        on_failed:        ReportFailedFn,
+        job_id: str,
+        kind: str,
+        args: dict,
+        on_progress: ReportProgressFn,
+        on_completed: ReportCompletedFn,
+        on_failed: ReportFailedFn,
     ) -> None:
         handler_class = JOBS.get(kind)
         if handler_class is None:
@@ -72,7 +73,8 @@ class WorkflowDispatcher:
 
         async def progress(stage: str, pct: int) -> None:
             await on_progress(job_id, stage, pct)
-        ctx        = JobContext(
+
+        ctx = JobContext(
             args=args,
             sdk=self.sdk,
             progress=progress,

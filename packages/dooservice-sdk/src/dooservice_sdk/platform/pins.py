@@ -62,8 +62,11 @@ class ImagePins:
         images stay one platform more, to go back to; anything else replaced goes at once."""
         document = self.document
         retiring, replaced, dropped = list(document.retired), [], []
-        for held, given in ((document.infrastructure, images.infrastructure),
-                            (document.odoo, images.odoo), (document.operator, images.operator)):
+        for held, given in (
+            (document.infrastructure, images.infrastructure),
+            (document.odoo, images.odoo),
+            (document.operator, images.operator),
+        ):
             for key, image in given.items():
                 record = held.get(key)
                 kept = record is not None and record.image.digest == image.digest
@@ -73,9 +76,13 @@ class ImagePins:
         document.platform = platform
         document.retired = replaced or document.retired
         self.save()
-        unpinned = [*(f"{ODOO_IMAGE}:{version}" for version in document.odoo),
-                    *(f"{OPERATOR_IMAGE}:{version}" for version in document.operator),
-                    POSTGRES_IMAGE, PGDOG_IMAGE, TRAEFIK_UNPINNED]
+        unpinned = [
+            *(f"{ODOO_IMAGE}:{version}" for version in document.odoo),
+            *(f"{OPERATOR_IMAGE}:{version}" for version in document.operator),
+            POSTGRES_IMAGE,
+            PGDOG_IMAGE,
+            TRAEFIK_UNPINNED,
+        ]
         going = [*(retiring if replaced else []), *dropped, *unpinned]
         return [name for name in going if name not in document.aliases()]
 

@@ -106,8 +106,7 @@ class OdooRoutingLabels:
             # expires, which is exactly what somebody waiting for a notification cannot wait
             # for.
             labels[
-                f"traefik.http.services.{self.longpolling_service}"
-                ".loadbalancer.responseForwarding.flushInterval"
+                f"traefik.http.services.{self.longpolling_service}.loadbalancer.responseForwarding.flushInterval"
             ] = "1ms"
         return labels
 

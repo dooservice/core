@@ -36,12 +36,12 @@ class EnvRollback:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args       = msgspec.convert(ctx.args, EnvRollbackArgs)
-        env_id     = UUID(args.environment_id)
-        env        = await EnvironmentRepository.get(env_id)
-        project    = await ProjectRepository.get_by_id(env.project_id)
+        args = msgspec.convert(ctx.args, EnvRollbackArgs)
+        env_id = UUID(args.environment_id)
+        env = await EnvironmentRepository.get(env_id)
+        project = await ProjectRepository.get_by_id(env.project_id)
         deployment = await DeploymentRepository.get_revision(env_id, args.revision)
-        backup     = await self.backup_of(deployment)
+        backup = await self.backup_of(deployment)
 
         await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.PROVISIONING)
         try:
@@ -52,14 +52,15 @@ class EnvRollback:
             await ctx.progress("Stopping container", 50)
             if env.container_id:
                 await ctx.sdk.docker.stop_container(
-                    env.container_id, timeout=CONTAINER_STOP_TIMEOUT_SECONDS,
+                    env.container_id,
+                    timeout=CONTAINER_STOP_TIMEOUT_SECONDS,
                 )
 
             if deployment.commit_before is not None and env.has_repository:
                 await ctx.progress("Reverting code", 60)
-                env_root        = ctx.sdk.config.projects_dir / project.name / env.name
+                env_root = ctx.sdk.config.projects_dir / project.name / env.name
                 restored_config = msgspec.convert(deployment.config_snapshot, EnvironmentConfig)
-                backend         = await ctx.sdk.git.backend()
+                backend = await ctx.sdk.git.backend()
                 await backend.fetch.checkout(project.name, env.name, deployment.commit_before, ctx.reading())
                 env.config = restored_config
                 env.commit = deployment.commit_before
@@ -70,7 +71,9 @@ class EnvRollback:
                     ctx.sdk.config.pgdog.default_pool_size,
                 )
                 await EnvironmentRepository.update_git(
-                    env_id, branch=deployment.branch, commit=deployment.commit_before,
+                    env_id,
+                    branch=deployment.branch,
+                    commit=deployment.commit_before,
                 )
                 await EnvironmentRepository.update_config(env_id, restored_config)
 
@@ -109,6 +112,6 @@ class EnvRollback:
 
 class QueryDeployments:
     async def run(self, ctx: JobContext) -> dict:
-        args        = msgspec.convert(ctx.args, QueryDeploymentsArgs)
+        args = msgspec.convert(ctx.args, QueryDeploymentsArgs)
         deployments = await DeploymentRepository.list_for_environment(UUID(args.environment_id))
         return {"deployments": [msgspec.to_builtins(dep) for dep in deployments]}

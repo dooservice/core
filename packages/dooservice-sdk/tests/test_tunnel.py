@@ -105,7 +105,8 @@ class TestDialling:
     async def test_dialling_again_moves_the_peering(self, tmp_path: Path) -> None:
         """A server moved to another relay must stop answering the old one."""
         service = Recorder(
-            tmp_path, exists=True,
+            tmp_path,
+            exists=True,
             dump="iface\nolderKey=\t\t198.51.100.4:51820\t10.80.0.1/32\t0\t0\t0\t25\n",
         )
 
@@ -160,7 +161,8 @@ class TestHangingUp:
 class TestWhatItReports:
     async def test_a_tunnel_that_has_shaken_hands_is_connected(self, tmp_path: Path) -> None:
         service = Recorder(
-            tmp_path, exists=True,
+            tmp_path,
+            exists=True,
             dump="iface\nrelayKey=\t\t203.0.113.9:51820\t10.80.0.1/32\t1758100000\t1024\t2048\t25\n",
         )
 
@@ -172,7 +174,8 @@ class TestWhatItReports:
     async def test_one_that_never_has_is_not(self, tmp_path: Path) -> None:
         """This is what an exposed project that answers nowhere looks like."""
         service = Recorder(
-            tmp_path, exists=True,
+            tmp_path,
+            exists=True,
             dump="iface\nrelayKey=\t\t203.0.113.9:51820\t10.80.0.1/32\t0\t0\t0\t25\n",
         )
 

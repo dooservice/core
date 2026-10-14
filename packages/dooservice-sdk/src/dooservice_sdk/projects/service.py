@@ -25,11 +25,11 @@ class ProjectService:
     def build_project(
         name: str,
         *,
-        has_repository: bool       = False,
+        has_repository: bool = False,
         repo_full_name: str | None = None,
-        odoo_version:   str,
-        timezone:       str        = "UTC",
-        language:       str        = "en_US",
+        odoo_version: str,
+        timezone: str = "UTC",
+        language: str = "en_US",
     ) -> Project:
         ensure_valid_name(name)
         if not odoo_version:
@@ -51,11 +51,11 @@ class ProjectService:
         self,
         name: str,
         *,
-        has_repository: bool       = False,
+        has_repository: bool = False,
         repo_full_name: str | None = None,
-        odoo_version:   str,
-        timezone:       str        = "UTC",
-        language:       str        = "en_US",
+        odoo_version: str,
+        timezone: str = "UTC",
+        language: str = "en_US",
     ) -> Project:
         project = self.build_project(
             name,

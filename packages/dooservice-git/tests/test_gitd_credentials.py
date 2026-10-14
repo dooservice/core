@@ -8,7 +8,7 @@ from dooservice_git import Repo
 from dooservice_git.checkout import Keys, Layout, Reading
 from dooservice_git.checkout.through_gitd.credentials import GitdCredentials
 
-TOKEN = "secret"  # noqa: S105
+TOKEN = "secret"
 
 
 def credentials_in(tmp_path: Path) -> GitdCredentials:

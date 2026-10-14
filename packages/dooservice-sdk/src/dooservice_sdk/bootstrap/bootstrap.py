@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dooservice_db_agent import ProxyConfigRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
@@ -38,28 +40,33 @@ class Bootstrap:
         network_name: str = DOOSERVICE_NETWORK_NAME,
         pins: ImagePins | None = None,
     ) -> None:
-        self.docker       = docker
-        self.pins         = pins or ImagePins()
-        self.config       = config
+        self.docker = docker
+        self.pins = pins or ImagePins()
+        self.config = config
         self.proxy_config = proxy_config
         self.network_name = network_name
-        self.postgres = SharedPostgresService(docker, config.postgres, network_name, self.pins)
-        self.pgdog    = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name, self.pins)
-        self.proxy    = TraefikProxyService(
-            docker, proxy_config, config.letsencrypt_dir, config.certificates_dir, self.pins,
+        postgres = replace(config.postgres, superuser_password=config.superuser_password())
+        self.postgres = SharedPostgresService(docker, postgres, network_name, self.pins)
+        self.pgdog = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name, self.pins)
+        self.proxy = TraefikProxyService(
+            docker,
+            proxy_config,
+            config.letsencrypt_dir,
+            config.certificates_dir,
+            self.pins,
         )
 
     async def configure(
         self,
         *,
-        base_domain:       str,
+        base_domain: str,
         secondary_domains: list[str] | None = None,
-        acme_email:        str  = "",
-        staging:           bool = False,
+        acme_email: str = "",
+        staging: bool = False,
         dashboard_enabled: bool = False,
-        dashboard_domain:  str  = "",
-        server_ip:         str  = "",
-        tls_mode:          str  = TlsMode.ACME_HTTP,
+        dashboard_domain: str = "",
+        server_ip: str = "",
+        tls_mode: str = TlsMode.ACME_HTTP,
     ) -> ProxyConfig:
         """Record what the orchestrator decided this server serves, and persist it.
 
@@ -69,11 +76,11 @@ class Bootstrap:
         orchestrator keeps the credentials and creates the records itself.
         """
         proxy_config = await ProxyConfigRepository.get_or_default()
-        proxy_config.base_domain       = base_domain.strip().lower().rstrip(".")
+        proxy_config.base_domain = base_domain.strip().lower().rstrip(".")
         proxy_config.secondary_domains = secondary_domains or []
         proxy_config.dashboard_enabled = dashboard_enabled
-        proxy_config.dashboard_domain  = dashboard_domain
-        proxy_config.server_ip         = server_ip or None
+        proxy_config.dashboard_domain = dashboard_domain
+        proxy_config.server_ip = server_ip or None
         proxy_config.tls = ProxyTlsConfig(
             enabled=tls_mode != TlsMode.NONE and bool(acme_email or tls_mode == TlsMode.SUPPLIED),
             acme_email=acme_email,
@@ -83,10 +90,13 @@ class Bootstrap:
         await ProxyConfigRepository.save(proxy_config)
         self.proxy_config = proxy_config
         self.proxy = TraefikProxyService(
-            self.docker, proxy_config, self.config.letsencrypt_dir, self.config.certificates_dir, self.pins,
+            self.docker,
+            proxy_config,
+            self.config.letsencrypt_dir,
+            self.config.certificates_dir,
+            self.pins,
         )
         return proxy_config
-
 
     async def ensure_running(self) -> None:
         await self.docker.ensure_network(self.network_name)
@@ -122,7 +132,7 @@ class Bootstrap:
         await self.postgres.destroy()
 
     async def status(self) -> tuple[ServiceStatus, ServiceStatus, ProxyStatus]:
-        pg_status    = await self.postgres.status()
+        pg_status = await self.postgres.status()
         pgdog_status = await self.pgdog.status()
         proxy_status = await self.proxy.status()
         return pg_status, pgdog_status, proxy_status

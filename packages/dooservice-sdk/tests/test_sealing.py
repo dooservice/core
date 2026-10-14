@@ -17,7 +17,7 @@ import pytest
 
 from dooservice_sdk.sealing import Sealing
 
-TOKEN = "gho_a_real_looking_token"  # noqa: S105
+TOKEN = "gho_a_real_looking_token"
 
 
 def sealed_for(public_key: str, secret: str) -> str:

@@ -1,4 +1,3 @@
-# pyright: reportMissingImports=false
 """The program a bridge runs inside the environment's own container.
 
 It boots Odoo the way `odoo shell` boots it — read the environment's configuration, open

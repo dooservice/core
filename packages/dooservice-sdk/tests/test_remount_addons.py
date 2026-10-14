@@ -12,14 +12,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
 import uuid
 
 import pytest
 
-from dooservice_docker import DockerClient
 from dooservice_models import (
     ODOO_ADDONS_DIR,
+    ContainerInfo,
+    ContainerSpec,
     ContainerState,
     Environment,
     EnvironmentMode,
@@ -31,13 +31,16 @@ from dooservice_sdk.environments import service as service_module
 from dooservice_sdk.environments.odoo_conf import read_addons_path
 from dooservice_sdk.environments.service import EnvironmentService
 
+from .offline_docker import OfflineDocker
+
 VIEJO = "container-viejo"
 #: Where the platform once checked out what it added beside the repository.
 EXTRA_ADDONS = "/mnt/extra-addons"
 
 
-class DockerDoble:
+class DockerDoble(OfflineDocker):
     def __init__(self, mounts: dict[str, set[str]], state: ContainerState = ContainerState.RUNNING) -> None:
+        super().__init__()
         self.mounts = mounts
         self.state = state
         self.stopped: list[str] = []
@@ -51,8 +54,8 @@ class DockerDoble:
     async def mounts_of(self, container_id: str) -> set[str]:
         return self.mounts.get(container_id, set())
 
-    async def inspect_container(self, container_id: str) -> SimpleNamespace:
-        return SimpleNamespace(state=self.state)
+    async def inspect_container(self, container_id: str) -> ContainerInfo:
+        return ContainerInfo(id=container_id, name=container_id, image="odoo", state=self.state, status="")
 
     async def stop_container(self, container_id: str, timeout: int = 10) -> None:
         self.stopped.append(container_id)
@@ -60,7 +63,7 @@ class DockerDoble:
     async def remove_container(self, container_id: str, force: bool = False, volumes: bool = True) -> None:
         self.removed.append((container_id, volumes))
 
-    async def create_container(self, spec: object) -> str:
+    async def create_container(self, spec: ContainerSpec) -> str:
         self.created += 1
         return f"container-nuevo-{self.created}"
 
@@ -119,9 +122,9 @@ def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     def servicio(docker: DockerDoble) -> EnvironmentService:
         return EnvironmentService(
-            cast("DockerClient", docker),
-            pgdog=cast("PgDogConfig", None),
-            pg=cast("PostgresProvisioning", None),
+            docker,
+            pgdog=PgDogConfig(docker, tmp_path / "pgdog"),
+            pg=PostgresProvisioning(docker),
             projects_dir=tmp_path,
         )
 

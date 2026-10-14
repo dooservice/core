@@ -7,20 +7,16 @@ a module is not installed is a report that only works where it was not needed.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
 
+from dooservice_models import ExecResult
 from dooservice_sdk.health.checks import TOP_TABLES_SQL
 from dooservice_sdk.health.inspector import DatabaseHealth
 
-
-@dataclass
-class Result:
-    exit_code: int
-    output: str
+from .offline_docker import OfflineDocker
 
 
-class FakePostgres:
+class FakePostgres(OfflineDocker):
     """Answers whatever the test scripted for the SQL it is given.
 
     Matched on a fragment rather than the whole statement, so a test says which
@@ -28,25 +24,26 @@ class FakePostgres:
     """
 
     def __init__(self, answers: dict[str, str], fails: set[str] | None = None) -> None:
+        super().__init__()
         self.answers = answers
         self.fails = fails or set()
         self.asked: list[str] = []
 
-    async def run_command(self, container: str, command: list[str]) -> Result:
+    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
         sql = command[-1]
         self.asked.append(sql)
         for fragment in self.fails:
             if fragment in sql:
-                return Result(exit_code=1, output="FATAL: database does not exist")
+                return ExecResult(exit_code=1, output="FATAL: database does not exist")
         for fragment, output in self.answers.items():
             if fragment in sql:
-                return Result(exit_code=0, output=output)
-        return Result(exit_code=0, output="")
+                return ExecResult(exit_code=0, output=output)
+        return ExecResult(exit_code=0, output="")
 
 
 def inspector(answers: dict[str, str], fails: set[str] | None = None) -> tuple[DatabaseHealth, FakePostgres]:
     postgres = FakePostgres(answers, fails)
-    return DatabaseHealth(postgres), postgres  # type: ignore[arg-type]
+    return DatabaseHealth(postgres), postgres
 
 
 async def test_the_heaviest_tables_come_back_measured_and_counted() -> None:
@@ -96,9 +93,7 @@ async def test_the_size_survives_a_database_that_will_not_be_looked_inside() -> 
     """The two halves fail apart. `pg_database_size` runs from any database in the
     cluster, so it answers even when the tenant database refuses a connection — and
     "2.6 GB, and here is why I could not look inside" beats saying nothing."""
-    health, _ = inspector(
-        {"pg_database_size": "2660000000"}, fails={"pg_total_relation_size"}
-    )
+    health, _ = inspector({"pg_database_size": "2660000000"}, fails={"pg_total_relation_size"})
 
     report = await health.of("contoso")
 
@@ -136,8 +131,6 @@ async def test_an_environment_with_no_database_is_not_asked_about() -> None:
     assert report["error"]
     assert postgres.asked == []
 
-
-# ── the SQL itself ───────────────────────────────────────────────────────────
 
 def test_every_column_in_the_join_names_its_table() -> None:
     """`pg_class` and `pg_stat_user_tables` both have `relname`.

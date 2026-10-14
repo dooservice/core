@@ -1,5 +1,5 @@
 # ============================================================================
-# Ruff Configuration — dooservice agent
+# Ruff Configuration — dooservice core
 # https://docs.astral.sh/ruff/configuration/
 # ============================================================================
 
@@ -127,36 +127,11 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "**/dooservice_transport/**" = [
     "E501",  # NATS publish lines encode full payloads inline — splitting them adds no clarity
 ]
-"tests/*" = [
+"**/tests/*" = [
     "S101",    # assert in tests
+    "S103",    # fixtures hand files to containers that run as another user
+    "S105",    # fake credentials are what a test is made of
     "PLR2004", # magic values in tests
-]
-"**/commands/*.py" = [
-    "PLR0915", # CLI commands can be long
-]
-"**/dooservice_api/config/settings.py" = [
-    "E501",  # long lines in env-driven settings are fine
-    "S105",  # hardcoded fallback secret for DEBUG mode
-]
-"**/dooservice_api/**/migrations/*.py" = [
-    "E501",
-    "I001",
-    "RUF012",
-]
-"**/dooservice_api/**/views.py" = [
-    "RUF012",  # DRF APIView/ViewSet idiom: mutable class attrs are the expected API
-]
-"**/dooservice_api/**/serializers.py" = [
-    "RUF012",  # DRF Meta.fields / nested serializer lists
-]
-"**/dooservice_api/**/models.py" = [
-    "RUF012",  # Django Meta lists/dicts are declarative
-]
-"**/dooservice_api/manage.py" = [
-    "PLC0415",  # Django management script imports lazily by design
-]
-"**/dooservice_api/worker_*.py" = [
-    "PLC0415",  # Temporal workers import after Django setup
 ]
 
 [lint.isort]

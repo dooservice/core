@@ -35,9 +35,7 @@ class Keys:
         return f"dooservice-{project_name}-deploy"
 
     def for_project(self, project_name: str) -> dict[str, str]:
-        return self.generate(
-            self.layout.project_key_path(project_name).parent, self.named_for(project_name)
-        )
+        return self.generate(self.layout.project_key_path(project_name).parent, self.named_for(project_name))
 
     def for_repo(self, project_name: str, repo: Repo) -> dict[str, str]:
         """The key this project reads one of its repositories with.
@@ -88,7 +86,9 @@ class Keys:
         if not private_key.exists():
             subprocess.run(
                 ["ssh-keygen", "-t", "ed25519", "-C", comment, "-f", str(private_key), "-N", ""],
-                check=True, capture_output=True, text=True,
+                check=True,
+                capture_output=True,
+                text=True,
             )
             private_key.chmod(0o600)
             public_key.chmod(0o644)

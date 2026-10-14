@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
 import uuid
 
 import pytest
 
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode
+from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
+from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
 from dooservice_sdk.environments import rollback as rollback_module
 from dooservice_sdk.environments.rollback import EnvironmentRollback
 from dooservice_sdk.environments.service import EnvironmentService
+
+from .offline_docker import OfflineDocker
 
 
 class Removals:
@@ -20,22 +23,48 @@ class Removals:
         self.done: list[str] = []
         self.failing = failing
 
-    def step(self, name: str):
-        async def run(*args, **kwargs) -> None:
-            if name == self.failing:
-                raise RuntimeError(name)
-            self.done.append(f"{name} {' '.join(str(arg) for arg in args)}".strip())
-        return run
+    async def record(self, step: str, *names: str) -> None:
+        if step == self.failing:
+            raise RuntimeError(step)
+        self.done.append(" ".join((step, *names)))
+
+
+class RemovingDocker(OfflineDocker):
+    def __init__(self, removals: Removals) -> None:
+        super().__init__()
+        self.removals = removals
+
+    async def remove_container(self, container_id: str, force: bool = False, volumes: bool = True) -> None:
+        await self.removals.record("container", container_id)
+
+    async def remove_volume(self, name: str) -> None:
+        await self.removals.record("volume", name)
+
+
+class RemovingPooler(PgDogConfig):
+    def __init__(self, docker: RemovingDocker, config_dir: Path) -> None:
+        super().__init__(docker, config_dir)
+        self.removals = docker.removals
+
+    async def remove_database(self, database: str, user: str) -> None:
+        await self.removals.record("pooler", database, user)
+
+
+class RemovingPostgres(PostgresProvisioning):
+    def __init__(self, docker: RemovingDocker) -> None:
+        super().__init__(docker)
+        self.removals = docker.removals
+
+    async def deprovision_environment(self, database: str, role: str) -> None:
+        await self.removals.record("database", database, role)
+
+    async def drop_role(self, role: str) -> None:
+        await self.removals.record("role", role)
 
 
 def service(tmp_path: Path, removals: Removals) -> EnvironmentService:
-    return cast("EnvironmentService", SimpleNamespace(
-        docker=SimpleNamespace(remove_container=removals.step("container"), remove_volume=removals.step("volume")),
-        pgdog=SimpleNamespace(remove_database=removals.step("pooler")),
-        pg=SimpleNamespace(deprovision_environment=removals.step("database"), drop_role=removals.step("role")),
-        former_case_role=lambda owner: f"case_{owner}",
-        projects_dir=tmp_path,
-    ))
+    docker = RemovingDocker(removals)
+    return EnvironmentService(docker, RemovingPooler(docker, tmp_path / "pgdog"), RemovingPostgres(docker), tmp_path)
 
 
 @pytest.fixture
@@ -47,8 +76,11 @@ def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Environment:
 
     monkeypatch.setattr(rollback_module.ProjectRepository, "get_by_id", staticmethod(get_by_id))
     created = Environment(
-        id=uuid.UUID("ee2977b8-5e5d-452d-bd3b-189ef92fb81f"), name="shop-development-ee29", project_id=uuid.uuid4(),
-        mode=EnvironmentMode.DEVELOPMENT, config=EnvironmentConfig(pg_db_name="db_ee2977b8", pg_db_user="usr_ee2977b8"),
+        id=uuid.UUID("ee2977b8-5e5d-452d-bd3b-189ef92fb81f"),
+        name="shop-development-ee29",
+        project_id=uuid.uuid4(),
+        mode=EnvironmentMode.DEVELOPMENT,
+        config=EnvironmentConfig(pg_db_name="db_ee2977b8", pg_db_user="usr_ee2977b8"),
     )
     (tmp_path / "shop" / created.name / "config").mkdir(parents=True)
     return created
@@ -57,6 +89,7 @@ def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Environment:
 def names_taken(monkeypatch: pytest.MonkeyPatch, taken: bool) -> None:
     async def exists_with_name(project_id: uuid.UUID, name: str) -> bool:
         return taken
+
     monkeypatch.setattr(rollback_module.EnvironmentRepository, "exists_with_name", staticmethod(exists_with_name))
 
 
@@ -74,7 +107,7 @@ async def test_everything_named_after_the_environment_goes(
         "volume odoo_data_ee2977b85e5d452dbd3b189ef92fb81f",
         "pooler db_ee2977b8 usr_ee2977b8",
         "database db_ee2977b8 usr_ee2977b8",
-        "role case_usr_ee2977b8",
+        f"role {CASE_READ_ONLY_ROLE_PREFIX}ee2977b8",
     ]
     assert not (tmp_path / "shop" / environment.name).exists()
     assert not leftover.exists()

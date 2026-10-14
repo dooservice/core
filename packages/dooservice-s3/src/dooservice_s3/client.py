@@ -59,7 +59,6 @@ class StorageClient:
             ),
         )
 
-
     async def upload(self, local_path: Path | str, object_key: str | None = None) -> str:
         path = Path(local_path)
         key = object_key or path.name

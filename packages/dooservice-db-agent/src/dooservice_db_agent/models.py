@@ -28,17 +28,17 @@ from dooservice_models import (
 
 
 class ProjectModel(Model):
-    id             = fields.UUIDField(primary_key=True)
-    name           = fields.CharField(max_length=255, unique=True)
+    id = fields.UUIDField(primary_key=True)
+    name = fields.CharField(max_length=255, unique=True)
     has_repository = fields.BooleanField(default=False)
     repo_full_name = fields.CharField(max_length=512, null=True, default=None)
-    odoo_version   = fields.CharField(max_length=32, default="19.0")
-    timezone       = fields.CharField(max_length=64, default="UTC")
-    language       = fields.CharField(max_length=16, default="en_US")
-    created_at     = fields.DatetimeField()
-    updated_at     = fields.DatetimeField()
+    odoo_version = fields.CharField(max_length=32, default="19.0")
+    timezone = fields.CharField(max_length=64, default="UTC")
+    language = fields.CharField(max_length=16, default="en_US")
+    created_at = fields.DatetimeField()
+    updated_at = fields.DatetimeField()
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+    class Meta(Model.Meta):
         table = "projects"
 
     @classmethod
@@ -78,11 +78,11 @@ class EnvironmentModel(Model):
     )
     project_id: uuid.UUID
     name = fields.CharField(max_length=255)
-    mode           = fields.CharEnumField(EnvironmentMode, max_length=32)
-    odoo_version   = fields.CharField(max_length=32)
+    mode = fields.CharEnumField(EnvironmentMode, max_length=32)
+    odoo_version = fields.CharField(max_length=32)
     has_repository = fields.BooleanField(default=False)
     branch = fields.CharField(max_length=255, null=True, default=None)
-    commit = fields.CharField(max_length=64,  null=True, default=None)
+    commit = fields.CharField(max_length=64, null=True, default=None)
     runtime_state = fields.CharEnumField(RuntimeState, max_length=32, default=RuntimeState.PROVISIONING)
     lifecycle_state = fields.CharEnumField(LifecycleState, max_length=32, default=LifecycleState.ACTIVE)
     container_id = fields.CharField(max_length=128, null=True)
@@ -90,7 +90,7 @@ class EnvironmentModel(Model):
     created_at = fields.DatetimeField()
     updated_at = fields.DatetimeField()
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+    class Meta(Model.Meta):
         table = "environments"
         unique_together = (("project", "name"),)
 
@@ -147,7 +147,7 @@ class BackupModel(Model):
     created_at = fields.DatetimeField(auto_now_add=True)
     sha256 = fields.CharField(max_length=64, default="", db_default="")
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+    class Meta(Model.Meta):
         table = "backups"
         ordering: ClassVar = ["-created_at"]
 
@@ -170,20 +170,20 @@ class BackupModel(Model):
 
 
 class EnvironmentDeploymentModel(Model):
-    id              = fields.UUIDField(primary_key=True, default=uuid.uuid4)
-    environment_id  = fields.UUIDField()
-    revision        = fields.IntField()
-    triggered_by    = fields.CharField(max_length=64)
-    commit_before   = fields.CharField(max_length=64, null=True)
-    commit_after    = fields.CharField(max_length=64, null=True)
-    branch          = fields.CharField(max_length=255, null=True)
+    id = fields.UUIDField(primary_key=True, default=uuid.uuid4)
+    environment_id = fields.UUIDField()
+    revision = fields.IntField()
+    triggered_by = fields.CharField(max_length=64)
+    commit_before = fields.CharField(max_length=64, null=True)
+    commit_after = fields.CharField(max_length=64, null=True)
+    branch = fields.CharField(max_length=255, null=True)
     config_snapshot = fields.JSONField()
-    backup_id       = fields.UUIDField(null=True)
-    status          = fields.CharField(max_length=32)
-    created_at      = fields.DatetimeField(auto_now_add=True)
+    backup_id = fields.UUIDField(null=True)
+    status = fields.CharField(max_length=32)
+    created_at = fields.DatetimeField(auto_now_add=True)
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
-        table    = "environment_deployments"
+    class Meta(Model.Meta):
+        table = "environment_deployments"
         ordering: ClassVar = ["-revision"]
 
     def to_struct(self) -> EnvironmentDeployment:
@@ -209,7 +209,7 @@ class ProxyConfigModel(Model):
     payload = fields.JSONField(default=dict)
     updated_at = fields.DatetimeField(auto_now=True)
 
-    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+    class Meta(Model.Meta):
         table = "proxy_config"
 
     @classmethod

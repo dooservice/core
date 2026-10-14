@@ -83,7 +83,11 @@ class DooServiceSDK:
     @property
     def environments(self) -> EnvironmentService:
         return EnvironmentService(
-            self.docker, self.pgdog, self.services.pg, self.agent_config.projects_dir, self.pins,
+            self.docker,
+            self.pgdog,
+            self.services.pg,
+            self.agent_config.projects_dir,
+            self.pins,
         )
 
     @property

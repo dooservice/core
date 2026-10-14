@@ -1,22 +1,22 @@
+"""The NATS subjects between the orchestrator and its agents.
+
+Jobs travel on JetStream, at least once and addressed to one agent; queries are Core
+NATS request-reply; results of jobs come back on JetStream; heartbeats and reply
+inboxes are plain subjects each agent owns.
+"""
+
 from __future__ import annotations
 
-JOBS_STREAM    = "JOBS"
+JOBS_STREAM = "JOBS"
 RESULTS_STREAM = "RESULTS"
 
-# ── Async jobs (JetStream — at-least-once, addressed to one agent) ───────────
 
 def job_inbox_agent(agent_id: str) -> str:
     return f"jobs.agent.{agent_id}"
 
 
-# ── Sync queries (Core NATS — request-reply) ──────────────────────────────────
-
 def query_inbox_agent(agent_id: str) -> str:
     return f"query.agent.{agent_id}"
-
-
-# ── Results (JetStream — async jobs only) ────────────────────────────────────
-
 
 
 def job_progress(job_id: str, agent_id: str) -> str:
@@ -41,13 +41,9 @@ def agent_results(agent_id: str) -> str:
     return f"results.*.{agent_id}.>"
 
 
-# ── Heartbeat ─────────────────────────────────────────────────────────────────
-
 def agent_heartbeat(agent_id: str) -> str:
     return f"agents.{agent_id}.heartbeat"
 
-
-# ── Reply inboxes ─────────────────────────────────────────────────────────────
 
 def agent_inbox_prefix(agent_id: str) -> str:
     """Where this agent receives replies and push-consumer deliveries.
@@ -104,5 +100,3 @@ def console_agent_outputs(agent_id: str) -> list[str]:
 
 
 CONSOLE_EVENTS = "console.*.*.evt"
-
-

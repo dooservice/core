@@ -1,18 +1,21 @@
+"""The messages on the bus.
+
+Jobs go from the orchestrator to an agent on JetStream, queries on Core NATS
+request-reply, and an agent's results come back on JetStream.
+"""
+
 from __future__ import annotations
 
 import msgspec
 
 from .server_state import GitdState, PlatformState
 
-# ── Async jobs — Orchestrator → Agent (JetStream) ────────────────────────────
 
 class JobSubmit(msgspec.Struct):
     job_id: str
-    kind:   str
-    args:   dict
+    kind: str
+    args: dict
 
-
-# ── Sync queries — Orchestrator → Agent (Core NATS request-reply) ────────────
 
 class QueryRequest(msgspec.Struct):
     kind: str
@@ -20,17 +23,15 @@ class QueryRequest(msgspec.Struct):
 
 
 class QueryResponse(msgspec.Struct):
-    ok:    bool
-    data:  dict | None = None
-    error: str  | None = None
+    ok: bool
+    data: dict | None = None
+    error: str | None = None
 
-
-# ── Async results — Agent → Orchestrator (JetStream) ─────────────────────────
 
 class JobProgress(msgspec.Struct):
     job_id: str
-    stage:  str
-    pct:    int
+    stage: str
+    pct: int
 
 
 class JobCompleted(msgspec.Struct):
@@ -40,7 +41,7 @@ class JobCompleted(msgspec.Struct):
 
 class JobFailed(msgspec.Struct):
     job_id: str
-    error:  str
+    error: str
 
 
 class EnvironmentUsage(msgspec.Struct):
@@ -52,58 +53,56 @@ class EnvironmentUsage(msgspec.Struct):
     repeated one instead of assuming every heartbeat carries new information.
     """
 
-    environment_id:      str
+    environment_id: str
     #: What the customer calls it. Two development environments on one project are
     #: otherwise indistinguishable in anything that reports usage.
-    environment_name:    str
-    project_id:          str
-    mode:                str
-    runtime_state:       str
-    workers:             int = 0
-    db_bytes:            int = 0
-    filestore_bytes:     int = 0
-    backup_local_bytes:  int = 0
+    environment_name: str
+    project_id: str
+    mode: str
+    runtime_state: str
+    workers: int = 0
+    db_bytes: int = 0
+    filestore_bytes: int = 0
+    backup_local_bytes: int = 0
     backup_remote_bytes: int = 0
-    measured_at:         str = ""
+    measured_at: str = ""
 
 
 class AgentHeartbeat(msgspec.Struct):
-    agent_id:          str
-    region:            str
+    agent_id: str
+    region: str
     #: The address the platform points DNS records at. Reported rather than
     #: configured centrally because it is a fact about this machine that only this
     #: machine can see, and unlike the domain it once carried, claiming somebody
     #: else's IP wins an agent nothing: the records live in a zone it cannot reach.
-    server_ip:         str          = ""
-    uptime_seconds:    int          = 0
-    last_backup_at:    str | None   = None
-    last_backup_ok:    bool | None  = None
-    cpu_percent:       float | None = None
-    mem_percent:       float | None = None
-    mem_used_gb:       float | None = None
-    mem_total_gb:      float | None = None
-    disk_used_gb:      float | None = None
-    disk_total_gb:     float | None = None
-    usage:             list[EnvironmentUsage] = msgspec.field(default_factory=list)
+    server_ip: str = ""
+    uptime_seconds: int = 0
+    last_backup_at: str | None = None
+    last_backup_ok: bool | None = None
+    cpu_percent: float | None = None
+    mem_percent: float | None = None
+    mem_used_gb: float | None = None
+    mem_total_gb: float | None = None
+    disk_used_gb: float | None = None
+    disk_total_gb: float | None = None
+    usage: list[EnvironmentUsage] = msgspec.field(default_factory=list)
     #: What this agent can do beyond the baseline, as `name/version`. Empty on agents
     #: older than the field, which is exactly what the orchestrator should assume of
     #: them: a console offered to an agent that cannot open one is a tab that spins.
-    capabilities:      list[str] = msgspec.field(default_factory=list)
+    capabilities: list[str] = msgspec.field(default_factory=list)
     #: The public half of this agent's sealing key, so the orchestrator can send it a
     #: credential nobody else can read — not the broker, not a capture of the traffic,
     #: not a restored backup of the orchestrator's database. Empty on agents older than
     #: the field, and the orchestrator then sends no credential at all.
-    sealing_key:       str = ""
+    sealing_key: str = ""
     #: The release this agent runs. Empty on agents older than the field.
-    agent_version:     str = ""
+    agent_version: str = ""
     #: A release this server tried to update to and rolled back from, so the panel
     #: can say so instead of showing an update that never arrives.
-    update_failed:     str = ""
-    gitd:              GitdState = msgspec.field(default_factory=GitdState)
-    platform:          PlatformState = msgspec.field(default_factory=PlatformState)
+    update_failed: str = ""
+    gitd: GitdState = msgspec.field(default_factory=GitdState)
+    platform: PlatformState = msgspec.field(default_factory=PlatformState)
     #: The ids of the jobs this agent is running now. A job the orchestrator has as
     #: running and this list leaves out was cut off by a restart. None on agents older
     #: than the field, whose silence says nothing.
-    running_jobs:      list[str] | None = None
-
-
+    running_jobs: list[str] | None = None

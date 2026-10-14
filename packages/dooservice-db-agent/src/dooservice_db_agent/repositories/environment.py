@@ -38,7 +38,6 @@ class EnvironmentRepository:
     async def exists_with_name(project_id: UUID, name: str) -> bool:
         return await EnvironmentModel.exists(project_id=project_id, name=name)
 
-
     @staticmethod
     async def has_any_for_project(project_id: UUID) -> bool:
         return await EnvironmentModel.exists(project_id=project_id)
@@ -57,7 +56,6 @@ class EnvironmentRepository:
             runtime_state=state,
             updated_at=datetime.now(UTC),
         )
-
 
     @staticmethod
     async def update_container_id(environment_id: UUID, container_id: str) -> None:

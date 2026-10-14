@@ -70,7 +70,7 @@ class Environment(msgspec.Struct):
     runtime_state: RuntimeState = RuntimeState.PROVISIONING
     lifecycle_state: LifecycleState = LifecycleState.ACTIVE
 
-    odoo_version:   str  = ""
+    odoo_version: str = ""
     has_repository: bool = False
     container_id: str | None = None
 

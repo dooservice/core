@@ -7,6 +7,11 @@ class DockerError(Exception):
     """Base class for failures of the Docker daemon adapter."""
 
 
+class CommandGaveNoResultError(DockerError):
+    def __init__(self, container_id: str, command: list[str]) -> None:
+        super().__init__(f"{command[0]} in {container_id} ended without an exit code or output")
+
+
 class ExecStartFailedError(DockerError):
     def __init__(self, exec_id: str, status: str) -> None:
         super().__init__(f"could not attach to exec {exec_id}: {status}")

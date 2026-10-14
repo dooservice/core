@@ -56,16 +56,13 @@ def test_every_transport_calls_auth_the_way_it_is_declared() -> None:
         calls = [
             node
             for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "auth_options"
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "auth_options"
         ]
         assert calls, f"{module.__name__} no longer authenticates through auth_options"
         for call in calls:
             given = len(call.args) + len(call.keywords)
             assert given == expected, (
-                f"{module.__name__} calls auth_options with {given} arguments, "
-                f"but it takes {expected}"
+                f"{module.__name__} calls auth_options with {given} arguments, but it takes {expected}"
             )
 
 
@@ -74,9 +71,11 @@ def test_possession_is_proved_with_the_seed_and_not_the_jwt() -> None:
     seed = b"SUAMLK2ZNL35WSMW37E7UD4VZ7ELPKW7DHC3BWBSD2GCZ7IUQQXZIORRBU"
     user = nkeys.from_seed(seed)
     header = base64.urlsafe_b64encode(b'{"alg":"ed25519-nkey"}').decode().rstrip("=")
-    body = base64.urlsafe_b64encode(
-        json.dumps({"sub": user.public_key.decode(), "name": "agent-vps-1"}).encode()  # pyright: ignore[reportAttributeAccessIssue]
-    ).decode().rstrip("=")
+    body = (
+        base64.urlsafe_b64encode(json.dumps({"sub": user.public_key.decode(), "name": "agent-vps-1"}).encode())
+        .decode()
+        .rstrip("=")
+    )
     jwt = f"{header}.{body}.signature"
     document = credentials.render(jwt, seed.decode())
 

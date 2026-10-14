@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
-from typing import cast
 
 from dooservice_transport.protocol.update_schedule import UpdateSchedule, UpdateWindow
 import msgspec
 import pytest
 
 from dooservice_sdk import DooServiceSDK
+from dooservice_sdk.config import Config
 from dooservice_sdk.errors import UnknownTimezoneError
 from dooservice_sdk.jobs.context import JobContext
 from dooservice_sdk.jobs.handlers.platform import AgentSettings
@@ -26,8 +25,7 @@ async def nothing(stage: str, pct: int) -> None:
 
 
 def settings_job(tmp_path: Path, args: dict) -> JobContext:
-    sdk = cast("DooServiceSDK", SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path)))
-    return JobContext(args=args, sdk=sdk, progress=nothing)
+    return JobContext(args=args, sdk=DooServiceSDK(Config(data_dir=tmp_path)), progress=nothing)
 
 
 def test_the_window_is_read_in_the_servers_time_zone() -> None:

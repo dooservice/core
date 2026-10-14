@@ -90,11 +90,17 @@ class TunnelService:
         await self.run("wg", "set", self.interface, "private-key", str(self.private_key_path))
         await self.clear_peers()
         await self.run(
-            "wg", "set", self.interface,
-            "peer", relay_public_key,
-            "endpoint", endpoint,
-            "allowed-ips", f"{self.relay_address(tunnel_ip)}/32",
-            "persistent-keepalive", str(HANDSHAKE_EVERY_SECONDS),
+            "wg",
+            "set",
+            self.interface,
+            "peer",
+            relay_public_key,
+            "endpoint",
+            endpoint,
+            "allowed-ips",
+            f"{self.relay_address(tunnel_ip)}/32",
+            "persistent-keepalive",
+            str(HANDSHAKE_EVERY_SECONDS),
         )
         await self.run("ip", "link", "set", "up", "dev", self.interface)
         await self.route_to_relay(tunnel_ip)
@@ -112,7 +118,12 @@ class TunnelService:
         the tunnel looks up, and every connection through it times out.
         """
         await self.run(
-            "ip", "route", "replace", f"{self.relay_address(tunnel_ip)}/32", "dev", self.interface,
+            "ip",
+            "route",
+            "replace",
+            f"{self.relay_address(tunnel_ip)}/32",
+            "dev",
+            self.interface,
         )
 
     async def disconnect(self) -> dict:

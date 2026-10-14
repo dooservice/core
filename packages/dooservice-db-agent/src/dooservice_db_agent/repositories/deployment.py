@@ -25,9 +25,13 @@ class DeploymentRepository:
 
     @staticmethod
     async def next_revision(environment_id: UUID) -> int:
-        last = await EnvironmentDeploymentModel.filter(
-            environment_id=environment_id,
-        ).order_by("-revision").first()
+        last = (
+            await EnvironmentDeploymentModel.filter(
+                environment_id=environment_id,
+            )
+            .order_by("-revision")
+            .first()
+        )
         return (last.revision + 1) if last else 1
 
     @staticmethod
@@ -62,11 +66,15 @@ class DeploymentRepository:
     @staticmethod
     async def drop_previous(environment_id: UUID, revision: int) -> None:
         """Mark all revisions older than `revision` as dropped (superseded by new deploy)."""
-        await EnvironmentDeploymentModel.filter(
-            environment_id=environment_id,
-            revision__lt=revision,
-        ).exclude(status=DeploymentStatus.DROPPED.value).update(
-            status=DeploymentStatus.DROPPED.value,
+        await (
+            EnvironmentDeploymentModel.filter(
+                environment_id=environment_id,
+                revision__lt=revision,
+            )
+            .exclude(status=DeploymentStatus.DROPPED.value)
+            .update(
+                status=DeploymentStatus.DROPPED.value,
+            )
         )
 
     @staticmethod

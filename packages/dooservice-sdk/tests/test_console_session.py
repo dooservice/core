@@ -9,24 +9,34 @@ never learns that it ended.
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
-from typing import Any, cast
+from pathlib import Path
 import uuid
 
 import msgspec
+from nats.aio.client import Client
+from nats.aio.msg import Msg
 import pytest
 
-from dooservice_models import EnvironmentMode, ExecStatus, RuntimeState
+from dooservice_docker.stream import ExecStream
+from dooservice_models import Environment, EnvironmentMode, ExecStatus, RuntimeState
 from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
+from dooservice_sdk import DooServiceSDK
+from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
+from dooservice_sdk.config import Config
 from dooservice_sdk.console import (
     ConsoleManager,
     ConsoleSession,
     EndReason,
     session as session_module,
 )
+from dooservice_sdk.console.bus import MessageHandler
 from dooservice_sdk.console.target import OperatorTarget
+from dooservice_sdk.environments.service import EnvironmentService
 from dooservice_sdk.errors import ConsoleLimitReachedError, ConsoleNotAllowedError, EnvironmentNotRunningError
+from dooservice_sdk.jobs.context import JobContext
 from dooservice_sdk.jobs.handlers.console import ConsoleOpen
+
+from .offline_docker import OfflineDocker
 
 AGENT = "agent-7"
 
@@ -44,10 +54,10 @@ class FakeBus:
     """A NATS connection that delivers to its own subscribers and records the rest."""
 
     def __init__(self) -> None:
-        self.callbacks: dict[str, Any] = {}
+        self.callbacks: dict[str, MessageHandler] = {}
         self.published: list[tuple[str, bytes]] = []
 
-    async def subscribe(self, subject: str, cb: Any = None) -> FakeSubscription:
+    async def subscribe(self, subject: str, *, cb: MessageHandler) -> FakeSubscription:
         self.callbacks[subject] = cb
         return FakeSubscription(self, subject)
 
@@ -55,24 +65,20 @@ class FakeBus:
         self.published.append((subject, payload))
 
     async def send(self, subject: str, payload: bytes) -> None:
-        await self.callbacks[subject](SimpleNamespace(data=payload))
+        await self.callbacks[subject](Msg(_client=Client(), subject=subject, data=payload))
 
     def events(self) -> list[ConsoleEvent]:
         return [
-            msgspec.json.decode(data, type=ConsoleEvent)
-            for subject, data in self.published
-            if subject.endswith(".evt")
+            msgspec.json.decode(data, type=ConsoleEvent) for subject, data in self.published if subject.endswith(".evt")
         ]
 
     def output(self) -> list[tuple[int, bytes]]:
         return [
-            (int.from_bytes(data[:8], "big"), data[8:])
-            for subject, data in self.published
-            if subject.endswith(".out")
+            (int.from_bytes(data[:8], "big"), data[8:]) for subject, data in self.published if subject.endswith(".out")
         ]
 
 
-class FakeStream:
+class FakeStream(ExecStream):
     def __init__(self) -> None:
         self.pending: asyncio.Queue[bytes] = asyncio.Queue()
         self.written: list[bytes] = []
@@ -90,7 +96,7 @@ class FakeStream:
         self.closed = True
 
 
-class FakeTarget:
+class FakeTarget(OperatorTarget):
     """Where the session runs, reduced to what the session asks of it."""
 
     def __init__(self) -> None:
@@ -106,15 +112,18 @@ class FakeTarget:
         self.released = True
 
 
-class FakeDocker:
+class FakeDocker(OfflineDocker):
     def __init__(self) -> None:
+        super().__init__()
         self.stream = FakeStream()
         self.resizes: list[tuple[int, int]] = []
 
-    async def create_exec(self, container_id: str, command: list[str], environment: dict[str, str]) -> str:
+    async def create_exec(
+        self, container_id: str, command: list[str], environment: dict[str, str], tty: bool = True
+    ) -> str:
         return "exec-1"
 
-    async def open_exec_stream(self, exec_id: str) -> FakeStream:
+    async def open_exec_stream(self, exec_id: str, tty: bool = True) -> FakeStream:
         return self.stream
 
     async def resize_exec(self, exec_id: str, cols: int, rows: int) -> None:
@@ -129,9 +138,11 @@ def subject(kind: str, session_id: str = "s1") -> str:
 
 
 async def started(
-    bus: FakeBus, docker: FakeDocker, target: FakeTarget | None = None,
+    bus: FakeBus,
+    docker: FakeDocker,
+    target: FakeTarget | None = None,
 ) -> tuple[ConsoleSession, asyncio.Task]:
-    session = ConsoleSession("s1", AGENT, bus, docker, target or FakeTarget(), 80, 24)  # type: ignore[arg-type]
+    session = ConsoleSession("s1", AGENT, bus, docker, target or FakeTarget(), 80, 24)
     await session.listen()
     task = asyncio.create_task(session.run())
     await asyncio.sleep(0.01)
@@ -272,53 +283,77 @@ async def test_a_browser_that_stops_pinging_is_let_go(monkeypatch: pytest.Monkey
 
 async def test_opening_is_answered_before_the_session_is_ready() -> None:
     bus, docker = FakeBus(), FakeDocker()
-    manager = ConsoleManager(AGENT, bus, docker)  # type: ignore[arg-type]
+    manager = ConsoleManager(AGENT, bus, docker)
 
     args = ConsoleOpenArgs(session_id="s1", environment_id=str(uuid.uuid4()))
 
-    result = await manager.open(args, cast("OperatorTarget", FakeTarget()))
+    result = await manager.open(args, FakeTarget())
 
     assert result == {"accepted": True}
     assert subject("in") in bus.callbacks
-    again = await manager.open(args, cast("OperatorTarget", FakeTarget()))
+    again = await manager.open(args, FakeTarget())
     assert again == {"accepted": True}
     await manager.shutdown()
 
 
 async def test_a_server_holds_only_so_many_consoles(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("dooservice_sdk.console.manager.CONSOLE_MAX_SESSIONS", 1)
-    manager = ConsoleManager(AGENT, FakeBus(), FakeDocker())  # type: ignore[arg-type]
+    manager = ConsoleManager(AGENT, FakeBus(), FakeDocker())
     first = ConsoleOpenArgs(session_id="s1", environment_id="e")
     second = ConsoleOpenArgs(session_id="s2", environment_id="e")
-    await manager.open(first, cast("OperatorTarget", FakeTarget()))
+    await manager.open(first, FakeTarget())
 
     with pytest.raises(ConsoleLimitReachedError):
-        await manager.open(second, cast("OperatorTarget", FakeTarget()))
+        await manager.open(second, FakeTarget())
     await manager.shutdown()
 
 
-def open_context(environment: Any, manager: Any) -> Any:
-    async def lookup(environment_id: uuid.UUID) -> Any:
-        return environment
+class OneEnvironment(EnvironmentService):
+    def __init__(self, environment: Environment, docker: OfflineDocker, tmp_path: Path) -> None:
+        super().__init__(docker, PgDogConfig(docker, tmp_path / "pgdog"), PostgresProvisioning(docker), tmp_path)
+        self.environment = environment
 
-    sdk = SimpleNamespace(environments=SimpleNamespace(get=lookup))
-    args = {"session_id": "s1", "environment_id": str(uuid.uuid4())}
-    return SimpleNamespace(args=args, sdk=sdk, consoles=manager)
+    async def get(self, environment_id: uuid.UUID) -> Environment:
+        return self.environment
 
 
-async def test_production_is_refused_by_the_agent_too() -> None:
-    environment = SimpleNamespace(
-        mode=EnvironmentMode.PRODUCTION, runtime_state=RuntimeState.RUNNING, container_id="odoo_1",
+class ServerWith(DooServiceSDK):
+    """An agent whose only environment is the one a test names."""
+
+    def __init__(self, environment: Environment, tmp_path: Path) -> None:
+        super().__init__(Config(data_dir=tmp_path))
+        self.one = OneEnvironment(environment, OfflineDocker(), tmp_path)
+
+    @property
+    def environments(self) -> EnvironmentService:
+        return self.one
+
+
+async def nothing(stage: str, pct: int) -> None:
+    pass
+
+
+def open_context(environment: Environment, tmp_path: Path) -> JobContext:
+    args = {"session_id": "s1", "environment_id": str(environment.id)}
+    consoles = ConsoleManager(AGENT, FakeBus(), FakeDocker())
+    return JobContext(args=args, sdk=ServerWith(environment, tmp_path), progress=nothing, consoles=consoles)
+
+
+def an_environment(mode: EnvironmentMode, state: RuntimeState) -> Environment:
+    return Environment(
+        id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode=mode, runtime_state=state, container_id="odoo_1"
     )
+
+
+async def test_production_is_refused_by_the_agent_too(tmp_path: Path) -> None:
+    environment = an_environment(EnvironmentMode.PRODUCTION, RuntimeState.RUNNING)
 
     with pytest.raises(ConsoleNotAllowedError):
-        await ConsoleOpen().run(open_context(environment, object()))
+        await ConsoleOpen().run(open_context(environment, tmp_path))
 
 
-async def test_a_stopped_environment_cannot_be_opened() -> None:
-    environment = SimpleNamespace(
-        mode=EnvironmentMode.DEVELOPMENT, runtime_state=RuntimeState.STOPPED, container_id="odoo_1",
-    )
+async def test_a_stopped_environment_cannot_be_opened(tmp_path: Path) -> None:
+    environment = an_environment(EnvironmentMode.DEVELOPMENT, RuntimeState.STOPPED)
 
     with pytest.raises(EnvironmentNotRunningError):
-        await ConsoleOpen().run(open_context(environment, object()))
+        await ConsoleOpen().run(open_context(environment, tmp_path))

@@ -26,14 +26,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Lint
-        run: uv run ruff check packages/
-
-      - name: Types
-        run: uv run basedpyright packages/
-
-      - name: Tests
-        run: uv run pytest -q
+      - name: Lint, format, types and tests
+        run: make check
 
   release:
     name: Create GitHub Release

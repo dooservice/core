@@ -62,7 +62,10 @@ def daemon():
 @pytest.fixture
 def nats_url(daemon):
     server = daemon.containers.run(
-        "nats:2.14", detach=True, ports={"4222/tcp": None}, name=f"console-nats-{uuid.uuid4().hex[:8]}",
+        "nats:2.14",
+        detach=True,
+        ports={"4222/tcp": None},
+        name=f"console-nats-{uuid.uuid4().hex[:8]}",
     )
     server.reload()
     port = server.ports["4222/tcp"][0]["HostPort"]
@@ -135,7 +138,11 @@ async def connect(url: str) -> NatsClient:
 
 
 async def test_an_operator_console_is_locked_down_and_cleans_up(
-    nats_url, containers, repositories, tmp_path: Path, daemon,
+    nats_url,
+    containers,
+    repositories,
+    tmp_path: Path,
+    daemon,
 ) -> None:
     remote, addons = repositories
     agent = await connect(nats_url)
@@ -169,15 +176,31 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
     await browser.subscribe(subjects.console_evt(AGENT, session_id), cb=on_event)
 
     workspace = OperatorWorkspace(
-        environment_id=ENVIRONMENT, environment_name="dev", project_name="shop", stage="development",
-        odoo_version=VERSION, server="e2e", branch="main", build_url="https://dev.shop.test",
-        database="db", database_user="u", database_password="p", database_host="pgdog", database_port=6432,
-        addons_path=[], addons_dir=str(addons), filestore_volume=f"console-filestore-{session_id[:8]}",
+        environment_id=ENVIRONMENT,
+        environment_name="dev",
+        project_name="shop",
+        stage="development",
+        odoo_version=VERSION,
+        server="e2e",
+        branch="main",
+        build_url="https://dev.shop.test",
+        database="db",
+        database_user="u",
+        database_password="p",
+        database_host="pgdog",
+        database_port=6432,
+        addons_path=[],
+        addons_dir=str(addons),
+        filestore_volume=f"console-filestore-{session_id[:8]}",
         environment_container=containers.id,
     )
     try:
         args = ConsoleOpenArgs(
-            session_id=session_id, environment_id=ENVIRONMENT, tool=ConsoleTool.SHELL, cols=120, rows=40,
+            session_id=session_id,
+            environment_id=ENVIRONMENT,
+            tool=ConsoleTool.SHELL,
+            cols=120,
+            rows=40,
         )
         await manager.open(args, manager.operator_target(args, workspace, str(remote)))
         await browser.publish(subjects.console_ctl(AGENT, session_id), b'{"type":"resume","offset":0}')

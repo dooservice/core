@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 from dooservice_transport.sealed_backup import BackupOpener, BackupSeal
+from nacl.exceptions import CryptoError
 import pytest
 
 KEY = BackupSeal.key_for(b"m" * 32, "org-1")
@@ -43,7 +44,7 @@ def test_a_backup_cut_short_is_refused() -> None:
 def test_another_organizations_key_opens_nothing() -> None:
     blob = sealed(os.urandom(PART))
 
-    with pytest.raises(Exception):  # noqa: B017, PT011
+    with pytest.raises(CryptoError):
         opened(blob, key=BackupSeal.key_for(b"m" * 32, "org-2"))
 
 

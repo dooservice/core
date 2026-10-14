@@ -31,8 +31,8 @@ class Submodule(msgspec.Struct, frozen=True):
     `git submodule update --remote` has nowhere to move it to.
     """
 
-    path:   str
-    url:    str
+    path: str
+    url: str
     branch: str = ""
 
     @property
@@ -59,9 +59,7 @@ class GitModules:
                 continue
             entry = {key.decode(): value.decode() for key, value in parsed.items(section)}
             if entry.get("path") and entry.get("url"):
-                found.append(
-                    Submodule(path=entry["path"], url=entry["url"], branch=entry.get("branch", ""))
-                )
+                found.append(Submodule(path=entry["path"], url=entry["url"], branch=entry.get("branch", "")))
         return found
 
     @staticmethod
@@ -114,4 +112,4 @@ class GitModules:
             key, separator, value = line.strip().partition("=")
             if separator and key.strip() == "path":
                 return value.strip()
-        return ''
+        return ""

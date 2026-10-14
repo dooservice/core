@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dooservice_git import GitModules, Repo, Submodule
 
-DECLARED = '''# nuestros addons
+DECLARED = """# nuestros addons
 [submodule "web"]
 \tpath = addons/web
 \turl = https://github.com/OCA/web
@@ -17,14 +17,14 @@ DECLARED = '''# nuestros addons
 [submodule "queue"]
 \tpath = addons/queue
 \turl = git@github.com:OCA/queue.git
-'''
+"""
+
 
 def named(url: str) -> Repo:
     """The repository an address names, for a test that wrote one that names one."""
     repo = Repo.of(url)
     assert repo is not None, url
     return repo
-
 
 
 def test_it_reads_every_entry_in_the_order_the_file_declares_them() -> None:

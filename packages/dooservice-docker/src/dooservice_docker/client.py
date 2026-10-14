@@ -6,7 +6,6 @@ import asyncio
 from collections.abc import Callable
 import contextlib
 import os
-from typing import cast
 
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
@@ -21,7 +20,7 @@ from dooservice_models import (
     ExecStatus,
 )
 
-from .errors import DockerError, DockerSocketUnavailableError, ImagePullFailedError
+from .errors import CommandGaveNoResultError, DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
 from .payload import container_spec_to_kwargs, volumes_to_payload
 from .stream import ExecStream, LogStream
@@ -147,10 +146,9 @@ class DockerClient(ContainerImages):
     async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
         container = await self.fetch_container(container_id)
         result = await asyncio.to_thread(container.exec_run, command)
-        return ExecResult(
-            exit_code=cast("int", result.exit_code),
-            output=cast("bytes", result.output).decode("utf-8", errors="replace"),
-        )
+        if result.exit_code is None or not isinstance(result.output, bytes):
+            raise CommandGaveNoResultError(container_id, command)
+        return ExecResult(exit_code=result.exit_code, output=result.output.decode("utf-8", errors="replace"))
 
     async def run_ephemeral(
         self,
@@ -297,7 +295,6 @@ class DockerClient(ContainerImages):
 
     async def fetch_container(self, container_id: str) -> Container:
         return await asyncio.to_thread(self.docker.containers.get, container_id)
-
 
     async def inspect_container(self, container_id: str) -> ContainerInfo:
         container = await self.fetch_container(container_id)

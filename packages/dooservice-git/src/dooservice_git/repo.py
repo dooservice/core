@@ -36,9 +36,9 @@ class Repo(msgspec.Struct, frozen=True):
     from `oca/web`. What a screen shows is kept separately, as it was written.
     """
 
-    host:  str
+    host: str
     owner: str
-    name:  str
+    name: str
 
     @staticmethod
     def of(url: str) -> Repo | None:

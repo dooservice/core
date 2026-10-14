@@ -11,7 +11,7 @@ from __future__ import annotations
 from dooservice_transport.protocol.server_state import ComponentState
 
 from dooservice_docker import DockerClient
-from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_DATA_DIR, ContainerSpec
+from dooservice_models import ContainerSpec
 from dooservice_models.constants import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
     INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS,
@@ -20,7 +20,7 @@ from dooservice_models.constants import (
 )
 
 from ..bootstrap import Bootstrap
-from ..errors import PostgresMajorChangeError
+from .postgres_major import PostgresMajor
 from .swap import ContainerSwap
 
 
@@ -69,23 +69,8 @@ class InfrastructureUpdate:
     async def apply(self, component: str) -> None:
         spec = self.spec_of(component)
         if component == "postgres":
-            await self.check_postgres_major(spec)
+            await PostgresMajor(self.docker, self.bootstrap.pins).check()
         stop_seconds = POSTGRES_STOP_TIMEOUT_SECONDS if component == "postgres" else CONTAINER_STOP_TIMEOUT_SECONDS
         await self.swap.replace(
             component, spec, INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS, stop_seconds, self.port_of(component)
         )
-
-    async def check_postgres_major(self, spec: ContainerSpec) -> None:
-        """The major the data was written by, from the data itself, against the pinned tag."""
-        pinned = self.bootstrap.pins.pinned_infrastructure("postgres")
-        if pinned is None:
-            return
-        answer = await self.docker.run_command(POSTGRES_CONTAINER_NAME, ["cat", f"{POSTGRES_DATA_DIR}/PG_VERSION"])
-        running = answer.output.strip()
-        if answer.exit_code == 0 and running and running != self.major_of(pinned.tag):
-            raise PostgresMajorChangeError(running, pinned.tag)
-
-    @staticmethod
-    def major_of(tag: str) -> str:
-        """The major a PostgreSQL tag names: `16`, `16.4` and `16-20261009-3` are all 16."""
-        return tag.split("-", 1)[0].split(".", 1)[0]

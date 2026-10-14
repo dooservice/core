@@ -1,6 +1,6 @@
 [project]
 name = "dooservice-core-workspace"
-version = "3.22.2"
+version = "3.23.0"
 description = "dooservice core — shared SDK, models, transport and protocol packages"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
@@ -42,6 +42,15 @@ dev = [
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
 exclude = ["**/dooservice_db_agent/migrations", "**/.venv", "**/node_modules", "**/__pycache__"]
+
+[[tool.basedpyright.executionEnvironments]]
+root = "packages/dooservice-sdk/src/dooservice_sdk/bridge/runtime"
+extraPaths = ["packages/dooservice-sdk/src/dooservice_sdk/bridge/runtime"]
+# Runs inside an Odoo container: Odoo is typed from typings/odoo and never installed here.
+reportMissingModuleSource = "none"
+
+[[tool.basedpyright.executionEnvironments]]
+root = "."
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

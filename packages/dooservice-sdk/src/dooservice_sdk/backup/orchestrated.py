@@ -258,4 +258,3 @@ class OrchestratorStorage:
             log.error("Could not remove the stored copies of %s: %s", backup_id, Failure(error))
             return False
         return True
-

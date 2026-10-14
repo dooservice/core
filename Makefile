@@ -34,7 +34,7 @@ agent-migration: ## A migration for a change to the agent's models: make agent-m
 	cd packages/dooservice-db-agent && $(UV) run tortoise --config-file tortoise.json makemigrations --name $(NAME)
 
 test: ## Run tests across all packages
-	$(UV) run pytest -v --tb=short || [ $$? -eq 5 ]
+	$(UV) run pytest -q
 
 lint: ## Run ruff linter
 	$(UV) run $(RUFF) check packages/
@@ -51,7 +51,7 @@ format-check: ## Check formatting without changes
 typecheck: ## Run basedpyright
 	$(UV) run basedpyright packages/
 
-check: lint typecheck test ## Lint, types and tests, as the release runs them
+check: lint format-check typecheck test ## Everything CI runs before a release
 
 bump-patch: ## Bump patch version (1.0.0 → 1.0.1) and release
 	@CURRENT=$(CURRENT_VERSION) ; \

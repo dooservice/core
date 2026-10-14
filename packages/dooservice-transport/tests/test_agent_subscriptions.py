@@ -11,20 +11,19 @@ that connects and then never receives a job.
 
 from __future__ import annotations
 
-from typing import Any
-
 from dooservice_transport.agent import AgentTransport
+from dooservice_transport.inboxes import MessageHandler
+from dooservice_transport.protocol.messages import JobSubmit
 
 
 class RecordingClient:
     """Stands in for a NATS connection or JetStream context, remembering subjects."""
 
     def __init__(self) -> None:
-        self.subscriptions: list[tuple[str, dict[str, Any]]] = []
+        self.subscriptions: list[tuple[str, dict[str, str]]] = []
 
-    async def subscribe(self, subject: str, **kwargs: Any) -> None:
-        kwargs.pop("cb", None)
-        self.subscriptions.append((subject, kwargs))
+    async def subscribe(self, subject: str, *, cb: MessageHandler, durable: str = "") -> None:
+        self.subscriptions.append((subject, {"durable": durable} if durable else {}))
 
     @property
     def subjects(self) -> list[str]:
@@ -38,12 +37,14 @@ async def subscriptions_of() -> tuple[RecordingClient, RecordingClient]:
         region="eu-west",
     )
     nc, js = RecordingClient(), RecordingClient()
-    transport.nc, transport.js = nc, js  # type: ignore[assignment]
 
-    async def never_called(*_: Any, **__: Any) -> Any:  # pragma: no cover
+    async def no_job(job: JobSubmit) -> None:
         raise AssertionError("handler must not run during subscription setup")
 
-    await transport.start(never_called, never_called)
+    async def no_query(kind: str, args: dict) -> dict:
+        raise AssertionError("handler must not run during subscription setup")
+
+    await transport.listen(js, nc, no_job, no_query)
     return nc, js
 
 

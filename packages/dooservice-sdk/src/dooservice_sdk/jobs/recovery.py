@@ -14,12 +14,11 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 import logging
 from pathlib import Path
+from typing import Protocol
 
 from dooservice_db_agent import EnvironmentRepository
 from dooservice_models import Environment, EnvironmentNotFoundError
 
-from ..environments.rollback import EnvironmentRollback
-from ..sdk import DooServiceSDK
 from .journal import JobJournal, JournalEntry
 
 log = logging.getLogger(__name__)
@@ -30,9 +29,13 @@ CompletedFn = Callable[[str, dict], Awaitable[None]]
 FailedFn = Callable[[str, str], Awaitable[None]]
 
 
+class Undoing(Protocol):
+    async def undo(self, environment: Environment, files: list[str] | None = None) -> list[str]: ...
+
+
 class CutOffJobs:
-    def __init__(self, sdk: DooServiceSDK, journal: JobJournal) -> None:
-        self.sdk = sdk
+    def __init__(self, rollback: Undoing, journal: JobJournal) -> None:
+        self.rollback = rollback
         self.journal = journal
 
     async def settle(self, on_completed: CompletedFn, on_failed: FailedFn) -> None:
@@ -60,7 +63,7 @@ class CutOffJobs:
                 Path(leftover).unlink(missing_ok=True)
             log.warning("Job %s (%s) was cut off by a restart", entry.job_id, entry.kind)
             return f"{CUT_OFF}."
-        left = await EnvironmentRollback(self.sdk.environments).undo(environment, entry.files)
+        left = await self.rollback.undo(environment, entry.files)
         log.warning("Job %s (%s) was cut off by a restart; %s rolled back", entry.job_id, entry.kind, environment.name)
         if left:
             return f"{CUT_OFF}; {environment.name} was rolled back except its {', '.join(left)}."

@@ -26,17 +26,18 @@ from ..context import JobContext
 
 log = logging.getLogger(__name__)
 
+
 class ProjectKeySetup:
     async def run(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, ProjectKeySetupArgs)
+        args = msgspec.convert(ctx.args, ProjectKeySetupArgs)
         result = ctx.sdk.git.keys.for_project(args.project_name)
         return {"public_key": result["public_key"]}
 
 
 class SubmoduleKeySetup:
     async def run(self, ctx: JobContext) -> dict:
-        args   = msgspec.convert(ctx.args, SubmoduleKeySetupArgs)
-        named  = Repo.of(args.repo_url)
+        args = msgspec.convert(ctx.args, SubmoduleKeySetupArgs)
+        named = Repo.of(args.repo_url)
         if named is None:
             raise UnreadableAddressError(args.repo_url)
         result = ctx.sdk.git.keys.for_repo(args.project_name, named)
@@ -45,7 +46,7 @@ class SubmoduleKeySetup:
 
 class SubmoduleKeyDelete:
     async def run(self, ctx: JobContext) -> dict:
-        args  = msgspec.convert(ctx.args, SubmoduleKeyDeleteArgs)
+        args = msgspec.convert(ctx.args, SubmoduleKeyDeleteArgs)
         named = Repo.of(args.repo_url)
         if named is not None:
             ctx.sdk.git.keys.forget(args.project_name, named)
@@ -58,8 +59,8 @@ class SubmoduleSync:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, SubmoduleSyncArgs)
-        env     = await EnvironmentRepository.get(UUID(args.environment_id))
+        args = msgspec.convert(ctx.args, SubmoduleSyncArgs)
+        env = await EnvironmentRepository.get(UUID(args.environment_id))
         project = await ProjectRepository.get_by_id(env.project_id)
 
         reading = ctx.reading()
@@ -121,16 +122,16 @@ class GitPull:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, GitPullArgs)
-        env_id  = UUID(args.environment_id)
-        env     = await EnvironmentRepository.get(env_id)
+        args = msgspec.convert(ctx.args, GitPullArgs)
+        env_id = UUID(args.environment_id)
+        env = await EnvironmentRepository.get(env_id)
         project = await ProjectRepository.get_by_id(env.project_id)
-        branch  = args.branch or env.branch
+        branch = args.branch or env.branch
 
         await ctx.progress("Creating pre-deploy backup", 0)
         backup = await PreDeployBackup(ctx.sdk.backups).take(env, project.name, branch or "")
 
-        revision   = await DeploymentRepository.next_revision(env_id)
+        revision = await DeploymentRepository.next_revision(env_id)
         deployment = EnvironmentDeployment(
             id=uuid.uuid4(),
             environment_id=env_id,
@@ -147,24 +148,24 @@ class GitPull:
 
         try:
             await ctx.progress("Pulling latest changes", 20)
-            backend    = await ctx.sdk.git.backend()
-            result     = await backend.fetch.pull(project.name, env.name, branch or "", ctx.reading())
+            backend = await ctx.sdk.git.backend()
+            result = await backend.fetch.pull(project.name, env.name, branch or "", ctx.reading())
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)
-            env_root  = ctx.sdk.config.projects_dir / project.name / env.name
+            env_root = ctx.sdk.config.projects_dir / project.name / env.name
             new_paths = addons.scan_environment(env_root)
             old_paths = odoo_conf.read_addons_path(env_root / "config" / "odoo.conf")
-            odoo_conf.write(
-                env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size
-            )
+            odoo_conf.write(env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size)
 
             await ctx.progress("Restarting container", 85)
             await ctx.sdk.environment_images.restart(env)
 
             await EnvironmentRepository.update_git(env_id, branch=branch, commit=new_commit)
             await DeploymentRepository.update_status(
-                deployment.id, DeploymentStatus.SUCCESS, commit_after=new_commit,
+                deployment.id,
+                DeploymentStatus.SUCCESS,
+                commit_after=new_commit,
             )
             await DeploymentRepository.drop_previous(env_id, revision)
             return {

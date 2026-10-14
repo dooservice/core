@@ -16,13 +16,13 @@ from uuid import UUID
 
 from dooservice_transport import subjects
 import msgspec
-from nats.aio.client import Client as NatsClient
 
 from dooservice_docker import DockerClient
 from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
 from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
+from .bus import ConsoleBus
 from .control import ControlServer, Publish
 from .history import ConversationHistory
 from .holds import EnvironmentHolds
@@ -47,20 +47,20 @@ CAPABILITY = "console/1"
 class ConsoleManager:
     def __init__(
         self,
-        agent_id:     str,
-        nc:           NatsClient,
-        docker:       DockerClient,
+        agent_id: str,
+        nc: ConsoleBus,
+        docker: DockerClient,
         consoles_dir: Path | None = None,
-        images:       OperatorImages | None = None,
+        images: OperatorImages | None = None,
     ) -> None:
-        self.agent_id     = agent_id
-        self.nc           = nc
-        self.docker       = docker
+        self.agent_id = agent_id
+        self.nc = nc
+        self.docker = docker
         self.consoles_dir = consoles_dir
-        self.images       = images
-        self.holds        = EnvironmentHolds()
+        self.images = images
+        self.holds = EnvironmentHolds()
         self.sessions: dict[str, ConsoleSession] = {}
-        self.running:  set[asyncio.Task] = set()
+        self.running: set[asyncio.Task] = set()
 
     @property
     def serves_operators(self) -> bool:
@@ -101,7 +101,14 @@ class ConsoleManager:
             self.recorder(args.session_id) if workspace.stage == "production" else None,
         )
         return OperatorTarget(
-            self.docker, args.session_id, args.tool, workspace, remote_url, control_dir, control, self.holds,
+            self.docker,
+            args.session_id,
+            args.tool,
+            workspace,
+            remote_url,
+            control_dir,
+            control,
+            self.holds,
             production,
         )
 

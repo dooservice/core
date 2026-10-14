@@ -23,7 +23,7 @@ class Reading(msgspec.Struct, frozen=True):
     """What a job brings to read with: the account's token, opened in memory, and the
     repositories it is for. Every other repository is read with a key."""
 
-    token:       str = ""
+    token: str = ""
     token_repos: list[str] = msgspec.field(default_factory=list)
 
 

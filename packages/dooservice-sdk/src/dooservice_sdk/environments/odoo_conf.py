@@ -23,41 +23,41 @@ from pathlib import Path
 from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, Environment
 
 ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
-ODOO_CONFIG_FILE    = "/etc/odoo/odoo.conf"
+ODOO_CONFIG_FILE = "/etc/odoo/odoo.conf"
 
 
 def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str:
     cfg = configparser.ConfigParser(interpolation=None)
     options: dict[str, str] = {
-        "db_host":      env.config.pg_db_host,
-        "db_port":      str(env.config.pg_db_port),
-        "db_user":      env.config.pg_db_user,
-        "db_password":  env.config.pg_db_password,
-        "db_name":      env.config.pg_db_name,
-        "list_db":      "False",
-        "addons_path":  ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
-        "limit_time_cpu":   "600",
-        "limit_time_real":  "600",
+        "db_host": env.config.pg_db_host,
+        "db_port": str(env.config.pg_db_port),
+        "db_user": env.config.pg_db_user,
+        "db_password": env.config.pg_db_password,
+        "db_name": env.config.pg_db_name,
+        "list_db": "False",
+        "addons_path": ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
+        "limit_time_cpu": "600",
+        "limit_time_real": "600",
         # Written even when it is Odoo's own default: without the line there are two, and
         # each one holds its `LISTEN cron_trigger` for as long as the container lives.
         "max_cron_threads": "1",
         "limit_time_worker_cron": "1800",
-        "http_interface":   "0.0.0.0",
-        "proxy_mode":       "True",
-        "unaccent":         "True",
-        "data_dir":         ODOO_DATA_DIR,
+        "http_interface": "0.0.0.0",
+        "proxy_mode": "True",
+        "unaccent": "True",
+        "data_dir": ODOO_DATA_DIR,
     }
     total_workers = env.config.base_workers + env.config.extra_workers
     options["db_maxconn"] = str(how_many_connections(total_workers, pool_size))
     if total_workers >= 1:
-        options["workers"]           = str(total_workers)
-        options["gevent_port"]       = str(ODOO_GEVENT_PORT)
+        options["workers"] = str(total_workers)
+        options["gevent_port"] = str(ODOO_GEVENT_PORT)
         # There is one websocket process, it serves with gevent and it holds the bus's
         # listen: it needs no extra connections per HTTP worker standing beside it.
         options["db_maxconn_gevent"] = str(GEVENT_CONNECTIONS)
         options["websocket_keep_alive_timeout"] = "3600"
-        options["websocket_rate_limit_burst"]   = "10"
-        options["websocket_rate_limit_delay"]   = "0.2"
+        options["websocket_rate_limit_burst"] = "10"
+        options["websocket_rate_limit_delay"] = "0.2"
     cfg["options"] = options
     out = StringIO()
     cfg.write(out)

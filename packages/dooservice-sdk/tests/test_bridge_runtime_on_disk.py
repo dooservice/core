@@ -36,8 +36,12 @@ def test_writing_it_again_over_an_older_copy_replaces_it(tmp_path: Path) -> None
 def test_a_bridge_mounts_the_directory_it_was_given(tmp_path: Path) -> None:
     written = materialize(tmp_path / "bridge")
     spec = BridgeSpec(
-        image="odoo:19", database="db_1", config_dir="/etc/odoo", config_file="/etc/odoo/odoo.conf",
-        mode=BridgeMode.READ, runtime_dir=written,
+        image="odoo:19",
+        database="db_1",
+        config_dir="/etc/odoo",
+        config_file="/etc/odoo/odoo.conf",
+        mode=BridgeMode.READ,
+        runtime_dir=written,
     )
 
     mounts = BridgeSession.mounts(spec)
@@ -48,7 +52,10 @@ def test_a_bridge_mounts_the_directory_it_was_given(tmp_path: Path) -> None:
 def test_a_bridge_given_nothing_falls_back_to_the_source_tree(tmp_path: Path) -> None:
     """Which is what running from a checkout does, and the only place it is correct."""
     spec = BridgeSpec(
-        image="odoo:19", database="db_1", config_dir="/etc/odoo", config_file="/etc/odoo/odoo.conf",
+        image="odoo:19",
+        database="db_1",
+        config_dir="/etc/odoo",
+        config_file="/etc/odoo/odoo.conf",
     )
 
     mounts = BridgeSession.mounts(spec)

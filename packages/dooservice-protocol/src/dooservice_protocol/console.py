@@ -14,10 +14,10 @@ import msgspec
 
 class ConsoleControlType(StrEnum):
     RESUME = "resume"
-    ACK    = "ack"
+    ACK = "ack"
     RESIZE = "resize"
-    PING   = "ping"
-    CLOSE  = "close"
+    PING = "ping"
+    CLOSE = "close"
 
 
 class ConsoleControl(msgspec.Struct, omit_defaults=True):
@@ -30,16 +30,16 @@ class ConsoleControl(msgspec.Struct, omit_defaults=True):
     reading. `offset` counts bytes of output since the session began.
     """
 
-    type:   ConsoleControlType
+    type: ConsoleControlType
     offset: int = 0
-    cols:   int = 0
-    rows:   int = 0
+    cols: int = 0
+    rows: int = 0
 
 
 class ConsoleEventType(StrEnum):
     READY = "ready"
     RESET = "reset"
-    EXIT  = "exit"
+    EXIT = "exit"
     ERROR = "error"
     COMMAND = "command"
 
@@ -52,10 +52,10 @@ class ConsoleEvent(msgspec.Struct, omit_defaults=True):
     run in a production session, in `message`, for the orchestrator to keep.
     """
 
-    type:      ConsoleEventType
-    cols:      int = 0
-    rows:      int = 0
-    offset:    int = 0
-    reason:    str = ""
+    type: ConsoleEventType
+    cols: int = 0
+    rows: int = 0
+    offset: int = 0
+    reason: str = ""
     exit_code: int | None = None
-    message:   str = ""
+    message: str = ""

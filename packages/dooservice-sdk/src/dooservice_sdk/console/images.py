@@ -25,7 +25,10 @@ CAPABILITY_PREFIX = "operator/"
 
 class OperatorImages:
     def __init__(
-        self, docker: DockerClient, versions: Callable[[], Awaitable[set[str]]], pins: ImagePins | None = None,
+        self,
+        docker: DockerClient,
+        versions: Callable[[], Awaitable[set[str]]],
+        pins: ImagePins | None = None,
     ) -> None:
         self.docker = docker
         self.versions = versions

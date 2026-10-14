@@ -5,8 +5,6 @@ class S3Error(Exception):
     pass
 
 
-
-
 class S3UploadError(S3Error):
     def __init__(self, key: str) -> None:
         super().__init__(f"Failed to upload '{key}'")

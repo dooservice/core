@@ -20,13 +20,13 @@ ProgressFn = Callable[[str, int], Awaitable[None]]
 
 
 class JobContext(msgspec.Struct):
-    args:      dict
-    sdk:       DooServiceSDK
-    progress:  ProgressFn
+    args: dict
+    sdk: DooServiceSDK
+    progress: ProgressFn
     scheduler: BackupSchedulerProtocol | None = None
-    consoles:  ConsoleManager | None = None
-    journal:   JobJournal | None = None
-    job_id:    str = ""
+    consoles: ConsoleManager | None = None
+    journal: JobJournal | None = None
+    job_id: str = ""
     leftovers: list[str] = msgspec.field(default_factory=list)
 
     def creating(self, environment: Environment) -> None:

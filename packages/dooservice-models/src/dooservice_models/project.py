@@ -13,14 +13,14 @@ ProjectId = uuid.UUID
 class Project(msgspec.Struct):
     """A customer project — owns N environments (prod, staging, dev)."""
 
-    id:             ProjectId
-    name:           str
+    id: ProjectId
+    name: str
     has_repository: bool
-    created_at:     datetime
-    updated_at:     datetime
-    odoo_version:   str        = ""
-    timezone:       str        = "UTC"
-    language:       str        = "en_US"
+    created_at: datetime
+    updated_at: datetime
+    odoo_version: str = ""
+    timezone: str = "UTC"
+    language: str = "en_US"
     repo_full_name: str | None = None
 
     def touch(self) -> None:

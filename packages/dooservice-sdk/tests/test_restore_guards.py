@@ -9,13 +9,11 @@ environment as it is comes first.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
 import uuid
 import zipfile
 
 import pytest
 
-from dooservice_docker import DockerClient
 from dooservice_models import (
     Backup,
     BackupStatus,
@@ -23,37 +21,46 @@ from dooservice_models import (
     Environment,
     EnvironmentConfig,
     EnvironmentMode,
+    ExecResult,
     StorageType,
 )
 from dooservice_sdk.backup.service import BackupService
 from dooservice_sdk.errors import BackupFailedError, RestoreFailedError
 
-
-class Finished:
-    exit_code = 0
-    output = ""
+from .offline_docker import OfflineDocker
 
 
-class FakeDocker:
+class FakeDocker(OfflineDocker):
     def __init__(self) -> None:
-        self.calls: list[tuple[str, Any]] = []
+        super().__init__()
+        self.calls: list[str] = []
+        self.commands: list[list[str]] = []
 
-    async def stop_container(self, container_id, **_) -> None:
-        self.calls.append(("stop", container_id))
+    async def stop_container(self, container_id: str, timeout: int = 10) -> None:
+        self.calls.append("stop")
 
-    async def start_container(self, container_id, **_) -> None:
-        self.calls.append(("start", container_id))
+    async def start_container(self, container_id: str) -> None:
+        self.calls.append("start")
 
-    async def run_ephemeral(self, image, command, **_) -> Finished:
-        self.calls.append(("run", command))
-        return Finished()
+    async def run_ephemeral(
+        self,
+        image: str,
+        command: list[str],
+        *,
+        env: dict[str, str] | None = None,
+        network: str | None = None,
+        volumes: dict[str, str] | None = None,
+    ) -> ExecResult:
+        self.calls.append("run")
+        self.commands.append(command)
+        return ExecResult(exit_code=0, output="")
 
 
 class Restorer(BackupService):
     """The real restore, with the safety backup recorded instead of dumped."""
 
     def __init__(self, docker: FakeDocker, projects_dir: Path, safety_fails: bool = False) -> None:
-        super().__init__(cast("DockerClient", docker), projects_dir)
+        super().__init__(docker, projects_dir)
         self.safety_fails = safety_fails
         self.safety_taken = 0
 
@@ -80,8 +87,12 @@ def a_backup(status: BackupStatus, filename: str, backup_type: BackupType = Back
 
 def an_environment() -> Environment:
     return Environment(
-        id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode=EnvironmentMode.PRODUCTION,
-        container_id="odoo-shop", config=EnvironmentConfig(pg_db_name="shop"),
+        id=uuid.uuid4(),
+        name="shop",
+        project_id=uuid.uuid4(),
+        mode=EnvironmentMode.PRODUCTION,
+        container_id="odoo-shop",
+        config=EnvironmentConfig(pg_db_name="shop"),
     )
 
 
@@ -150,8 +161,8 @@ async def test_a_database_only_restore_puts_the_filestore_back(tmp_path: Path) -
 
     assert safety is not None
     assert restorer.safety_taken == 1
-    assert [kind for kind, _ in docker.calls] == ["stop", "run", "start"]
-    command = docker.calls[1][1]
+    assert docker.calls == ["stop", "run", "start"]
+    [command] = docker.commands
     assert command[:2] == ["sh", "-c"]
     assert "/filestore/shop" in command[2]
     assert "load --force" in command[2]

@@ -48,8 +48,8 @@ class Remount(msgspec.Struct):
     """What was done to an environment's container when its mounts were checked."""
 
     environment: str
-    outcome:     str
-    detail:      str = ""
+    outcome: str
+    detail: str = ""
 
     @staticmethod
     def tally(report: list[Remount]) -> str:
@@ -131,7 +131,8 @@ class EnvironmentService:
     ) -> Environment:
         project = await ProjectRepository.get_by_name(project_name)
         return self.build_environment(
-            project, mode,
+            project,
+            mode,
             environment_id=environment_id,
             odoo_version=odoo_version,
             admin_email=admin_email,
@@ -192,7 +193,9 @@ class EnvironmentService:
 
     async def initialize_database(self, environment: Environment, proxy_config: ProxyConfig) -> None:
         spec = odoo.build_spec(
-            environment, tls_enabled=proxy_config.tls.enabled, image=self.pins.odoo(environment.odoo_version),
+            environment,
+            tls_enabled=proxy_config.tls.enabled,
+            image=self.pins.odoo(environment.odoo_version),
         )
         await self.make_room_for(spec.image)
         init_result = await self.docker.run_ephemeral(
@@ -205,7 +208,10 @@ class EnvironmentService:
             raise DatabaseInitializationFailedError(init_result.exit_code, init_result.output.strip())
 
     async def create_container(
-        self, environment: Environment, proxy_config: ProxyConfig, image: str = "",
+        self,
+        environment: Environment,
+        proxy_config: ProxyConfig,
+        image: str = "",
     ) -> Environment:
         """On the Odoo image the platform pins, or on `image` when one is given: the one an
         environment ran before, when it did not come up on the new one."""
@@ -361,10 +367,11 @@ class EnvironmentService:
         environment_id: UUID | None = None,
         base_workers: int = 0,
     ) -> tuple[Environment, Environment]:
-        source  = await EnvironmentRepository.get(source_id)
+        source = await EnvironmentRepository.get(source_id)
         project = await ProjectRepository.get_by_id(source.project_id)
-        target  = self.build_environment(
-            project, mode,
+        target = self.build_environment(
+            project,
+            mode,
             environment_id=environment_id,
             has_repository=project.has_repository,
             base_workers=base_workers,
@@ -376,7 +383,7 @@ class EnvironmentService:
         source: Environment,
         projects_dir: Path,
     ) -> tuple[Path, str]:
-        project  = await ProjectRepository.get_by_id(source.project_id)
+        project = await ProjectRepository.get_by_id(source.project_id)
         temp_dir = projects_dir / project.name / source.name / "backups"
         temp_dir.mkdir(parents=True, exist_ok=True)
         temp_filename = f"clone_{uuid.uuid4().hex[:8]}.zip"
@@ -414,9 +421,7 @@ class EnvironmentService:
 
         load_result = await self.docker.run_ephemeral(
             image=self.pins.odoo(target.odoo_version),
-            command=odoo.build_load_cmd(
-                target, container_path, neutralize=neutralize, addons_paths=addons_paths
-            ),
+            command=odoo.build_load_cmd(target, container_path, neutralize=neutralize, addons_paths=addons_paths),
             network=DOOSERVICE_NETWORK_NAME,
             volumes=volumes,
         )
@@ -489,7 +494,8 @@ class EnvironmentService:
         language: str | None = None,
     ) -> Environment:
         env = await self.prepare_environment(
-            project_name, mode,
+            project_name,
+            mode,
             odoo_version=odoo_version,
             admin_email=admin_email,
             admin_password=admin_password,
@@ -526,7 +532,7 @@ class EnvironmentService:
         projects_dir: Path,
     ) -> Environment:
         target, source = await self.prepare_clone(source_id, mode)
-        target, proxy  = await self.configure_dns(target)
+        target, proxy = await self.configure_dns(target)
         await self.provision_postgres(target)
         await self.configure_pooler(target)
         temp_dir, temp_filename = await self.dump_environment_data(source, projects_dir)

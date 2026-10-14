@@ -17,9 +17,9 @@ class GitdState(msgspec.Struct):
     itself, which works and is worth knowing. `pools_bytes` is the disk its pools take.
     """
 
-    installed:   bool = False
-    version:     str  = ""
-    pools_bytes: int  = 0
+    installed: bool = False
+    version: str = ""
+    pools_bytes: int = 0
 
 
 class ConvergenceState(StrEnum):

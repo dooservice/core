@@ -28,6 +28,8 @@ from dooservice_sdk.errors import (
 )
 from dooservice_sdk.jobs.handlers.console import LANGUAGE
 
+from .offline_docker import OfflineDocker
+
 ENVIRONMENT = str(uuid.uuid4())
 ME = (os.getuid(), os.getgid())
 
@@ -196,11 +198,12 @@ class TestWorkingCopyGuard:
         assert (tmp_path / "elsewhere" / "config").exists()
 
 
-class FakeDocker:
+class FakeDocker(OfflineDocker):
     def __init__(self) -> None:
+        super().__init__()
         self.restarted: list[str] = []
 
-    async def restart_container(self, container_id: str) -> None:
+    async def restart_container(self, container_id: str, timeout: int = 10) -> None:
         self.restarted.append(container_id)
 
     async def inspect_container(self, container_id: str) -> ContainerInfo:
@@ -209,10 +212,22 @@ class FakeDocker:
 
 def workspace(addons: Path | None) -> OperatorWorkspace:
     return OperatorWorkspace(
-        environment_id=ENVIRONMENT, environment_name="dev", project_name="shop", stage="development",
-        odoo_version="19.0", server="test", branch="main", build_url="https://dev.shop.test",
-        database="db", database_user="u", database_password="p", database_host="pgdog", database_port=6432,
-        addons_path=[], addons_dir=str(addons) if addons else None, filestore_volume="v",
+        environment_id=ENVIRONMENT,
+        environment_name="dev",
+        project_name="shop",
+        stage="development",
+        odoo_version="19.0",
+        server="test",
+        branch="main",
+        build_url="https://dev.shop.test",
+        database="db",
+        database_user="u",
+        database_password="p",
+        database_host="pgdog",
+        database_port=6432,
+        addons_path=[],
+        addons_dir=str(addons) if addons else None,
+        filestore_volume="v",
         environment_container="odoo_1",
     )
 
@@ -235,7 +250,11 @@ async def control(tmp_path: Path, repositories):
     _, addons = repositories
     docker, holds = FakeDocker(), EnvironmentHolds()
     server = ControlServer(
-        tmp_path / "control" / "control.sock", "s1", workspace(addons), docker, holds,  # type: ignore[arg-type]
+        tmp_path / "control" / "control.sock",
+        "s1",
+        workspace(addons),
+        docker,
+        holds,
     )
     await server.start()
     yield server, docker, holds
@@ -294,7 +313,7 @@ class TestSidecarMounts:
     def test_without_a_repository_the_addons_directory_is_empty_and_read_only(self, tmp_path: Path) -> None:
         """The Odoo image makes the addons directory a volume, which Docker would hand the
         operator writable — and Odoo loads modules from it."""
-        sidecar = OperatorSidecar(None, "s1", tmp_path)  # type: ignore[arg-type]
+        sidecar = OperatorSidecar(OfflineDocker(), "s1", tmp_path)
 
         without = sidecar.tmpfs(workspace(None))
         with_repository = sidecar.tmpfs(workspace(tmp_path))
@@ -305,7 +324,7 @@ class TestSidecarMounts:
 
     def test_a_functional_session_reads_the_repository_and_never_writes_it(self, tmp_path: Path) -> None:
         """The AI tools are told not to write code; the mount makes sure of it."""
-        sidecar = OperatorSidecar(None, "s1", tmp_path)  # type: ignore[arg-type]
+        sidecar = OperatorSidecar(OfflineDocker(), "s1", tmp_path)
         functional = workspace(tmp_path)
         functional.ai_mode = ConsoleAiMode.FUNCTIONAL
 
@@ -317,7 +336,7 @@ class TestSidecarMounts:
 
 class TestLanguage:
     def test_the_operator_is_told_the_language_to_answer_in(self, tmp_path: Path) -> None:
-        sidecar = OperatorSidecar(None, "s1", tmp_path)  # type: ignore[arg-type]
+        sidecar = OperatorSidecar(OfflineDocker(), "s1", tmp_path)
         spanish = workspace(None)
         spanish.language = "es"
 

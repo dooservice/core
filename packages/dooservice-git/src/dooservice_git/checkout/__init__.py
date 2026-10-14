@@ -34,7 +34,7 @@ __all__ = ["Fetched", "Git", "GitBackend", "Keys", "Layout", "Reading"]
 class GitBackend:
     """What a handler does with git: the project's repository, and its submodules."""
 
-    fetch:      GitdFetch
+    fetch: GitdFetch
     submodules: GitdSubmodules
 
 

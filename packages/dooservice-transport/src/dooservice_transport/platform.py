@@ -74,7 +74,11 @@ class PlatformImages(msgspec.Struct):
     @property
     def odoo_versions(self) -> list[str]:
         """Newest first, by number: 20.0 before 19.0, and 100.0 after both."""
-        return sorted(self.odoo, key=lambda version: tuple(int(part) for part in version.split(".") if part.isdigit()), reverse=True)
+        return sorted(
+            self.odoo,
+            key=lambda version: tuple(int(part) for part in version.split(".") if part.isdigit()),
+            reverse=True,
+        )
 
     @property
     def latest_odoo(self) -> str:

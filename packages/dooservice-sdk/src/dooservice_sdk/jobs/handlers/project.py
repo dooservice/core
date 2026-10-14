@@ -12,7 +12,7 @@ from ..context import JobContext
 
 class ProjectCreate:
     async def run(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, ProjectCreateArgs)
+        args = msgspec.convert(ctx.args, ProjectCreateArgs)
         await ctx.progress("Creating project", 0)
         project = await ctx.sdk.projects.create(
             args.name,
@@ -27,20 +27,20 @@ class ProjectCreate:
             await ctx.progress("Setting up deploy key", 50)
             public_key = ctx.sdk.git.keys.for_project(args.name)["public_key"]
         return {
-            "project_id":     str(project.id),
-            "name":           project.name,
-            "odoo_version":   project.odoo_version,
-            "timezone":       project.timezone,
-            "language":       project.language,
+            "project_id": str(project.id),
+            "name": project.name,
+            "odoo_version": project.odoo_version,
+            "timezone": project.timezone,
+            "language": project.language,
             "repo_full_name": project.repo_full_name,
-            "created_at":     project.created_at.isoformat(),
-            "public_key":     public_key,
+            "created_at": project.created_at.isoformat(),
+            "public_key": public_key,
         }
 
 
 class ProjectDelete:
     async def run(self, ctx: JobContext) -> dict:
-        args         = msgspec.convert(ctx.args, ProjectDeleteArgs)
+        args = msgspec.convert(ctx.args, ProjectDeleteArgs)
         environments = await ctx.sdk.environments.list(args.name)
         for env in environments:
             async with ctx.changing_code(str(env.id)):
@@ -57,12 +57,12 @@ class QueryProjects:
 
 class QueryEnvironments:
     async def run(self, ctx: JobContext) -> dict:
-        args         = msgspec.convert(ctx.args, QueryEnvironmentsArgs)
+        args = msgspec.convert(ctx.args, QueryEnvironmentsArgs)
         environments = await ctx.sdk.environments.list(args.project_name)
         return {"environments": [msgspec.to_builtins(env) for env in environments]}
 
 
 class QueryBackups:
     async def run(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, QueryBackupsArgs)
+        args = msgspec.convert(ctx.args, QueryBackupsArgs)
         return {"backups": await BackupListing(ctx.sdk.backups).entries(UUID(args.environment_id))}

@@ -25,8 +25,8 @@ class TlsMode(StrEnum):
     """
 
     ACME_HTTP = "acme_http"
-    SUPPLIED  = "supplied"
-    NONE      = "none"
+    SUPPLIED = "supplied"
+    NONE = "none"
 
 
 class ProxyTlsConfig(msgspec.Struct):
@@ -42,10 +42,10 @@ class ProxyTlsConfig(msgspec.Struct):
     either way and the flag never bought the wildcard it named.
     """
 
-    enabled:    bool = msgspec.field(default=False)
-    acme_email: str  = msgspec.field(default="")
-    staging:    bool = msgspec.field(default=False)
-    mode:       str  = msgspec.field(default=TlsMode.ACME_HTTP)
+    enabled: bool = msgspec.field(default=False)
+    acme_email: str = msgspec.field(default="")
+    staging: bool = msgspec.field(default=False)
+    mode: str = msgspec.field(default=TlsMode.ACME_HTTP)
 
     @property
     def from_acme(self) -> bool:
@@ -57,24 +57,23 @@ class ProxyTlsConfig(msgspec.Struct):
 
 
 class ProxyConfig(msgspec.Struct):
-    network_name:      str            = msgspec.field(default=DOOSERVICE_NETWORK_NAME)
-    container_name:    str            = msgspec.field(default=TRAEFIK_CONTAINER_NAME)
-    base_domain:       str            = msgspec.field(default="")
-    secondary_domains: list[str]      = msgspec.field(default_factory=list)
-    http_port:         int            = msgspec.field(default=TRAEFIK_HTTP_PORT)
-    https_port:        int            = msgspec.field(default=TRAEFIK_HTTPS_PORT)
-    dashboard_enabled: bool           = msgspec.field(default=False)
-    dashboard_domain:  str            = msgspec.field(default="")
-    container_id:      str | None     = msgspec.field(default=None)
-    server_ip:         str | None     = msgspec.field(default=None)
-    tls:               ProxyTlsConfig = msgspec.field(default_factory=ProxyTlsConfig)
-    created_at:        datetime       = msgspec.field(default_factory=lambda: datetime.now(UTC))
-    updated_at:        datetime       = msgspec.field(default_factory=lambda: datetime.now(UTC))
+    network_name: str = msgspec.field(default=DOOSERVICE_NETWORK_NAME)
+    container_name: str = msgspec.field(default=TRAEFIK_CONTAINER_NAME)
+    base_domain: str = msgspec.field(default="")
+    secondary_domains: list[str] = msgspec.field(default_factory=list)
+    http_port: int = msgspec.field(default=TRAEFIK_HTTP_PORT)
+    https_port: int = msgspec.field(default=TRAEFIK_HTTPS_PORT)
+    dashboard_enabled: bool = msgspec.field(default=False)
+    dashboard_domain: str = msgspec.field(default="")
+    container_id: str | None = msgspec.field(default=None)
+    server_ip: str | None = msgspec.field(default=None)
+    tls: ProxyTlsConfig = msgspec.field(default_factory=ProxyTlsConfig)
+    created_at: datetime = msgspec.field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = msgspec.field(default_factory=lambda: datetime.now(UTC))
 
     def primary_domain_for(self, environment_name: str, base_domain: str = "") -> str:
         root = base_domain or self.base_domain
         return f"{environment_name}.{root}" if root else ""
-
 
     def dashboard_host(self) -> str:
         if self.dashboard_domain:
@@ -83,8 +82,8 @@ class ProxyConfig(msgspec.Struct):
 
 
 class ProxyStatus(msgspec.Struct):
-    running:           bool       = msgspec.field(default=False)
-    base_domain:       str        = msgspec.field(default="")
-    secondary_domains: list[str]  = msgspec.field(default_factory=list)
-    container_id:      str | None = msgspec.field(default=None)
-    dashboard_domain:  str        = msgspec.field(default="")
+    running: bool = msgspec.field(default=False)
+    base_domain: str = msgspec.field(default="")
+    secondary_domains: list[str] = msgspec.field(default_factory=list)
+    container_id: str | None = msgspec.field(default=None)
+    dashboard_domain: str = msgspec.field(default="")

@@ -26,7 +26,6 @@ from dooservice_models import (
 class DomainService:
     """Reads DNS, never writes it. Resolution needs no credentials."""
 
-
     async def set_domain(self, environment_id: UUID, domain: str) -> Environment:
         environment = await EnvironmentRepository.get(environment_id)
         normalized = self.normalize(domain)
@@ -66,7 +65,6 @@ class DomainService:
             entry.verification_error = result.reason
         await EnvironmentRepository.update_config(environment.id, environment.config)
         return environment
-
 
     @staticmethod
     def normalize(domain: str) -> str:

@@ -29,34 +29,36 @@ class OperatorTarget:
 
     def __init__(
         self,
-        docker:      DockerClient,
-        session_id:  str,
-        tool:        ConsoleTool,
-        workspace:   OperatorWorkspace,
-        remote_url:  str | None,
+        docker: DockerClient,
+        session_id: str,
+        tool: ConsoleTool,
+        workspace: OperatorWorkspace,
+        remote_url: str | None,
         control_dir: Path,
-        control:     ControlServer,
-        holds:       EnvironmentHolds,
-        production:  ProductionAccess | None = None,
+        control: ControlServer,
+        holds: EnvironmentHolds,
+        production: ProductionAccess | None = None,
     ) -> None:
-        self.docker      = docker
-        self.session_id  = session_id
-        self.tool        = tool
-        self.workspace   = workspace
-        self.remote_url  = remote_url
+        self.docker = docker
+        self.session_id = session_id
+        self.tool = tool
+        self.workspace = workspace
+        self.remote_url = remote_url
         self.control_dir = control_dir
-        self.control     = control
-        self.holds       = holds
-        self.production  = production
-        self.sidecar     = OperatorSidecar(docker, session_id, control_dir)
-        self.guard       = WorkingCopyGuard(Path(workspace.addons_dir)) if workspace.addons_dir else None
+        self.control = control
+        self.holds = holds
+        self.production = production
+        self.sidecar = OperatorSidecar(docker, session_id, control_dir)
+        self.guard = WorkingCopyGuard(Path(workspace.addons_dir)) if workspace.addons_dir else None
 
     async def prepare(self) -> str:
         """Working copy, then socket, then container: nothing runs before it is safe to."""
         guard = self.guard
         if guard is not None:
             await self.holds.acquire(
-                self.workspace.environment_id, self.session_id, lambda: asyncio.to_thread(guard.lend),
+                self.workspace.environment_id,
+                self.session_id,
+                lambda: asyncio.to_thread(guard.lend),
             )
         if self.production is not None:
             await self.production.open()
@@ -107,5 +109,8 @@ class OperatorTarget:
         try:
             await asyncio.to_thread(self.guard.reclaim, self.remote_url)
         except Exception:
-            log.exception("Console %s: the working copy of %s was not taken back",
-                          self.session_id, self.workspace.environment_name)
+            log.exception(
+                "Console %s: the working copy of %s was not taken back",
+                self.session_id,
+                self.workspace.environment_name,
+            )

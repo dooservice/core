@@ -1,21 +1,15 @@
-"""The customer's own repository, cloned and moved about through gitd.
-
-A failure to read names the repository and the key it was read with. Any other failure
-names the repository it was about and what git said, as gitd reported it: blaming the
-key for a submodule git could not fetch sends whoever reads it to the wrong place.
-"""
+"""The customer's own repository, cloned and moved about through gitd."""
 
 from __future__ import annotations
 
 import msgspec
 
-from ...errors import CommitNotFoundError, GitdFailure, GitError, RepositoryNotReadError
+from ...errors import CommitNotFoundError, GitdFailure
 from ...repo import Repo
 from ..layout import Layout
 from .credentials import KEYS_ONLY, GitdCredentials, Reading
+from .refusal import ReadRefusal
 from .workspaces import GitdWorkspaces
-
-ACCESS_REASONS = frozenset({"REASON_AUTH_REQUIRED", "REASON_AUTH_REFUSED", "REASON_NOT_FOUND"})
 
 
 class Fetched(msgspec.Struct):
@@ -25,7 +19,7 @@ class Fetched(msgspec.Struct):
     what the job's result carries, what the orchestrator reads and what a screen shows.
     """
 
-    commit:             str
+    commit: str
     pending_submodules: list[str] = msgspec.field(default_factory=list)
 
 
@@ -34,6 +28,7 @@ class GitdFetch:
         self.layout = layout
         self.credentials = credentials
         self.workspaces = workspaces
+        self.refusal = ReadRefusal(layout)
 
     async def clone(
         self, project_name: str, env_name: str, repo_url: str, branch: str, reading: Reading = KEYS_ONLY
@@ -48,7 +43,7 @@ class GitdFetch:
                 full_history=True,
             )
         except GitdFailure as failure:
-            raise self.not_read(project_name, repo_url, failure) from failure
+            raise self.refusal.error(project_name, repo_url, failure) from failure
         return Fetched(result.commit, pending_of(result.pending_submodules))
 
     async def pull(self, project_name: str, env_name: str, branch: str = "", reading: Reading = KEYS_ONLY) -> Fetched:
@@ -68,7 +63,7 @@ class GitdFetch:
                 path, branch, submodules, self.credentials.of_project(project_name, reading)
             )
         except GitdFailure as failure:
-            raise self.not_read(project_name, failure.repository or str(path), failure) from failure
+            raise self.refusal.error(project_name, failure.repository or str(path), failure) from failure
         return Fetched(result.commit, pending_of(result.pending_submodules))
 
     async def checkout(self, project_name: str, env_name: str, commit_sha: str, reading: Reading = KEYS_ONLY) -> None:
@@ -79,11 +74,6 @@ class GitdFetch:
             if failure.reason == "REASON_NOT_FOUND":
                 raise CommitNotFoundError(commit_sha) from failure
             raise
-
-    def not_read(self, project_name: str, url: str, failure: GitdFailure) -> GitError:
-        if failure.reason not in ACCESS_REASONS:
-            return failure
-        return RepositoryNotReadError(url, str(self.layout.project_key_path(project_name)), failure.said)
 
 
 def pending_of(pending: list) -> list[str]:

@@ -52,9 +52,9 @@ class ContainerSpec(msgspec.Struct):
     working_dir: str | None = None
     restart_policy: RestartPolicy = RestartPolicy.NO
     healthcheck: Healthcheck | None = None
-    mem_limit: str | None = None        # e.g. "1920m"
-    memswap_limit: str | None = None    # set equal to mem_limit to disable swap
-    cpu_shares: int | None = None       # relative CPU weight (default Docker = 1024)
+    mem_limit: str | None = None  # e.g. "1920m"
+    memswap_limit: str | None = None  # set equal to mem_limit to disable swap
+    cpu_shares: int | None = None  # relative CPU weight (default Docker = 1024)
 
 
 class ContainerInfo(msgspec.Struct):

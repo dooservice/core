@@ -9,103 +9,100 @@ import msgspec
 
 
 class JobKind(StrEnum):
-    ENV_PROVISION       = "env.provision"
-    ENV_START           = "env.start"
-    ENV_STOP            = "env.stop"
-    ENV_DELETE          = "env.delete"
-    ENV_CLONE           = "env.clone"
-    BACKUP_CREATE       = "backup.create"
-    BACKUP_RESTORE      = "backup.restore"
-    PROJECT_CREATE      = "project.create"
-    PROJECT_DELETE      = "project.delete"
-    QUERY_PROJECTS      = "query.projects"
-    QUERY_ENVIRONMENTS  = "query.environments"
+    ENV_PROVISION = "env.provision"
+    ENV_START = "env.start"
+    ENV_STOP = "env.stop"
+    ENV_DELETE = "env.delete"
+    ENV_CLONE = "env.clone"
+    BACKUP_CREATE = "backup.create"
+    BACKUP_RESTORE = "backup.restore"
+    PROJECT_CREATE = "project.create"
+    PROJECT_DELETE = "project.delete"
+    QUERY_PROJECTS = "query.projects"
+    QUERY_ENVIRONMENTS = "query.environments"
 
     #: A configuration session: read the environment, plan what usually makes sense here,
     #: and turn one request into actions. None of the three writes anything.
-    QUERY_BACKUPS       = "query.backups"
-    QUERY_BACKUP_DOWNLOAD_URL  = "query.backup.download_url"
+    QUERY_BACKUPS = "query.backups"
+    QUERY_BACKUP_DOWNLOAD_URL = "query.backup.download_url"
     QUERY_BACKUP_MULTIPART_URL = "query.backup.multipart_url"
-    BACKUP_MULTIPART_COMPLETE  = "backup.multipart.complete"
-    PROJECT_KEY_SETUP    = "project_key.setup"
-    SUBMODULE_KEY_SETUP  = "submodule_key.setup"
+    BACKUP_MULTIPART_COMPLETE = "backup.multipart.complete"
+    PROJECT_KEY_SETUP = "project_key.setup"
+    SUBMODULE_KEY_SETUP = "submodule_key.setup"
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
-    SUBMODULE_SYNC       = "submodule.sync"
-    CODE_PUBLISH         = "code.publish"
+    SUBMODULE_SYNC = "submodule.sync"
+    CODE_PUBLISH = "code.publish"
     #: The branches of one repository, read from this server with the key that opens it.
-    REPO_BRANCHES        = "repo.branches"
+    REPO_BRANCHES = "repo.branches"
     #: Frees the disk gitd's copies of repositories no environment uses take.
-    GITD_FREE_SPACE      = "gitd.free_space"
-    ENV_UPDATE_WORKERS   = "env.update_workers"
+    GITD_FREE_SPACE = "gitd.free_space"
+    ENV_UPDATE_WORKERS = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
-    ENV_REBUILD          = "env.rebuild"
-    ENV_ROLLBACK         = "env.rollback"
-    QUERY_DEPLOYMENTS    = "query.deployments"
-    QUERY_DB_HEALTH      = "query.db_health"
-    ENV_LOGS             = "env.logs"
-    DOMAIN_SET           = "domain.set"
-    DOMAIN_REMOVE        = "domain.remove"
-    DOMAIN_VERIFY        = "domain.verify"
-    GIT_PULL             = "git.pull"
+    ENV_REBUILD = "env.rebuild"
+    ENV_ROLLBACK = "env.rollback"
+    QUERY_DEPLOYMENTS = "query.deployments"
+    QUERY_DB_HEALTH = "query.db_health"
+    ENV_LOGS = "env.logs"
+    DOMAIN_SET = "domain.set"
+    DOMAIN_REMOVE = "domain.remove"
+    DOMAIN_VERIFY = "domain.verify"
+    GIT_PULL = "git.pull"
     NATS_CREDENTIALS_SET = "nats_credentials.set"
-    PROXY_CONFIGURE      = "proxy.configure"
+    PROXY_CONFIGURE = "proxy.configure"
     PROXY_CERTIFICATE_REQUEST = "proxy.certificate_request"
-    PROXY_CERTIFICATE         = "proxy.certificate"
-    BACKUP_RETENTION     = "backup.retention"
-    BACKUP_VERIFY        = "backup.verify"
-    CONSOLE_OPEN         = "console.open"
-    CONSOLE_CLOSE        = "console.close"
+    PROXY_CERTIFICATE = "proxy.certificate"
+    BACKUP_RETENTION = "backup.retention"
+    BACKUP_VERIFY = "backup.verify"
+    CONSOLE_OPEN = "console.open"
+    CONSOLE_CLOSE = "console.close"
     CONSOLE_ALLOW_CHANGES = "console.allow_changes"
     # Asked of a server that is being exposed, and of the relay that carries it.
     # The first four go to the server, the last four to the relay.
-    TUNNEL_KEY           = "tunnel.key"
-    TUNNEL_CONNECT       = "tunnel.connect"
-    TUNNEL_DISCONNECT    = "tunnel.disconnect"
-    RELAY_IDENTITY       = "relay.identity"
-    TUNNEL_CONFIGURE     = "tunnel.configure"
-    TUNNEL_FORGET        = "tunnel.forget"
-    TUNNEL_STATUS        = "tunnel.status"
+    TUNNEL_KEY = "tunnel.key"
+    TUNNEL_CONNECT = "tunnel.connect"
+    TUNNEL_DISCONNECT = "tunnel.disconnect"
+    RELAY_IDENTITY = "relay.identity"
+    TUNNEL_CONFIGURE = "tunnel.configure"
+    TUNNEL_FORGET = "tunnel.forget"
+    TUNNEL_STATUS = "tunnel.status"
     #: Asks the server's updater to install the current release now. The agent only
     #: passes it on: the updater runs as its own root service and survives the
     #: agent's restart.
-    AGENT_UPDATE         = "agent.update"
+    AGENT_UPDATE = "agent.update"
     #: What the server's owner decided about its updates: for now, whether it gets new
     #: platforms before everybody else. Kept beside the update request, for the updater.
-    AGENT_SETTINGS       = "agent.settings"
+    AGENT_SETTINGS = "agent.settings"
     #: Recreates an environment's container on the Odoo image the platform pins now, with
     #: a backup first and the old image back if it does not come up.
-    ENV_RENEW_IMAGE      = "env.renew_image"
-
-
-# ── Per-kind argument structs ─────────────────────────────────────────────────
+    ENV_RENEW_IMAGE = "env.renew_image"
 
 
 class EnvProvisionArgs(msgspec.Struct):
-    project_name:   str
-    mode:           str              = "development"
+    project_name: str
+    mode: str = "development"
     #: The full hostname this environment answers on, decided by the orchestrator.
     #: It owns the platform domain, and it has already created the DNS record —
     #: deriving it a second time here is how the two sides drift apart.
-    primary_domain: str              = ""
+    primary_domain: str = ""
     environment_id: uuid.UUID | None = None
-    odoo_version:   str | None       = None
-    admin_email:    str              = ""
-    admin_password: str              = ""
-    timezone:       str | None       = None
-    language:       str | None       = None
-    repo_full_name: str | None       = None
-    branch:         str | None       = None
-    has_repository: bool             = False
-    neutralize:     bool             = True
-    auto_backup_enabled: bool        = True
-    base_workers:   int              = 1
+    odoo_version: str | None = None
+    admin_email: str = ""
+    admin_password: str = ""
+    timezone: str | None = None
+    language: str | None = None
+    repo_full_name: str | None = None
+    branch: str | None = None
+    has_repository: bool = False
+    neutralize: bool = True
+    auto_backup_enabled: bool = True
+    base_workers: int = 1
     #: The account's credential, for the repositories in `token_repos`. Sealed for this
     #: agent, opened in memory, never written down.
-    sealed_token:   str              = ""
+    sealed_token: str = ""
     #: The private repositories the connected account collaborates on without
     #: administering them: read with its token, because no key of ours can be installed
     #: there. Every other repository is read with a key.
-    token_repos:    list[str]        = msgspec.field(default_factory=list)
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class EnvStartArgs(msgspec.Struct):
@@ -142,16 +139,16 @@ class EnvCloneArgs(msgspec.Struct):
     """
 
     source_environment_id: str
-    mode:                  str              = "development"
-    primary_domain:        str              = ""
-    environment_id:        uuid.UUID | None = None
-    branch:                str | None       = None
-    neutralize:            bool             = True
-    base_workers:          int              = 0
-    sealed_token:          str              = ""
-    backup_id:             str              = ""
-    origin:                BackupOrigin     = BackupOrigin.ANY
-    token_repos:           list[str]        = msgspec.field(default_factory=list)
+    mode: str = "development"
+    primary_domain: str = ""
+    environment_id: uuid.UUID | None = None
+    branch: str | None = None
+    neutralize: bool = True
+    base_workers: int = 0
+    sealed_token: str = ""
+    backup_id: str = ""
+    origin: BackupOrigin = BackupOrigin.ANY
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class BackupCreateArgs(msgspec.Struct):
@@ -166,13 +163,9 @@ class BackupRestoreArgs(msgspec.Struct):
     origin: BackupOrigin = BackupOrigin.ANY
 
 
-
-
 class MultipartPart(msgspec.Struct):
     PartNumber: int
-    ETag:       str
-
-
+    ETag: str
 
 
 class BackupMultipartCompleteArgs(msgspec.Struct):
@@ -187,21 +180,21 @@ class BackupMultipartCompleteArgs(msgspec.Struct):
     """
 
     environment_id: str
-    object_key:     str
-    upload_id:      str
-    parts:          list[MultipartPart]
-    file_size:      int
-    description:    str = ""
-    backup_id:      str = ""
+    object_key: str
+    upload_id: str
+    parts: list[MultipartPart]
+    file_size: int
+    description: str = ""
+    backup_id: str = ""
 
 
 class ProjectCreateArgs(msgspec.Struct):
-    name:           str
-    has_repository: bool       = False
+    name: str
+    has_repository: bool = False
     repo_full_name: str | None = None
-    odoo_version:   str        = ""
-    timezone:       str        = "UTC"
-    language:       str        = "en_US"
+    odoo_version: str = ""
+    timezone: str = "UTC"
+    language: str = "en_US"
 
 
 class ProjectDeleteArgs(msgspec.Struct):
@@ -239,8 +232,6 @@ class DomainVerifyArgs(msgspec.Struct):
     environment_id: str
 
 
-
-
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
@@ -268,7 +259,7 @@ class BackupRetentionArgs(msgspec.Struct):
     """
 
     environment_id: str
-    dry_run:        bool = True
+    dry_run: bool = True
     forget_history: bool = False
 
 
@@ -280,7 +271,7 @@ class BackupVerifyArgs(msgspec.Struct):
     """
 
     environment_id: str
-    backup_id:      str = ""
+    backup_id: str = ""
 
 
 class ProxyConfigureArgs(msgspec.Struct):
@@ -295,16 +286,14 @@ class ProxyConfigureArgs(msgspec.Struct):
     contract test asserts the configured token appears in no encoded payload.
     """
 
-    base_domain:       str
+    base_domain: str
     secondary_domains: list[str] = msgspec.field(default_factory=list)
-    acme_email:        str       = ""
-    staging:           bool      = False
-    dashboard_enabled: bool      = False
-    dashboard_domain:  str       = ""
-    server_ip:         str       = ""
-    tls_mode:          str       = "acme_http"
-
-
+    acme_email: str = ""
+    staging: bool = False
+    dashboard_enabled: bool = False
+    dashboard_domain: str = ""
+    server_ip: str = ""
+    tls_mode: str = "acme_http"
 
 
 class ProxyCertificateRequestArgs(msgspec.Struct):
@@ -322,9 +311,9 @@ class ProxyCertificateRequestArgs(msgspec.Struct):
 class ProxyCertificateArgs(msgspec.Struct):
     """The certificate a server is to serve, signed against the CSR it produced."""
 
-    domains:     list[str]
+    domains: list[str]
     certificate: str
-    expires_at:  str = ""
+    expires_at: str = ""
 
 
 class ProjectKeySetupArgs(msgspec.Struct):
@@ -333,12 +322,12 @@ class ProjectKeySetupArgs(msgspec.Struct):
 
 class SubmoduleKeySetupArgs(msgspec.Struct):
     project_name: str
-    repo_url:     str
+    repo_url: str
 
 
 class SubmoduleKeyDeleteArgs(msgspec.Struct):
     project_name: str
-    repo_url:     str
+    repo_url: str
 
 
 class CodePublishArgs(msgspec.Struct):
@@ -350,20 +339,20 @@ class CodePublishArgs(msgspec.Struct):
     """
 
     environment_id: str
-    sealed_token:   str = ""
-    title:          str = ""
-    body:           str = ""
-    language:       str = ""
+    sealed_token: str = ""
+    title: str = ""
+    body: str = ""
+    language: str = ""
 
 
 class SubmoduleSyncArgs(msgspec.Struct):
     environment_id: str
     #: As in `EnvProvisionArgs`: the account's token and the repositories it reads.
-    sealed_token:   str = ""
-    token_repos:    list[str] = msgspec.field(default_factory=list)
+    sealed_token: str = ""
+    token_repos: list[str] = msgspec.field(default_factory=list)
     #: One repository instead of all of them. Bringing in what somebody just added has no
     #: business re-fetching everything else, and neither has the button on its own row.
-    only_url:       str = ""
+    only_url: str = ""
     #: Whether to fetch the project's own repository first. Only what a submodule needs:
     #: it is declared in a commit, and until that commit is here its `.gitmodules` does
     #: not mention it.
@@ -378,9 +367,9 @@ class RepoBranchesArgs(msgspec.Struct):
     """
 
     project_name: str
-    url:          str
+    url: str
     sealed_token: str = ""
-    token_repos:  list[str] = msgspec.field(default_factory=list)
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class GitdFreeSpaceArgs(msgspec.Struct):
@@ -392,34 +381,34 @@ class GitdFreeSpaceArgs(msgspec.Struct):
 
 class GitPullArgs(msgspec.Struct):
     environment_id: str
-    branch:         str | None = None
-    commit:         str | None = None
+    branch: str | None = None
+    commit: str | None = None
     #: As in `EnvProvisionArgs`: the account's token and the repositories it reads.
-    sealed_token:   str        = ""
-    token_repos:    list[str]  = msgspec.field(default_factory=list)
+    sealed_token: str = ""
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class WorkersUpdateArgs(msgspec.Struct):
     environment_id: str
-    workers:        int
+    workers: int
 
 
 class BackupPolicyUpdateArgs(msgspec.Struct):
-    environment_id:      str
+    environment_id: str
     auto_backup_enabled: bool
 
 
 class EnvRebuildArgs(msgspec.Struct):
     environment_id: str
-    sealed_token:   str       = ""
-    token_repos:    list[str] = msgspec.field(default_factory=list)
+    sealed_token: str = ""
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class EnvRollbackArgs(msgspec.Struct):
     environment_id: str
-    revision:       int
-    sealed_token:   str       = ""
-    token_repos:    list[str] = msgspec.field(default_factory=list)
+    revision: int
+    sealed_token: str = ""
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class QueryDeploymentsArgs(msgspec.Struct):
@@ -434,8 +423,8 @@ class ConsoleTool(StrEnum):
     runs inside the environment's own container, which is serving its users.
     """
 
-    SHELL    = "shell"
-    CLAUDE   = "claude"
+    SHELL = "shell"
+    CLAUDE = "claude"
     OPENCODE = "opencode"
 
     @property
@@ -452,7 +441,7 @@ class ConsoleAiMode(StrEnum):
     whatever was asked.
     """
 
-    CODE       = "code"
+    CODE = "code"
     FUNCTIONAL = "functional"
 
 
@@ -490,25 +479,25 @@ class ConsoleOpenArgs(msgspec.Struct):
     an hour; `production_ai` that the organization lets the AI tools in there too.
     """
 
-    session_id:     str
+    session_id: str
     environment_id: str
-    tool:           ConsoleTool = ConsoleTool.SHELL
-    cols:           int = 80
-    rows:           int = 24
-    language:       str = ""
-    author_name:    str = ""
-    author_email:   str = ""
-    sealed_token:   str = ""
-    user_id:        str = ""
-    resume:         bool = True
-    ai_mode:        ConsoleAiMode = ConsoleAiMode.CODE
-    production:     bool = False
-    production_ai:  bool = False
+    tool: ConsoleTool = ConsoleTool.SHELL
+    cols: int = 80
+    rows: int = 24
+    language: str = ""
+    author_name: str = ""
+    author_email: str = ""
+    sealed_token: str = ""
+    user_id: str = ""
+    resume: bool = True
+    ai_mode: ConsoleAiMode = ConsoleAiMode.CODE
+    production: bool = False
+    production_ai: bool = False
 
 
 class ConsoleCloseArgs(msgspec.Struct):
     session_id: str
-    reason:     str = "closed"
+    reason: str = "closed"
 
 
 class ConsoleAllowChangesArgs(msgspec.Struct):
@@ -516,7 +505,7 @@ class ConsoleAllowChangesArgs(msgspec.Struct):
     zero takes it back."""
 
     session_id: str
-    until:      float = 0
+    until: float = 0
 
 
 class TunnelConnectArgs(msgspec.Struct):
@@ -530,9 +519,5 @@ class TunnelConnectArgs(msgspec.Struct):
     """
 
     relay_public_key: str
-    endpoint:         str
-    tunnel_ip:        str
-
-
-
-
+    endpoint: str
+    tunnel_ip: str

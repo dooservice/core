@@ -16,7 +16,6 @@ def named(url: str) -> Repo:
     return repo
 
 
-
 def test_the_same_repository_written_two_ways_is_one_repository() -> None:
     """Lo que estaba roto: dos formas de escribirlo daban dos filas, dos claves y dos clones."""
     ssh = named("git@github.com:OCA/web.git")
@@ -28,8 +27,12 @@ def test_the_same_repository_written_two_ways_is_one_repository() -> None:
 
 
 def test_how_it_was_written_does_not_change_what_it_is() -> None:
-    written = ("https://github.com/OCA/Web/", "https://github.com/oca/web",
-               "git@github.com:OCA/web.git", "git@github.com:oca/web")
+    written = (
+        "https://github.com/OCA/Web/",
+        "https://github.com/oca/web",
+        "git@github.com:OCA/web.git",
+        "git@github.com:oca/web",
+    )
 
     assert len({named(url) for url in written}) == 1
 

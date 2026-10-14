@@ -28,7 +28,7 @@ from dooservice_models import (
 from ..proxy.labels import OdooRoutingLabels
 from .odoo_conf import ODOO_BUILTIN_ADDONS
 
-ODOO_CONFIG_DIR  = "/etc/odoo"
+ODOO_CONFIG_DIR = "/etc/odoo"
 ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
 
 
@@ -92,9 +92,14 @@ def build_spec(
         LABEL_TYPE: "odoo",
     }
     proxy_network = environment.config.proxy_network_name or DOOSERVICE_NETWORK_NAME
-    labels.update(OdooRoutingLabels(
-        environment, proxy_network, tls_enabled=tls_enabled, certificates_from_file=certificates_from_file,
-    ).build())
+    labels.update(
+        OdooRoutingLabels(
+            environment,
+            proxy_network,
+            tls_enabled=tls_enabled,
+            certificates_from_file=certificates_from_file,
+        ).build()
+    )
 
     volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
     if addons_dir is not None:
@@ -152,13 +157,17 @@ def where_the_database_is(environment: Environment) -> list[str]:
 def build_dump_cmd(environment: Environment, container_path: str, *, with_filestore: bool = True) -> list[str]:
     config = environment.config
     cmd = [
-        "odoo", "db",
+        "odoo",
+        "db",
         *where_the_database_is(environment),
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
         f"--data-dir={ODOO_DATA_DIR}",
-        "dump", config.pg_db_name, container_path,
-        "--format", "zip",
+        "dump",
+        config.pg_db_name,
+        container_path,
+        "--format",
+        "zip",
     ]
     if not with_filestore:
         cmd.append("--no-filestore")
@@ -189,7 +198,8 @@ def build_load_cmd(
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
         f"--data-dir={ODOO_DATA_DIR}",
-        "load", "--force",
+        "load",
+        "--force",
     ]
     if neutralize:
         cmd.append("--neutralize")
@@ -205,8 +215,8 @@ def keeping_the_filestore(environment: Environment, load_command: list[str]) -> 
     the load, whether the load worked or not.
     """
     filestore = f"{ODOO_DATA_DIR}/filestore/{environment.config.pg_db_name}"
-    kept      = f"{filestore}.kept"
-    script    = (
+    kept = f"{filestore}.kept"
+    script = (
         f"set -u; fs={shlex.quote(filestore)}; kept={shlex.quote(kept)}; "
         'if [ -d "$fs" ]; then rm -rf "$kept"; mv "$fs" "$kept"; fi; '
         f"{shlex.join(load_command)}; status=$?; "
@@ -234,8 +244,10 @@ def build_db_neutralize_cmd(environment: Environment, addons_paths: list[str] | 
         cmd.append(build_addons_path_option(addons_paths))
     cmd += [
         "neutralize",
-        "-c", ODOO_CONFIG_FILE,
-        "-d", environment.config.pg_db_name,
+        "-c",
+        ODOO_CONFIG_FILE,
+        "-d",
+        environment.config.pg_db_name,
     ]
     return cmd
 
@@ -243,11 +255,13 @@ def build_db_neutralize_cmd(environment: Environment, addons_paths: list[str] | 
 def build_db_init_command(environment: Environment) -> list[str]:
     config = environment.config
     return [
-        "odoo", "db",
+        "odoo",
+        "db",
         *where_the_database_is(environment),
         f"--db_user={config.pg_db_user}",
         f"--db_password={config.pg_db_password}",
-        "init", config.pg_db_name,
+        "init",
+        config.pg_db_name,
         f"--username={config.admin_email or 'admin'}",
         f"--password={config.admin_password or 'admin'}",
         f"--language={config.language}",

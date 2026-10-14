@@ -76,8 +76,6 @@ AnyDnsProvider = (
 )
 
 
-
-
 class DomainVerificationResult(msgspec.Struct):
     domain: str
     expected_target: str

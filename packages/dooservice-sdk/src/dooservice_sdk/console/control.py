@@ -41,29 +41,29 @@ MAX_LOG_LINES = 5000
 
 
 class ControlAction(StrEnum):
-    STATUS   = "status"
-    RESTART  = "restart"
-    LOGS     = "logs"
+    STATUS = "status"
+    RESTART = "restart"
+    LOGS = "logs"
     AI_BEGIN = "ai_begin"
-    AI_END   = "ai_end"
-    PUBLISH  = "publish"
-    RECORD   = "record"
+    AI_END = "ai_end"
+    PUBLISH = "publish"
+    RECORD = "record"
 
 
 class ExitCode:
-    OK       = 0
-    FAILED   = 1
-    USAGE    = 64
+    OK = 0
+    FAILED = 1
+    USAGE = 64
 
 
 class ControlRequest(msgspec.Struct):
     action: str
-    args:   dict = msgspec.field(default_factory=dict)
+    args: dict = msgspec.field(default_factory=dict)
 
 
 class PublishRequest(msgspec.Struct):
     title: str = ""
-    body:  str = ""
+    body: str = ""
 
 
 Publish = Callable[[str, str], Awaitable[dict]]
@@ -78,7 +78,7 @@ RECORDED_CHARACTERS = 2000
 
 
 class LogsRequest(msgspec.Struct):
-    lines:  int  = OPERATOR_LOGS_DEFAULT_LINES
+    lines: int = OPERATOR_LOGS_DEFAULT_LINES
     follow: bool = False
 
 
@@ -87,21 +87,21 @@ class ControlServer:
 
     def __init__(
         self,
-        socket_path:  Path,
-        session_id:   str,
-        workspace:    OperatorWorkspace,
-        docker:       DockerClient,
-        holds:        EnvironmentHolds,
-        publish:      Publish | None = None,
-        record:       Record | None = None,
+        socket_path: Path,
+        session_id: str,
+        workspace: OperatorWorkspace,
+        docker: DockerClient,
+        holds: EnvironmentHolds,
+        publish: Publish | None = None,
+        record: Record | None = None,
     ) -> None:
         self.socket_path = socket_path
-        self.session_id  = session_id
-        self.workspace   = workspace
-        self.docker      = docker
-        self.holds       = holds
-        self.publish     = publish
-        self.record      = record
+        self.session_id = session_id
+        self.workspace = workspace
+        self.docker = docker
+        self.holds = holds
+        self.publish = publish
+        self.record = record
         self.server: asyncio.Server | None = None
         self.connections: set[asyncio.Task] = set()
 
@@ -111,7 +111,9 @@ class ControlServer:
         self.socket_path.parent.chmod(0o755)
         self.socket_path.unlink(missing_ok=True)
         self.server = await asyncio.start_unix_server(
-            self.accept, path=str(self.socket_path), limit=REQUEST_LIMIT_BYTES,
+            self.accept,
+            path=str(self.socket_path),
+            limit=REQUEST_LIMIT_BYTES,
         )
         if os.geteuid() == 0:
             os.chown(self.socket_path, 0, OPERATOR_GID)

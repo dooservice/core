@@ -13,46 +13,46 @@ from .requests import Message
 
 
 class Progress(Message):
-    phase:      str = ""
-    percent:    int = 0
+    phase: str = ""
+    percent: int = 0
     repository: str = ""
 
 
 class GitFailure(Message):
-    reason:     str = ""
-    git_said:   str = ""
+    reason: str = ""
+    git_said: str = ""
     repository: str = ""
 
 
 class PendingSubmodule(Message):
-    url:     str = ""
-    path:    str = ""
+    url: str = ""
+    path: str = ""
     failure: GitFailure | None = None
 
 
 class SubmoduleState(Message):
-    path:        str = ""
-    url:         str = ""
-    commit:      str = ""
+    path: str = ""
+    url: str = ""
+    commit: str = ""
     checked_out: bool = False
 
 
 class WorkspaceResult(Message):
-    commit:             str = ""
-    branch:             str = ""
+    commit: str = ""
+    branch: str = ""
     pending_submodules: list[PendingSubmodule] = msgspec.field(default_factory=list)
 
 
 class SyncSubmodulesResult(Message):
-    submodules:         list[SubmoduleState] = msgspec.field(default_factory=list)
+    submodules: list[SubmoduleState] = msgspec.field(default_factory=list)
     pending_submodules: list[PendingSubmodule] = msgspec.field(default_factory=list)
 
 
 class DescribeResponse(Message):
-    url:        str = ""
-    commit:     str = ""
-    branch:     str = ""
-    modified:   bool = False
+    url: str = ""
+    commit: str = ""
+    branch: str = ""
+    modified: bool = False
     submodules: list[SubmoduleState] = msgspec.field(default_factory=list)
 
 
@@ -61,35 +61,35 @@ class AdoptResult(Message):
 
 
 class PublishedRepository(Message):
-    url:      str = ""
-    path:     str = ""
-    commit:   str = ""
+    url: str = ""
+    path: str = ""
+    commit: str = ""
     subjects: list[str] = msgspec.field(default_factory=list)
 
 
 class PublishResponse(Message):
-    branch:     str = ""
+    branch: str = ""
     repository: PublishedRepository | None = None
     submodules: list[PublishedRepository] = msgspec.field(default_factory=list)
 
 
 class ProbeResponse(Message):
-    access:         str = ""
-    branches:       list[str] = msgspec.field(default_factory=list)
+    access: str = ""
+    branches: list[str] = msgspec.field(default_factory=list)
     default_branch: str = ""
-    failure:        GitFailure | None = None
-    commits:        dict[str, str] = msgspec.field(default_factory=dict)
+    failure: GitFailure | None = None
+    commits: dict[str, str] = msgspec.field(default_factory=dict)
 
 
 class RetireResponse(Message):
-    retired:     int = 0
+    retired: int = 0
     freed_bytes: int = 0
 
 
 class InfoResponse(Message):
-    version:     str = ""
+    version: str = ""
     git_version: str = ""
-    pools:       int = 0
+    pools: int = 0
     pools_bytes: int = 0
 
 
@@ -97,4 +97,4 @@ class Event[Result](Message):
     """One message of a stream: progress while it works, then its result."""
 
     progress: Progress | None = None
-    result:   Result | None = None
+    result: Result | None = None

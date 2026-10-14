@@ -64,12 +64,19 @@ class CertificateStore:
             await self.run(["openssl", "genrsa", "-out", str(self.key_path), KEY_BITS])
             self.key_path.chmod(0o600)
         alternatives = ",".join(f"DNS:{name}" for name in names)
-        return await self.run([
-            "openssl", "req", "-new",
-            "-key", str(self.key_path),
-            "-subj", f"/CN={names[0]}",
-            "-addext", f"subjectAltName={alternatives}",
-        ])
+        return await self.run(
+            [
+                "openssl",
+                "req",
+                "-new",
+                "-key",
+                str(self.key_path),
+                "-subj",
+                f"/CN={names[0]}",
+                "-addext",
+                f"subjectAltName={alternatives}",
+            ]
+        )
 
     def install(self, certificate: str) -> None:
         """Write the signed certificate and tell Traefik where both halves are."""
@@ -79,17 +86,16 @@ class CertificateStore:
         self.certificate_path.write_text(certificate if certificate.endswith("\n") else certificate + "\n")
         self.certificate_path.chmod(0o644)
         (self.directory / DYNAMIC_FILE).write_text(
-            "tls:\n"
-            "  certificates:\n"
-            f"    - certFile: {MOUNT}/{CERTIFICATE_FILE}\n"
-            f"      keyFile: {MOUNT}/{KEY_FILE}\n",
+            f"tls:\n  certificates:\n    - certFile: {MOUNT}/{CERTIFICATE_FILE}\n      keyFile: {MOUNT}/{KEY_FILE}\n",
         )
 
     @staticmethod
     async def run(command: list[str]) -> str:
         try:
             process = await asyncio.create_subprocess_exec(
-                *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                *command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
             )
         except FileNotFoundError as error:
             raise OpensslUnavailableError from error

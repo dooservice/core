@@ -19,9 +19,7 @@ import time
 
 from dooservice_transport import subjects
 import msgspec
-from nats.aio.client import Client as NatsClient
 from nats.aio.msg import Msg
-from nats.aio.subscription import Subscription
 
 from dooservice_docker import DockerClient, ExecStream
 from dooservice_models.constants import (
@@ -39,61 +37,62 @@ from dooservice_models.constants import (
 )
 from dooservice_protocol import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 
+from .bus import ConsoleBus, Subscription
 from .target import OperatorTarget
 
 log = logging.getLogger(__name__)
 
 
 class EndReason:
-    CLOSED    = "closed"
-    EXITED    = "exited"
+    CLOSED = "closed"
+    EXITED = "exited"
     ABANDONED = "abandoned"
-    IDLE      = "idle"
-    EXPIRED   = "expired"
-    FAILED    = "failed"
-    STOPPED   = "agent_stopped"
+    IDLE = "idle"
+    EXPIRED = "expired"
+    FAILED = "failed"
+    STOPPED = "agent_stopped"
 
 
 class ConsoleSession:
     def __init__(
         self,
-        session_id:   str,
-        agent_id:     str,
-        nc:           NatsClient,
-        docker:       DockerClient,
-        target:       OperatorTarget,
-        cols:         int,
-        rows:         int,
-        production:   bool = False,
+        session_id: str,
+        agent_id: str,
+        nc: ConsoleBus,
+        docker: DockerClient,
+        target: OperatorTarget,
+        cols: int,
+        rows: int,
+        production: bool = False,
     ) -> None:
-        self.session_id   = session_id
-        self.agent_id     = agent_id
-        self.nc           = nc
-        self.docker       = docker
-        self.target       = target
-        self.cols         = cols
-        self.rows         = rows
+        self.session_id = session_id
+        self.agent_id = agent_id
+        self.nc = nc
+        self.docker = docker
+        self.target = target
+        self.cols = cols
+        self.rows = rows
         self.idle_seconds = CONSOLE_PRODUCTION_IDLE_TIMEOUT_SECONDS if production else CONSOLE_IDLE_TIMEOUT_SECONDS
-        self.max_seconds  = CONSOLE_PRODUCTION_MAX_SECONDS if production else CONSOLE_MAX_SECONDS
+        self.max_seconds = CONSOLE_PRODUCTION_MAX_SECONDS if production else CONSOLE_MAX_SECONDS
 
-        self.container_id: str | None    = None
-        self.exec_id: str | None         = None
-        self.stream: ExecStream | None   = None
+        self.container_id: str | None = None
+        self.exec_id: str | None = None
+        self.stream: ExecStream | None = None
         self.subscriptions: list[Subscription] = []
 
-        self.replay        = bytearray()
-        self.replay_start  = 0
-        self.sent          = 0
-        self.acked         = 0
-        self.window_open   = asyncio.Event()
+        self.replay = bytearray()
+        self.replay_start = 0
+        self.sent = 0
+        self.acked = 0
+        self.window_open = asyncio.Event()
         self.window_open.set()
 
         now = time.monotonic()
-        self.started_at    = now
-        self.last_ping     = now
+        self.started_at = now
+        self.last_ping = now
         self.last_activity = now
-        self.finished      = asyncio.Event()
-        self.end_reason    = ""
+        self.finished = asyncio.Event()
+        self.end_reason = ""
 
     async def listen(self) -> None:
         """Subscribe before anything is announced, so no early keystroke is dropped."""
@@ -106,9 +105,11 @@ class ConsoleSession:
         try:
             self.container_id = await self.target.prepare()
             self.exec_id = await self.docker.create_exec(
-                self.container_id, self.target.command(), CONSOLE_TERMINAL_ENVIRONMENT,
+                self.container_id,
+                self.target.command(),
+                CONSOLE_TERMINAL_ENVIRONMENT,
             )
-            self.stream  = await self.docker.open_exec_stream(self.exec_id)
+            self.stream = await self.docker.open_exec_stream(self.exec_id)
             await self.docker.resize_exec(self.exec_id, self.cols, self.rows)
         except Exception as error:
             log.exception("Console %s could not start", self.session_id)
@@ -118,7 +119,7 @@ class ConsoleSession:
             return
 
         await self.publish_ready()
-        pump     = asyncio.create_task(self.pump_output())
+        pump = asyncio.create_task(self.pump_output())
         watchdog = asyncio.create_task(self.watch())
         await self.finished.wait()
         pump.cancel()
@@ -215,7 +216,7 @@ class ConsoleSession:
         position = start
         while position < self.sent:
             begin = position - self.replay_start
-            chunk = bytes(self.replay[begin:begin + CONSOLE_READ_CHUNK_BYTES])
+            chunk = bytes(self.replay[begin : begin + CONSOLE_READ_CHUNK_BYTES])
             await self.publish_output(position, chunk)
             position += len(chunk)
         self.acknowledge(start)

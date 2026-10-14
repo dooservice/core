@@ -17,8 +17,8 @@ class Message(msgspec.Struct, rename="camel", omit_defaults=True):
 class Credential(Message):
     """What opens the repositories whose canonical address starts with `url_prefix`."""
 
-    url_prefix:   str = ""
-    https_token:  str = ""
+    url_prefix: str = ""
+    https_token: str = ""
     ssh_key_path: str = ""
 
 
@@ -28,31 +28,31 @@ class Revision(Message):
 
 
 class PrepareRequest(Message):
-    url:             str
-    path:            str
-    revision:        Revision | None = None
+    url: str
+    path: str
+    revision: Revision | None = None
     with_submodules: bool = False
-    credentials:     list[Credential] = msgspec.field(default_factory=list)
-    full_history:    bool = False
+    credentials: list[Credential] = msgspec.field(default_factory=list)
+    full_history: bool = False
 
 
 class UpdateRequest(Message):
-    path:            str
-    branch:          str = ""
+    path: str
+    branch: str = ""
     with_submodules: bool = False
-    credentials:     list[Credential] = msgspec.field(default_factory=list)
+    credentials: list[Credential] = msgspec.field(default_factory=list)
 
 
 class CheckoutRequest(Message):
-    path:            str
-    commit:          str
+    path: str
+    commit: str
     with_submodules: bool = False
-    credentials:     list[Credential] = msgspec.field(default_factory=list)
+    credentials: list[Credential] = msgspec.field(default_factory=list)
 
 
 class SyncSubmodulesRequest(Message):
-    path:        str
-    only_url:    str = ""
+    path: str
+    only_url: str = ""
     credentials: list[Credential] = msgspec.field(default_factory=list)
 
 
@@ -63,13 +63,13 @@ class PathRequest(Message):
 
 
 class PublishRequest(Message):
-    path:        str
-    branch:      str
+    path: str
+    branch: str
     credentials: list[Credential] = msgspec.field(default_factory=list)
 
 
 class ProbeRequest(Message):
-    url:         str
+    url: str
     credentials: list[Credential] = msgspec.field(default_factory=list)
 
 

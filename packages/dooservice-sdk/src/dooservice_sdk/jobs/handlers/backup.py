@@ -18,18 +18,19 @@ from ..context import JobContext
 
 class BackupCreate:
     async def run(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, BackupCreateArgs)
-        env     = await ctx.sdk.environments.get(UUID(args.environment_id))
+        args = msgspec.convert(ctx.args, BackupCreateArgs)
+        env = await ctx.sdk.environments.get(UUID(args.environment_id))
         project = await ctx.sdk.projects.get_by_id(env.project_id)
-        backup  = await ctx.sdk.backups.create(
-            env, project.name,
+        backup = await ctx.sdk.backups.create(
+            env,
+            project.name,
             backup_type=BackupType(args.backup_type),
             description=args.description,
         )
         return {
-            "backup_id":    str(backup.id),
-            "filename":     backup.filename,
-            "size_bytes":   backup.size_bytes,
+            "backup_id": str(backup.id),
+            "filename": backup.filename,
+            "size_bytes": backup.size_bytes,
             "storage_type": backup.storage_type.value,
         }
 
@@ -40,15 +41,15 @@ class BackupRestore:
             return await self.perform(ctx)
 
     async def perform(self, ctx: JobContext) -> dict:
-        args    = msgspec.convert(ctx.args, BackupRestoreArgs)
-        env     = await ctx.sdk.environments.get(UUID(args.environment_id))
+        args = msgspec.convert(ctx.args, BackupRestoreArgs)
+        env = await ctx.sdk.environments.get(UUID(args.environment_id))
         project = await ctx.sdk.projects.get_by_id(env.project_id)
-        backup  = await ctx.sdk.backups.get(UUID(args.backup_id))
+        backup = await ctx.sdk.backups.get(UUID(args.backup_id))
         await ctx.progress("Taking a backup of the environment as it is", 10)
-        safety  = await ctx.sdk.backups.restore(backup, env, project.name, origin=args.origin)
+        safety = await ctx.sdk.backups.restore(backup, env, project.name, origin=args.origin)
         return {
-            "restored":         True,
-            "backup_id":        args.backup_id,
+            "restored": True,
+            "backup_id": args.backup_id,
             "safety_backup_id": str(safety.id) if safety else None,
         }
 
@@ -69,9 +70,9 @@ class BackupMultipartComplete:
             environment, project.name, args.object_key, args.file_size, args.description, args.backup_id
         )
         return {
-            "backup_id":    str(backup.id),
-            "filename":     backup.filename,
-            "size_bytes":   backup.size_bytes,
+            "backup_id": str(backup.id),
+            "filename": backup.filename,
+            "size_bytes": backup.size_bytes,
             "storage_type": backup.storage_type.value,
         }
 

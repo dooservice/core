@@ -21,9 +21,7 @@ def environment(**config) -> Environment:
         project_id=uuid.uuid4(),
         mode=EnvironmentMode.DEVELOPMENT,
         odoo_version="20.0",
-        config=EnvironmentConfig(
-            pg_db_name="demo_db", pg_db_user="demo", pg_db_password="secret", **config
-        ),
+        config=EnvironmentConfig(pg_db_name="demo_db", pg_db_user="demo", pg_db_password="secret", **config),
     )
 
 
@@ -45,11 +43,28 @@ def test_one_database_is_served_without_a_filter() -> None:
 
 def test_only_options_odoo_knows_are_written() -> None:
     known = {
-        "db_host", "db_port", "db_user", "db_password", "db_name", "list_db",
-        "addons_path", "limit_time_cpu", "limit_time_real", "http_interface", "proxy_mode",
-        "unaccent", "data_dir", "db_maxconn", "workers", "gevent_port", "db_maxconn_gevent",
-        "max_cron_threads", "limit_time_worker_cron", "websocket_keep_alive_timeout",
-        "websocket_rate_limit_burst", "websocket_rate_limit_delay",
+        "db_host",
+        "db_port",
+        "db_user",
+        "db_password",
+        "db_name",
+        "list_db",
+        "addons_path",
+        "limit_time_cpu",
+        "limit_time_real",
+        "http_interface",
+        "proxy_mode",
+        "unaccent",
+        "data_dir",
+        "db_maxconn",
+        "workers",
+        "gevent_port",
+        "db_maxconn_gevent",
+        "max_cron_threads",
+        "limit_time_worker_cron",
+        "websocket_keep_alive_timeout",
+        "websocket_rate_limit_burst",
+        "websocket_rate_limit_delay",
     }
 
     assert set(options(base_workers=2)) <= known

@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import cast
 
 from dooservice_transport.releases import PinnedImage, PlatformImages
 
-from dooservice_docker import DockerClient
 from dooservice_sdk.platform.inventory import ImageInventory, ImageStanding
 from dooservice_sdk.platform.pins import ImagePins
+
+from .offline_docker import OfflineDocker
 
 ODOO = "ghcr.io/dooservice/dooservice-odoo"
 
 
-class FakeDocker:
+class FakeDocker(OfflineDocker):
     def __init__(self) -> None:
+        super().__init__()
         self.images = {
             "pinned": [f"{ODOO}:18.0-20261010"],
             "previous": [f"{ODOO}:18.0-20261002"],
@@ -31,8 +32,8 @@ class FakeDocker:
     async def ids_in_use(self) -> set[str]:
         return {"used", "theirs"}
 
-    async def remove_unused(self, name: str) -> bool:
-        self.removed.append(name)
+    async def remove_unused(self, image: str) -> bool:
+        self.removed.append(image)
         return True
 
 
@@ -46,7 +47,7 @@ def pins(tmp_path: Path) -> ImagePins:
 
 
 async def test_each_image_of_ours_says_where_it_stands(tmp_path: Path) -> None:
-    rows = await ImageInventory(cast("DockerClient", FakeDocker()), pins(tmp_path)).rows()
+    rows = await ImageInventory(FakeDocker(), pins(tmp_path)).rows()
     standings = {row.image_id: row.standing for row in rows}
     assert standings == {
         "pinned": ImageStanding.PINNED,
@@ -58,13 +59,13 @@ async def test_each_image_of_ours_says_where_it_stands(tmp_path: Path) -> None:
 
 async def test_cleaning_takes_only_what_is_left_over(tmp_path: Path) -> None:
     docker = FakeDocker()
-    removed = await ImageInventory(cast("DockerClient", docker), pins(tmp_path)).clean()
+    removed = await ImageInventory(docker, pins(tmp_path)).clean()
     assert [row.image_id for row in removed] == ["left"]
     assert docker.removed == [f"{ODOO}@sha256:" + "f" * 64]
 
 
 def test_anybody_elses_traefik_is_not_ours_but_the_one_servers_ran_is(tmp_path: Path) -> None:
-    inventory = ImageInventory(cast("DockerClient", FakeDocker()), pins(tmp_path))
+    inventory = ImageInventory(FakeDocker(), pins(tmp_path))
     assert inventory.ours("traefik:latest")
     assert not inventory.ours("traefik:v3.7.1")
     assert inventory.ours(f"{ODOO}:16.0")
@@ -77,6 +78,6 @@ def test_a_repository_is_read_from_a_tag_and_from_a_digest() -> None:
 
 
 def test_the_orchestrator_and_other_apps_of_ours_are_never_the_platforms() -> None:
-    inventory = ImageInventory(cast("DockerClient", FakeDocker()), ImagePins())
+    inventory = ImageInventory(FakeDocker(), ImagePins())
     assert not inventory.ours("ghcr.io/dooservice/orchestrator:24.29.0")
     assert inventory.ours("ghcr.io/dooservice/dooservice-postgres:16")

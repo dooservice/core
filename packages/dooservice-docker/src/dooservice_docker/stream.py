@@ -86,7 +86,12 @@ class LogStream:
 
     @classmethod
     async def open(
-        cls, socket_path: str, api_version: str, container_id: str, tail: int, follow: bool,
+        cls,
+        socket_path: str,
+        api_version: str,
+        container_id: str,
+        tail: int,
+        follow: bool,
     ) -> LogStream:
         reader, writer = await asyncio.open_unix_connection(socket_path)
         query = f"stdout=1&stderr=1&tail={tail}&follow={1 if follow else 0}"

@@ -10,19 +10,21 @@ from pathlib import Path
 from dotenv import load_dotenv
 import tomlkit
 
-from dooservice_models import DEFAULT_DATA_DIR, DEFAULT_PG_SUPERUSER_PASSWORD
+from dooservice_models import DEFAULT_DATA_DIR
 from dooservice_models.constants import PLATFORM_DIR_NAME
+
+from .superuser_password import SuperuserPassword
 
 
 @dataclass(slots=True)
 class ProxyDefaults:
-    base_domain:       str       = field(default="")
+    base_domain: str = field(default="")
     secondary_domains: list[str] = field(default_factory=list)
-    acme_email:        str       = field(default="")
-    acme_staging:      bool      = field(default=False)
-    dashboard_enabled: bool      = field(default=False)
-    dashboard_domain:  str       = field(default="")
-    server_ip:         str       = field(default="")
+    acme_email: str = field(default="")
+    acme_staging: bool = field(default=False)
+    dashboard_enabled: bool = field(default=False)
+    dashboard_domain: str = field(default="")
+    server_ip: str = field(default="")
 
     @classmethod
     def from_env(cls) -> ProxyDefaults:
@@ -51,47 +53,46 @@ class ProxyDefaults:
 
 @dataclass(slots=True)
 class PostgresSettings:
-    superuser_password:                    str = DEFAULT_PG_SUPERUSER_PASSWORD
-    max_connections:                       int = 450
+    #: Empty means this server makes its own: see `Config.superuser_password`.
+    superuser_password: str = ""
+    max_connections: int = 450
     #: Slots nobody else may take, so somebody can still get in and look when it is full.
-    superuser_reserved_connections:        int = 5
-    shared_buffers:                        str = "128MB"
-    effective_cache_size:                  str = "512MB"
-    work_mem:                              str = "8MB"
-    maintenance_work_mem:                  str = "64MB"
+    superuser_reserved_connections: int = 5
+    shared_buffers: str = "128MB"
+    effective_cache_size: str = "512MB"
+    work_mem: str = "8MB"
+    maintenance_work_mem: str = "64MB"
     #: Without this each autovacuum worker inherits `maintenance_work_mem`: with eight
     #: workers and 2 GiB, the server can claim 16 GiB at once.
-    autovacuum_work_mem:                   str = "256MB"
-    random_page_cost:                      str = "1.1"
-    effective_io_concurrency:              int = 200
-    wal_compression:                       str = "on"
-    checkpoint_completion_target:          str = "0.9"
-    max_wal_size:                          str = "2GB"
-    min_wal_size:                          str = "512MB"
-    autovacuum_max_workers:                int = 4
-    autovacuum_naptime:                    str = "30s"
-    autovacuum_vacuum_scale_factor:        str = "0.05"
-    tcp_keepalives_idle:                   int = 60
-    tcp_keepalives_interval:               int = 10
-    tcp_keepalives_count:                  int = 6
-    idle_in_transaction_session_timeout:   str = "300s"
+    autovacuum_work_mem: str = "256MB"
+    random_page_cost: str = "1.1"
+    effective_io_concurrency: int = 200
+    wal_compression: str = "on"
+    checkpoint_completion_target: str = "0.9"
+    max_wal_size: str = "2GB"
+    min_wal_size: str = "512MB"
+    autovacuum_max_workers: int = 4
+    autovacuum_naptime: str = "30s"
+    autovacuum_vacuum_scale_factor: str = "0.05"
+    tcp_keepalives_idle: int = 60
+    tcp_keepalives_interval: int = 10
+    tcp_keepalives_count: int = 6
+    idle_in_transaction_session_timeout: str = "300s"
     # Disabled on purpose: every client reaches this server through PgDog, and a
     # pooled connection sitting idle is the pool doing its job. Postgres killing it
     # after ten minutes does not free anything worth freeing —the pooler opens
     # another— and the error surfaces to whoever asks next, which is Odoo.
-    idle_session_timeout:                  str = "0"
+    idle_session_timeout: str = "0"
     #: Odoo kills its own worker at 600 s, but the query stays alive in Postgres holding
     #: a slot nobody is going to release.
-    statement_timeout:                     str = "900s"
+    statement_timeout: str = "900s"
 
     @classmethod
     def from_env(cls) -> PostgresSettings:
         return cls(
-            superuser_password=os.environ.get("DOOSERVICE_PG_SUPERUSER_PASSWORD", DEFAULT_PG_SUPERUSER_PASSWORD),
+            superuser_password=os.environ.get("DOOSERVICE_PG_SUPERUSER_PASSWORD", ""),
             max_connections=int(os.environ.get("DOOSERVICE_PG_MAX_CONNECTIONS", "450")),
-            superuser_reserved_connections=int(
-                os.environ.get("DOOSERVICE_PG_SUPERUSER_RESERVED_CONNECTIONS", "5")
-            ),
+            superuser_reserved_connections=int(os.environ.get("DOOSERVICE_PG_SUPERUSER_RESERVED_CONNECTIONS", "5")),
             shared_buffers=os.environ.get("DOOSERVICE_PG_SHARED_BUFFERS", "128MB"),
             effective_cache_size=os.environ.get("DOOSERVICE_PG_EFFECTIVE_CACHE_SIZE", "512MB"),
             work_mem=os.environ.get("DOOSERVICE_PG_WORK_MEM", "8MB"),
@@ -119,7 +120,7 @@ class PostgresSettings:
     @classmethod
     def from_dict(cls, data: dict) -> PostgresSettings:
         return cls(
-            superuser_password=data.get("superuser_password", DEFAULT_PG_SUPERUSER_PASSWORD),
+            superuser_password=data.get("superuser_password", ""),
             max_connections=int(data.get("max_connections", 450)),
             superuser_reserved_connections=int(data.get("superuser_reserved_connections", 5)),
             shared_buffers=data.get("shared_buffers", "128MB"),
@@ -160,16 +161,16 @@ class PgDogSettings:
     them down once an hour.
     """
 
-    workers:              int = 4
-    pooler_mode:          str = "session"
-    default_pool_size:    int = 14
+    workers: int = 4
+    pooler_mode: str = "session"
+    default_pool_size: int = 14
     maintenance_pool_size: int = 3
-    min_pool_size:        int = 1
-    connect_timeout:      int = 5000
+    min_pool_size: int = 1
+    connect_timeout: int = 5000
     #: Queueing is normal in session mode, and waiting beats failing.
-    checkout_timeout:     int = 15000
-    idle_timeout:         int = 86400000
-    server_lifetime:      int = 604800000
+    checkout_timeout: int = 15000
+    idle_timeout: int = 86400000
+    server_lifetime: int = 604800000
 
     @classmethod
     def from_env(cls) -> PgDogSettings:
@@ -204,8 +205,8 @@ class PgDogSettings:
 class Config:
     """Agent runtime config. Only `data_dir` is configurable — all subpaths derive from it."""
 
-    data_dir:           Path = DEFAULT_DATA_DIR
-    debug:              bool = False
+    data_dir: Path = DEFAULT_DATA_DIR
+    debug: bool = False
     #: Where this server asks for somewhere to put a backup. Empty means it has
     #: nobody to ask, and every backup stays on this disk.
     #:
@@ -213,15 +214,13 @@ class Config:
     #: read from the `[sdk]` table. One key in one place: it is the same address the
     #: agent enrols and renews credentials with, and two copies of it is two things
     #: that can disagree.
-    orchestrator_url:   str  = ""
+    orchestrator_url: str = ""
     #: Where gitd answers. All of this server's git goes through it.
-    gitd_socket:        Path = Path("/run/dooservice/gitd.sock")
-    postgres: PostgresSettings    = field(default_factory=PostgresSettings)
-    pgdog:    PgDogSettings       = field(default_factory=PgDogSettings)
-    proxy:    ProxyDefaults          = field(default_factory=ProxyDefaults)
+    gitd_socket: Path = Path("/run/dooservice/gitd.sock")
+    postgres: PostgresSettings = field(default_factory=PostgresSettings)
+    pgdog: PgDogSettings = field(default_factory=PgDogSettings)
+    proxy: ProxyDefaults = field(default_factory=ProxyDefaults)
 
-
-    # ── Derived paths (read-only, always rooted at data_dir) ────────────────
     @property
     def db_path(self) -> Path:
         return self.data_dir / "agent.db"
@@ -252,6 +251,10 @@ class Config:
     def platform_dir(self) -> Path:
         """The images this server took from the platform, and where it stands on the way to the next."""
         return self.data_dir / PLATFORM_DIR_NAME
+
+    def superuser_password(self) -> str:
+        """PostgreSQL's superuser password, made and kept here when the configuration names none."""
+        return SuperuserPassword(self.data_dir).resolve(self.postgres.superuser_password)
 
     @property
     def nats_creds_path(self) -> Path:

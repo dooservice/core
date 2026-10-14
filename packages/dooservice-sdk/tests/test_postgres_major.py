@@ -2,39 +2,46 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import cast
+from pathlib import Path
 
-from dooservice_transport.releases import PinnedImage
+from dooservice_transport.releases import PinnedImage, PlatformImages
 import pytest
 
-from dooservice_docker import DockerClient
-from dooservice_models import ContainerSpec
-from dooservice_sdk.bootstrap import Bootstrap
+from dooservice_models import ExecResult
 from dooservice_sdk.errors import PostgresMajorChangeError
-from dooservice_sdk.platform.infrastructure import InfrastructureUpdate
+from dooservice_sdk.platform.pins import ImagePins
+from dooservice_sdk.platform.postgres_major import PostgresMajor
+
+from .offline_docker import OfflineDocker
 
 
-def update_over(data_major: str, pinned_tag: str) -> InfrastructureUpdate:
-    async def run_command(container: str, command: list[str]) -> SimpleNamespace:
-        return SimpleNamespace(exit_code=0, output=f"{data_major}\n")
+class DataWrittenBy(OfflineDocker):
+    """A server whose data directory says which major wrote it."""
 
+    def __init__(self, major: str) -> None:
+        super().__init__()
+        self.major = major
+
+    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+        return ExecResult(exit_code=0, output=f"{self.major}\n")
+
+
+def check_over(tmp_path: Path, data_major: str, pinned_tag: str) -> PostgresMajor:
+    pins = ImagePins(tmp_path)
     pinned = PinnedImage(repository="ghcr.io/dooservice/dooservice-postgres", tag=pinned_tag, digest="sha256:0")
-    docker = cast("DockerClient", SimpleNamespace(run_command=run_command))
-    pins = SimpleNamespace(pinned_infrastructure=lambda component: pinned)
-    return InfrastructureUpdate(docker, cast("Bootstrap", SimpleNamespace(pins=pins)))
+    pins.adopt("1", PlatformImages(infrastructure={"postgres": pinned}))
+    return PostgresMajor(DataWrittenBy(data_major), pins)
 
 
 @pytest.mark.parametrize("tag", ["16", "16.4", "16-20261009-3", "16.4-20261009"])
 def test_each_form_of_a_tag_names_its_major(tag: str) -> None:
-    assert InfrastructureUpdate.major_of(tag) == "16"
+    assert PostgresMajor.major_of(tag) == "16"
 
 
-async def test_a_dated_build_of_the_same_major_is_let_through() -> None:
-    update = update_over("16", "16-20261009-3")
-    await update.check_postgres_major(cast("ContainerSpec", None))
+async def test_a_dated_build_of_the_same_major_is_let_through(tmp_path: Path) -> None:
+    await check_over(tmp_path, "16", "16-20261009-3").check()
 
 
-async def test_another_major_still_needs_a_guided_migration() -> None:
+async def test_another_major_still_needs_a_guided_migration(tmp_path: Path) -> None:
     with pytest.raises(PostgresMajorChangeError):
-        await update_over("16", "17-20261009-3").check_postgres_major(cast("ContainerSpec", None))
+        await check_over(tmp_path, "16", "17-20261009-3").check()

@@ -28,6 +28,8 @@ from dooservice_sdk.bootstrap.traefik import TraefikProxyService
 from dooservice_sdk.environments.odoo import OdooRoutingLabels
 from dooservice_sdk.proxy.certificates import CertificateStore
 
+from .offline_docker import OfflineDocker
+
 pytestmark = pytest.mark.anyio
 
 DOMAINS = ["northwind.interno.dooservice.sh", "northwind-development-ab12.interno.dooservice.sh"]
@@ -67,7 +69,11 @@ class TestSigningRequest:
         csr = await store.signing_request(DOMAINS)
 
         printed = subprocess.run(
-            ["openssl", "req", "-noout", "-text"], input=csr, capture_output=True, text=True, check=True,
+            ["openssl", "req", "-noout", "-text"],
+            input=csr,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout
         for domain in DOMAINS:
             assert domain in printed
@@ -103,12 +109,12 @@ class TestInstalling:
         store = CertificateStore(tmp_path / "certs")
 
         with pytest.raises(Exception, match="not a certificate"):
-            store.install("{\"error\": \"rate limited\"}")
+            store.install('{"error": "rate limited"}')
 
 
 class TestTraefik:
     def test_a_private_server_answers_no_challenge_and_watches_the_directory(self, tmp_path: Path) -> None:
-        service = TraefikProxyService(None, proxy(TlsMode.SUPPLIED), tmp_path / "le", tmp_path / "certs")  # type: ignore[arg-type]
+        service = TraefikProxyService(OfflineDocker(), proxy(TlsMode.SUPPLIED), tmp_path / "le", tmp_path / "certs")
 
         command = service.build_command()
         spec = service.build_spec()
@@ -120,7 +126,7 @@ class TestTraefik:
         assert spec.volumes[str(tmp_path / "certs")] == "/certs"
 
     def test_a_reachable_server_still_answers_http_01(self, tmp_path: Path) -> None:
-        service = TraefikProxyService(None, proxy(TlsMode.ACME_HTTP), tmp_path / "le", tmp_path / "certs")  # type: ignore[arg-type]
+        service = TraefikProxyService(OfflineDocker(), proxy(TlsMode.ACME_HTTP), tmp_path / "le", tmp_path / "certs")
 
         command = service.build_command()
 
@@ -128,7 +134,9 @@ class TestTraefik:
         assert "--providers.file.directory=/certs" not in command
 
     def test_without_tls_nothing_is_redirected(self, tmp_path: Path) -> None:
-        service = TraefikProxyService(None, proxy(TlsMode.NONE, acme_email=""), tmp_path / "le", tmp_path / "certs")  # type: ignore[arg-type]
+        service = TraefikProxyService(
+            OfflineDocker(), proxy(TlsMode.NONE, acme_email=""), tmp_path / "le", tmp_path / "certs"
+        )
 
         command = service.build_command()
 
@@ -145,7 +153,10 @@ class TestRoutingLabels:
             config=EnvironmentConfig(primary_domain="northwind.interno.dooservice.sh", base_workers=2),
         )
         return OdooRoutingLabels(
-            environment, "dooservice", tls_enabled=True, certificates_from_file=from_file,
+            environment,
+            "dooservice",
+            tls_enabled=True,
+            certificates_from_file=from_file,
         ).build()
 
     def test_a_private_server_names_no_resolver(self) -> None:

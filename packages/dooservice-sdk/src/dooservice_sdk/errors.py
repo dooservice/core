@@ -7,8 +7,6 @@ class CoreError(Exception):
     """Base class for all errors surfaced by the core layer."""
 
 
-
-
 class NotEnoughDiskError(CoreError):
     def __init__(self, free_gb: float, needed_gb: int) -> None:
         self.free_gb = free_gb
@@ -44,8 +42,6 @@ class RollbackRefusedError(CoreError):
 class BackupNotFoundError(CoreError):
     def __init__(self, backup_id) -> None:
         super().__init__(f"Backup {backup_id} not found")
-
-
 
 
 class CloneFailedError(CoreError):
@@ -143,10 +139,6 @@ class BridgeVerbNotAvailableError(BridgeError):
         super().__init__(f"{verb} is not a verb of a bridge opened in {mode} mode")
 
 
-
-
-
-
 class SdkNotOpenError(CoreError):
     def __init__(self) -> None:
         super().__init__(
@@ -196,9 +188,7 @@ class PlatformStepFailedError(PlatformError):
 class PostgresMajorChangeError(PlatformError):
     def __init__(self, running: str, pinned: str) -> None:
         self.step = "postgres"
-        super().__init__(
-            f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration"
-        )
+        super().__init__(f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration")
 
 
 class UnknownTimezoneError(CoreError):

@@ -4,21 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-# ── Default data dirs ────────────────────────────────────────────────────────
 DEFAULT_DATA_DIR = Path("/var/lib/dooservice")
-DEFAULT_PG_SUPERUSER_PASSWORD = "dooservice_super_change_me"  # noqa: S105
 
-# ── DB ───────────────────────────────────────────────────────────────────────
 MODELS_MODULE = "dooservice_db_agent.models"
 
-# ── External APIs ────────────────────────────────────────────────────────────
-CLOUDFLARE_API     = "https://api.cloudflare.com/client/v4"
-HTTP_TIMEOUT_SECS  = 30
+CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
+HTTP_TIMEOUT_SECS = 30
 
-# ── Docker network ───────────────────────────────────────────────────────────
 DOOSERVICE_NETWORK_NAME = "dooservice-shared-network"
 
-# ── Postgres backend ─────────────────────────────────────────────────────────
 POSTGRES_IMAGE = "ghcr.io/dooservice/dooservice-postgres:16"
 POSTGRES_CONTAINER_NAME = "dooservice-postgres-backend"
 POSTGRES_VOLUME_NAME = "dooservice-postgres-backend-data"
@@ -26,14 +20,12 @@ POSTGRES_DATA_DIR = "/var/lib/postgresql/data"
 POSTGRES_PORT = 5432
 POSTGRES_SUPERUSER = "dooservice_admin"
 
-# ── PgDog pooler ─────────────────────────────────────────────────────────────
 PGDOG_IMAGE = "ghcr.io/pgdogdev/pgdog:v0.1.34"
 PGDOG_CONTAINER_NAME = "dooservice-pgdog"
 PGDOG_CONFIG_DIR = "/etc/pgdog"
 PGDOG_PORT = 6432
-PGDOG_DEFAULT_POOL_SIZE     = 10  # per (user, tenant_db): up to 10 workers per Odoo instance
+PGDOG_DEFAULT_POOL_SIZE = 10  # per (user, tenant_db): up to 10 workers per Odoo instance
 
-# ── Traefik proxy ────────────────────────────────────────────────────────────
 TRAEFIK_IMAGE = "traefik:v3.7.14"
 # What servers ran before Traefik was pinned, removed once nothing uses it.
 TRAEFIK_UNPINNED = "traefik:latest"
@@ -45,7 +37,6 @@ TRAEFIK_HTTPS_PORT = 443
 # stays so it can be removed from the machines that still have it.
 CAPTURE_CONTAINER_NAME = "dooservice-capture"
 
-# ── Odoo container ───────────────────────────────────────────────────────────
 ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"
 ODOO_DATA_DIR = "/var/lib/odoo"
 ODOO_BACKUPS_DIR = "/mnt/backups"
@@ -63,16 +54,15 @@ ODOO_GEVENT_PORT = 8072
 #
 # Memory — ceil to nearest GB: ceil((BASE + workers x PER_WORKER) x SAFETY / 1024)
 #   workers=1 → 2 GB, workers=2 → 3 GB, workers=4 → 4 GB, workers=8 → 7 GB
-ODOO_WORKER_BASE_MB      = 1024   # master process + gevent + OS overhead
-ODOO_WORKER_SIZE_MB      = 512    # memory per HTTP worker process
-ODOO_MEMORY_SAFETY       = 1.25   # 25% headroom for memory spikes
+ODOO_WORKER_BASE_MB = 1024  # master process + gevent + OS overhead
+ODOO_WORKER_SIZE_MB = 512  # memory per HTTP worker process
+ODOO_MEMORY_SAFETY = 1.25  # 25% headroom for memory spikes
 #
 # CPU shares — relative weight, not a hard cap (workers x SHARES_PER_WORKER).
 # Default Docker value = 1024. Higher = more priority under contention.
 #   workers=1 → 512, workers=2 → 1024, workers=4 → 2048, workers=8 → 4096
 ODOO_CPU_SHARES_PER_WORKER = 512
 
-# ── Docker container labels ──────────────────────────────────────────────────
 LABEL_MANAGED = "dooservice.managed"
 LABEL_PROJECT_ID = "dooservice.project_id"
 LABEL_ENVIRONMENT_ID = "dooservice.environment_id"
@@ -82,14 +72,13 @@ CONTAINER_STOP_TIMEOUT_SECONDS = 10
 SSL_READINESS_TIMEOUT_SECONDS = 120
 SSL_READINESS_POLL_INTERVAL_SECONDS = 5
 
-DOWNLOAD_CHUNK_SIZE  = 50 * 1024 * 1024  # 50 MB per download chunk
+DOWNLOAD_CHUNK_SIZE = 50 * 1024 * 1024  # 50 MB per download chunk
 
-# ── How many backups an environment keeps ────────────────────────────────────
 # Fixed, not configurable. What a customer asks for when something broke is "before
 # the weekend" or "before the month closed", and these three windows answer that
 # without anybody choosing numbers they have no way to judge.
-DAILY_BACKUPS_KEPT   = 7
-WEEKLY_BACKUPS_KEPT  = 4
+DAILY_BACKUPS_KEPT = 7
+WEEKLY_BACKUPS_KEPT = 4
 MONTHLY_BACKUPS_KEPT = 3
 # The most pre-deploy backups kept at once. How long each one lives is a time, not a
 # count, and is decided by the retention policy.
@@ -189,4 +178,3 @@ BRIDGE_CALLABLE_METHODS = (
     "button_draft",
     "button_cancel",
 )
-

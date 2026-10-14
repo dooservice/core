@@ -12,7 +12,7 @@ from ..context import JobContext
 class EnvLogs:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvLogsArgs)
-        env  = await ctx.sdk.environments.get(UUID(args.environment_id))
+        env = await ctx.sdk.environments.get(UUID(args.environment_id))
         if not env.container_id:
             return {"logs": "", "lines": 0}
         output = await ctx.sdk.docker.read_logs(env.container_id, tail=args.tail)

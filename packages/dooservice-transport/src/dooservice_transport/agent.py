@@ -14,6 +14,7 @@ import nats.js
 
 from . import credentials, subjects
 from .auth import auth_options
+from .inboxes import DurableSubscriber, Subscriber
 from .protocol.messages import (
     AgentHeartbeat,
     EnvironmentUsage,
@@ -29,29 +30,29 @@ from .protocol.messages import (
 
 log = logging.getLogger(__name__)
 
-AsyncJobHandler  = Callable[[JobSubmit], Coroutine[Any, Any, None]]
+AsyncJobHandler = Callable[[JobSubmit], Coroutine[Any, Any, None]]
 SyncQueryHandler = Callable[[str, dict], Awaitable[dict]]
 
 
 class AgentTransport:
     def __init__(
         self,
-        nats_url:          str,
-        agent_id:          str,
-        region:            str,
-        server_ip:         str       = "",
-        creds_path:        str       = "",
-        inbox_prefix:      str       = "",
+        nats_url: str,
+        agent_id: str,
+        region: str,
+        server_ip: str = "",
+        creds_path: str = "",
+        inbox_prefix: str = "",
     ) -> None:
-        self.nats_url          = nats_url
-        self.agent_id          = agent_id
-        self.region            = region
-        self.server_ip         = server_ip
-        self.creds_path   = creds_path
+        self.nats_url = nats_url
+        self.agent_id = agent_id
+        self.region = region
+        self.server_ip = server_ip
+        self.creds_path = creds_path
         self.inbox_prefix = inbox_prefix
-        self.nc: NatsClient | None                = None
-        self.js: nats.js.JetStreamContext | None  = None
-        self.connected_jwt: str                   = ""
+        self.nc: NatsClient | None = None
+        self.js: nats.js.JetStreamContext | None = None
+        self.connected_jwt: str = ""
 
     async def connect(self) -> None:
         options: dict[str, Any] = {}
@@ -98,7 +99,20 @@ class AgentTransport:
     async def start(self, async_handler: AsyncJobHandler, sync_handler: SyncQueryHandler) -> None:
         assert self.nc is not None
         assert self.js is not None
+        await self.listen(self.js, self.nc, async_handler, sync_handler)
 
+    async def listen(
+        self,
+        stream: DurableSubscriber,
+        connection: Subscriber,
+        async_handler: AsyncJobHandler,
+        sync_handler: SyncQueryHandler,
+    ) -> None:
+        """Its own subjects and nothing else.
+
+        There is no shared queue to pull from: every server belongs to one organization,
+        and a region grant would let one customer's box take work addressed to another's.
+        """
         pending_jobs: set[asyncio.Task] = set()
 
         async def on_async_job(msg: Msg) -> None:
@@ -130,75 +144,77 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
-        await self.js.subscribe(
-            subjects.job_inbox_agent(self.agent_id),
-            durable=agent_consumer,
-            cb=on_async_job,
-        )
-        await self.nc.subscribe(subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
-
-        # Only its own subjects. There is no shared queue to pull from: every server
-        # belongs to one organization, and a region grant would let one customer's box
-        # take work addressed to another's.
+        await stream.subscribe(subjects.job_inbox_agent(self.agent_id), durable=agent_consumer, cb=on_async_job)
+        await connection.subscribe(subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
         log.info("Agent %s ready (region=%s)", self.agent_id, self.region or "-")
 
     async def report_progress(self, job_id: str, stage: str, pct: int) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_progress(job_id, self.agent_id), msgspec.json.encode(JobProgress(job_id=job_id, stage=stage, pct=pct)))
+        await self.js.publish(
+            subjects.job_progress(job_id, self.agent_id),
+            msgspec.json.encode(JobProgress(job_id=job_id, stage=stage, pct=pct)),
+        )
 
     async def report_completed(self, job_id: str, result: dict) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_completed(job_id, self.agent_id), msgspec.json.encode(JobCompleted(job_id=job_id, result=result)))
+        await self.js.publish(
+            subjects.job_completed(job_id, self.agent_id),
+            msgspec.json.encode(JobCompleted(job_id=job_id, result=result)),
+        )
 
     async def report_failed(self, job_id: str, error: str) -> None:
         assert self.js is not None
-        await self.js.publish(subjects.job_failed(job_id, self.agent_id), msgspec.json.encode(JobFailed(job_id=job_id, error=error)))
+        await self.js.publish(
+            subjects.job_failed(job_id, self.agent_id), msgspec.json.encode(JobFailed(job_id=job_id, error=error))
+        )
 
     async def send_heartbeat(
         self,
-        uptime_seconds: int          = 0,
-        last_backup_at: str | None   = None,
-        last_backup_ok: bool | None  = None,
-        cpu_percent:    float | None = None,
-        mem_percent:    float | None = None,
-        mem_used_gb:    float | None = None,
-        mem_total_gb:   float | None = None,
-        disk_used_gb:   float | None = None,
-        disk_total_gb:  float | None = None,
-        usage:          list[EnvironmentUsage] | None = None,
-        capabilities:   list[str] | None = None,
-        sealing_key:    str = "",
-        agent_version:  str = "",
-        update_failed:  str = "",
-        gitd:           GitdState | None = None,
-        platform:       PlatformState | None = None,
-        running_jobs:   list[str] | None = None,
+        uptime_seconds: int = 0,
+        last_backup_at: str | None = None,
+        last_backup_ok: bool | None = None,
+        cpu_percent: float | None = None,
+        mem_percent: float | None = None,
+        mem_used_gb: float | None = None,
+        mem_total_gb: float | None = None,
+        disk_used_gb: float | None = None,
+        disk_total_gb: float | None = None,
+        usage: list[EnvironmentUsage] | None = None,
+        capabilities: list[str] | None = None,
+        sealing_key: str = "",
+        agent_version: str = "",
+        update_failed: str = "",
+        gitd: GitdState | None = None,
+        platform: PlatformState | None = None,
+        running_jobs: list[str] | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
             subjects.agent_heartbeat(self.agent_id),
-            msgspec.json.encode(AgentHeartbeat(
-                agent_id=self.agent_id,
-                region=self.region,
-                server_ip=self.server_ip,
-                uptime_seconds=uptime_seconds,
-                last_backup_at=last_backup_at,
-                last_backup_ok=last_backup_ok,
-                cpu_percent=cpu_percent,
-                mem_percent=mem_percent,
-                mem_used_gb=mem_used_gb,
-                mem_total_gb=mem_total_gb,
-                disk_used_gb=disk_used_gb,
-                disk_total_gb=disk_total_gb,
-                usage=usage or [],
-                capabilities=capabilities or [],
-                sealing_key=sealing_key,
-                agent_version=agent_version,
-                update_failed=update_failed,
-                gitd=gitd or GitdState(),
-                platform=platform or PlatformState(),
-                running_jobs=running_jobs,
-            )),
+            msgspec.json.encode(
+                AgentHeartbeat(
+                    agent_id=self.agent_id,
+                    region=self.region,
+                    server_ip=self.server_ip,
+                    uptime_seconds=uptime_seconds,
+                    last_backup_at=last_backup_at,
+                    last_backup_ok=last_backup_ok,
+                    cpu_percent=cpu_percent,
+                    mem_percent=mem_percent,
+                    mem_used_gb=mem_used_gb,
+                    mem_total_gb=mem_total_gb,
+                    disk_used_gb=disk_used_gb,
+                    disk_total_gb=disk_total_gb,
+                    usage=usage or [],
+                    capabilities=capabilities or [],
+                    sealing_key=sealing_key,
+                    agent_version=agent_version,
+                    update_failed=update_failed,
+                    gitd=gitd or GitdState(),
+                    platform=platform or PlatformState(),
+                    running_jobs=running_jobs,
+                )
+            ),
         )
 
     async def on_error(self, error: Exception) -> None:

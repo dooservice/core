@@ -9,11 +9,10 @@ not be used again as if it were fine.
 from __future__ import annotations
 
 import json
-from typing import cast
 
 import pytest
 
-from dooservice_docker import DockerClient
+from dooservice_docker.stream import ExecStream
 from dooservice_models import BRIDGE_DIR
 from dooservice_sdk.bridge import BridgeMode, BridgeSession, BridgeSpec, FrameReader
 from dooservice_sdk.errors import (
@@ -22,6 +21,8 @@ from dooservice_sdk.errors import (
     BridgeVerbFailedError,
     BridgeVerbNotAvailableError,
 )
+
+from .offline_docker import OfflineDocker
 
 GREETING = {
     "ready": True,
@@ -44,7 +45,7 @@ class Frames:
         return bytes([2, 0, 0, 0]) + len(body).to_bytes(4, "big") + body
 
 
-class FakeStream:
+class FakeStream(ExecStream):
     """Answers what the test scripted, framed the way Docker frames it."""
 
     def __init__(self, answers: dict | None = None, greeting: dict | None = GREETING) -> None:
@@ -69,18 +70,51 @@ class FakeStream:
         self.closed = True
 
 
-class FakeDocker:
+class FakeDocker(OfflineDocker):
     def __init__(self, stream: FakeStream) -> None:
+        super().__init__()
         self.stream = stream
         self.started: dict = {}
         self.exec: dict = {}
         self.removed: list[str] = []
 
-    async def run_hardened(self, **kwargs) -> str:
-        self.started = kwargs
+    async def run_hardened(
+        self,
+        image: str,
+        name: str,
+        *,
+        user: str,
+        environment: dict[str, str],
+        volumes: dict[str, dict[str, str]],
+        network: str,
+        labels: dict[str, str],
+        tmpfs: dict[str, str],
+        mem_limit: str,
+        nano_cpus: int,
+        pids_limit: int,
+        working_dir: str,
+        command: list[str] | None = None,
+    ) -> str:
+        self.started = {
+            "image": image,
+            "name": name,
+            "user": user,
+            "environment": environment,
+            "volumes": volumes,
+            "network": network,
+            "labels": labels,
+            "tmpfs": tmpfs,
+            "mem_limit": mem_limit,
+            "nano_cpus": nano_cpus,
+            "pids_limit": pids_limit,
+            "working_dir": working_dir,
+            "command": command,
+        }
         return "container-1"
 
-    async def create_exec(self, container_id: str, command: list, environment: dict, tty: bool = True) -> str:
+    async def create_exec(
+        self, container_id: str, command: list[str], environment: dict[str, str], tty: bool = True
+    ) -> str:
         self.exec = {"container": container_id, "command": command, "environment": environment, "tty": tty}
         return "exec-1"
 
@@ -88,7 +122,7 @@ class FakeDocker:
         self.exec["stream_tty"] = tty
         return self.stream
 
-    async def remove_container(self, container_id: str, force: bool = False) -> None:
+    async def remove_container(self, container_id: str, force: bool = False, volumes: bool = True) -> None:
         self.removed.append(container_id)
 
 
@@ -106,7 +140,7 @@ def spec(mode: BridgeMode = BridgeMode.READ) -> BridgeSpec:
 async def opened(answers: dict | None = None, greeting: dict | None = GREETING):
     stream = FakeStream(answers, greeting)
     docker = FakeDocker(stream)
-    session = await BridgeSession.start(cast("DockerClient", docker), spec())
+    session = await BridgeSession.start(docker, spec())
     return session, docker, stream
 
 
@@ -188,7 +222,7 @@ async def test_a_bridge_that_never_greets_is_not_left_running() -> None:
     docker = FakeDocker(stream)
 
     with pytest.raises(BridgeStartFailedError):
-        await BridgeSession.start(cast("DockerClient", docker), spec())
+        await BridgeSession.start(docker, spec())
 
     assert docker.removed == ["container-1"]
 
@@ -225,7 +259,7 @@ async def test_a_traceback_on_the_other_stream_does_not_corrupt_an_answer() -> N
     )
     docker = FakeDocker(stream)
 
-    session = await BridgeSession.start(cast("DockerClient", docker), spec())
+    session = await BridgeSession.start(docker, spec())
 
     assert session.odoo_version == "19.0"
 

@@ -18,13 +18,13 @@ class StorageType(StrEnum):
 
 class BackupStatus(StrEnum):
     IN_PROGRESS = "in_progress"
-    COMPLETED   = "completed"
-    FAILED      = "failed"
-    DROPPED     = "dropped"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    DROPPED = "dropped"
 
 
 class BackupSource(StrEnum):
-    MANUAL    = "manual"
+    MANUAL = "manual"
     SCHEDULED = "scheduled"
     PRE_DEPLOY = "pre_deploy"
 

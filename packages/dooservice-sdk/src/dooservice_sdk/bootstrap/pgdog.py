@@ -37,11 +37,11 @@ class PgDogService:
         network_name: str = DOOSERVICE_NETWORK_NAME,
         pins: ImagePins | None = None,
     ) -> None:
-        self.docker      = docker
-        self.config_dir  = config_dir
-        self.settings    = settings
+        self.docker = docker
+        self.config_dir = config_dir
+        self.settings = settings
         self.network_name = network_name
-        self.pins        = pins or ImagePins()
+        self.pins = pins or ImagePins()
 
     def build_spec(self) -> ContainerSpec:
         return ContainerSpec(
@@ -70,18 +70,18 @@ class PgDogService:
         if not pgdog_toml.exists():
             pg = self.settings
             pgdog_toml.write_text(
-                f'[general]\n'
+                f"[general]\n"
                 f'host = "0.0.0.0"\n'
-                f'port = {PGDOG_PORT}\n'
-                f'workers = {pg.workers}\n'
+                f"port = {PGDOG_PORT}\n"
+                f"workers = {pg.workers}\n"
                 f'pooler_mode = "{pg.pooler_mode}"\n'
-                f'default_pool_size = {pg.default_pool_size}\n'
-                f'min_pool_size = {pg.min_pool_size}\n'
+                f"default_pool_size = {pg.default_pool_size}\n"
+                f"min_pool_size = {pg.min_pool_size}\n"
                 f'auth_type = "md5"\n'
-                f'connect_timeout = {pg.connect_timeout}\n'
-                f'checkout_timeout = {pg.checkout_timeout}\n'
-                f'idle_timeout = {pg.idle_timeout}\n'
-                f'server_lifetime = {pg.server_lifetime}\n'
+                f"connect_timeout = {pg.connect_timeout}\n"
+                f"checkout_timeout = {pg.checkout_timeout}\n"
+                f"idle_timeout = {pg.idle_timeout}\n"
+                f"server_lifetime = {pg.server_lifetime}\n"
             )
         if not users_toml.exists():
             users_toml.write_text("")
@@ -124,11 +124,11 @@ class PgDogConfig:
         default_pool_size: int = PGDOG_DEFAULT_POOL_SIZE,
         maintenance_pool_size: int = 20,
     ) -> None:
-        self.docker               = docker
-        self.config_dir           = config_dir
-        self.backend_host         = backend_host
-        self.backend_port         = backend_port
-        self.default_pool_size    = default_pool_size
+        self.docker = docker
+        self.config_dir = config_dir
+        self.backend_host = backend_host
+        self.backend_port = backend_port
+        self.default_pool_size = default_pool_size
         self.maintenance_pool_size = maintenance_pool_size
         self.pgdog_toml = config_dir / "pgdog.toml"
         self.users_toml = config_dir / "users.toml"
@@ -185,9 +185,9 @@ class PgDogConfig:
                 self.set_user_pool_size(users, user, db_name, pool)
                 continue
             entry = table()
-            entry["name"]      = user
-            entry["database"]  = db_name
-            entry["password"]  = password
+            entry["name"] = user
+            entry["database"] = db_name
+            entry["password"] = password
             entry["pool_size"] = pool
             user_entries.append(entry)
         self.save(self.users_toml, users)
@@ -216,7 +216,6 @@ class PgDogConfig:
         self.save(self.users_toml, users)
         self.save(self.pgdog_toml, config)
         await self.reload()
-
 
     async def add_user(self, database: str, user: str, password: str, pool_size: int) -> None:
         """One more user of a database PgDog already serves, such as a console's own."""
