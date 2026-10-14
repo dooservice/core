@@ -1,6 +1,6 @@
 """Agent database layer — Tortoise ORM models, repositories, and lifecycle."""
 
-from .db import close_db, init_db
+from .db import AgentDatabase
 from .models import (
     BackupModel,
     EnvironmentDeploymentModel,
@@ -17,6 +17,7 @@ from .repositories import (
 )
 
 __all__ = [
+    "AgentDatabase",
     "BackupModel",
     "BackupRepository",
     "DeploymentRepository",
@@ -27,6 +28,4 @@ __all__ = [
     "ProjectRepository",
     "ProxyConfigModel",
     "ProxyConfigRepository",
-    "close_db",
-    "init_db",
 ]

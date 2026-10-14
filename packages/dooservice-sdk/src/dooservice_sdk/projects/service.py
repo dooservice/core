@@ -14,7 +14,7 @@ from dooservice_models import (
     ProjectNameAlreadyExistsError,
 )
 
-from ..paths import ensure_valid_name, folder_within
+from ..paths import SafePaths
 
 
 class ProjectService:
@@ -31,7 +31,7 @@ class ProjectService:
         timezone: str = "UTC",
         language: str = "en_US",
     ) -> Project:
-        ensure_valid_name(name)
+        SafePaths.ensure_valid_name(name)
         if not odoo_version:
             raise OdooVersionMissingError(name)
         now = datetime.now(UTC)
@@ -84,6 +84,6 @@ class ProjectService:
         if await EnvironmentRepository.has_any_for_project(project.id):
             raise ProjectHasEnvironmentsError(project.name)
         await ProjectRepository.delete(project.id)
-        project_dir = folder_within(self.projects_dir, project.name)
+        project_dir = SafePaths.folder_within(self.projects_dir, project.name)
         if project_dir.exists():
             shutil.rmtree(project_dir)

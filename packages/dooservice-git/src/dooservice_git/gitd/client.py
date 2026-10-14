@@ -20,7 +20,7 @@ import msgspec
 
 from ..errors import GitdFailure, GitdUnavailableError
 from .answers import Event, InfoResponse, Progress
-from .frames import framed, frames
+from .frames import Frames
 from .requests import InfoRequest, Message
 
 Answer = TypeVar("Answer")
@@ -47,7 +47,7 @@ class GitdClient:
             except httpx.TransportError as error:
                 raise GitdUnavailableError(str(self.socket), str(error)) from error
         if response.status_code != httpx.codes.OK:
-            raise refused(response.headers, msgspec.json.decode(response.content))
+            raise GitdRefusal.refused(response.headers, msgspec.json.decode(response.content))
         return msgspec.json.decode(response.content, type=answer, strict=False)
 
     async def info(self) -> InfoResponse | None:
@@ -62,13 +62,13 @@ class GitdClient:
     ) -> Answer:
         """One server-streaming call: its progress is reported, and its result returned."""
         headers = {"Content-Type": "application/connect+json", "Connect-Protocol-Version": "1"}
-        body = framed(msgspec.json.encode(request))
+        body = Frames.framed(msgspec.json.encode(request))
         async with self.connection(self.timeout) as client:
             try:
                 async with client.stream("POST", f"/gitd.v1.{procedure}", content=body, headers=headers) as response:
                     if response.status_code != httpx.codes.OK:
-                        raise refused(response.headers, msgspec.json.decode(await response.aread()))
-                    return await self.read(frames(response.aiter_bytes()), result, report)
+                        raise GitdRefusal.refused(response.headers, msgspec.json.decode(await response.aread()))
+                    return await self.read(Frames.frames(response.aiter_bytes()), result, report)
             except httpx.TransportError as error:
                 raise GitdUnavailableError(str(self.socket), str(error)) from error
 
@@ -79,7 +79,7 @@ class GitdClient:
             if ends:
                 ending = msgspec.json.decode(message)
                 if ending.get("error"):
-                    raise refused(ending.get("metadata", {}), ending["error"])
+                    raise GitdRefusal.refused(ending.get("metadata", {}), ending["error"])
                 continue
             event = msgspec.json.decode(message, type=Event[result], strict=False)
             if event.progress is not None and report is not None:
@@ -91,12 +91,16 @@ class GitdClient:
         return final
 
 
-def refused(metadata, error: dict) -> GitdFailure:
-    """The failure an error names, read from the metadata gitd adds to it."""
+class GitdRefusal:
+    """What gitd says when it refuses."""
 
-    def first(name: str) -> str:
-        value = metadata.get(name) or metadata.get(name.lower()) or ""
-        return value[0] if isinstance(value, list) and value else str(value)
+    @staticmethod
+    def refused(metadata, error: dict) -> GitdFailure:
+        """The failure an error names, read from the metadata gitd adds to it."""
 
-    said = first("Gitd-Said") or str(error.get("message", ""))
-    return GitdFailure(first("Gitd-Reason") or "REASON_GIT_FAILED", said, first("Gitd-Repository"))
+        def first(name: str) -> str:
+            value = metadata.get(name) or metadata.get(name.lower()) or ""
+            return value[0] if isinstance(value, list) and value else str(value)
+
+        said = first("Gitd-Said") or str(error.get("message", ""))
+        return GitdFailure(first("Gitd-Reason") or "REASON_GIT_FAILED", said, first("Gitd-Repository"))

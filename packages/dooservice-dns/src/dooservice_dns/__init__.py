@@ -8,20 +8,20 @@ from .errors import (
     DnsResolutionError,
     ZoneNotFoundError,
 )
-from .factory import create_dns_manager
+from .factory import DnsManagerFactory
 from .manager import DnsManager
 from .noop import NoopDnsManager
-from .resolver import verify_cname_record
+from .resolver import CnameResolver
 
 __all__ = [
     "CloudflareDnsManager",
+    "CnameResolver",
     "DnsApiError",
     "DnsError",
     "DnsManager",
+    "DnsManagerFactory",
     "DnsNetworkError",
     "DnsResolutionError",
     "NoopDnsManager",
     "ZoneNotFoundError",
-    "create_dns_manager",
-    "verify_cname_record",
 ]

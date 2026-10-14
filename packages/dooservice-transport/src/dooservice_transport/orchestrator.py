@@ -10,11 +10,10 @@ import nats.js
 from nats.js.api import DiscardPolicy, RetentionPolicy, StorageType, StreamConfig
 from nats.js.errors import Error as JetStreamError, NotFoundError as StreamNotFoundError
 
-from . import subjects
-from .auth import auth_options
+from .auth import AuthOptions
 from .errors import AgentError
 from .protocol.messages import JobSubmit, QueryRequest, QueryResponse
-from .subjects import JOBS_STREAM, RESULTS_STREAM
+from .subjects import JOBS_STREAM, RESULTS_STREAM, Subjects
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ class OrchestratorTransport:
             self.nats_url,
             max_reconnect_attempts=-1,
             reconnect_time_wait=2,
-            **auth_options(self.creds_path),
+            **AuthOptions.auth_options(self.creds_path),
         )
         self.js = self.nc.jetstream()
         await self.provision_streams()
@@ -56,7 +55,7 @@ class OrchestratorTransport:
     async def request_agent(self, agent_id: str, kind: str, args: dict, timeout: int = 30) -> dict:
         assert self.nc is not None
         payload = msgspec.json.encode(QueryRequest(kind=kind, args=args))
-        raw = await self.nc.request(subjects.query_inbox_agent(agent_id), payload, timeout=timeout)
+        raw = await self.nc.request(Subjects.query_inbox_agent(agent_id), payload, timeout=timeout)
         response = msgspec.json.decode(raw.data, type=QueryResponse)
         if not response.ok:
             raise AgentError(response.error or "unknown agent error")
@@ -68,7 +67,8 @@ class OrchestratorTransport:
         assert self.js is not None
         job_id = str(uuid.uuid4())
         await self.js.publish(
-            subjects.job_inbox_agent(agent_id), msgspec.json.encode(JobSubmit(job_id=job_id, kind=kind, args=args))
+            Subjects.job_inbox_agent(agent_id),
+            msgspec.json.encode(JobSubmit(job_id=job_id, kind=kind, args=args)),
         )
         return job_id
 

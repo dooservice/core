@@ -17,8 +17,9 @@ from pathlib import Path
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_models import Environment, EnvironmentMode, LifecycleState
+from dooservice_sdk.environments.modules import ModuleScan
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
-from . import modules as addons, odoo_conf
 from .service import EnvironmentService
 
 log = logging.getLogger(__name__)
@@ -54,10 +55,10 @@ class ConfRefresh:
         path = root / "config" / "odoo.conf"
         if not path.exists():
             return False
-        wanted = odoo_conf.render(environment, addons.scan_environment(root), self.pool_size)
+        wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size)
         if self.unchanged(path, wanted):
             return False
-        odoo_conf.write(path, environment, addons.scan_environment(root), self.pool_size)
+        OdooConf.write(path, environment, ModuleScan.scan_environment(root), self.pool_size)
         if environment.mode == EnvironmentMode.DEVELOPMENT:
             container = await self.environments.live_container(environment)
             if container:

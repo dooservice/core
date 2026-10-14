@@ -3,6 +3,25 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.24.0] — 2026-10-14
+
+### Changed
+- **Sin funciones sueltas**: lo que eran funciones de módulo vive en una clase pequeña con
+  su nombre: `Subjects`, `CredentialsFile`, `AuthOptions`, `OdooConf`, `OdooContainer`,
+  `ModuleScan`, `SafePaths`, `BridgeRuntime`, `NoProgress`, `ContainerPayload`, `Frames`,
+  `GitdRefusal`, `PendingSubmodules`, `CnameResolver`, `DnsManagerFactory` y
+  `AgentDatabase`. Los métodos conservan su nombre (`Subjects.query_inbox_agent`,
+  `CredentialsFile.read_jwt`…).
+- **Sin expresiones regulares**: las reglas del `.git` que devuelve una consola
+  (`GitConfigRules`), el nombre de un entorno, el id de sesión y el idioma de la consola
+  usan métodos de texto. Comprobadas contra las regex anteriores en 200 000 casos.
+- Los tests que leían código o pantallas con regex usan `ast` y un lector de secuencias
+  de escape; tests y docstrings en inglés.
+
+### Fixed
+- **`gitd.history` se perdía siempre** al devolver una consola su copia de trabajo: su
+  regla (`full` o `tips`) existía, pero la lista de claves conservadas no la incluía.
+
 ## [3.23.0] — 2026-10-14
 
 ### Security

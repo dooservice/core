@@ -22,7 +22,7 @@ from dooservice_models import (
 
 from .errors import CommandGaveNoResultError, DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
-from .payload import container_spec_to_kwargs, volumes_to_payload
+from .payload import ContainerPayload
 from .stream import ExecStream, LogStream
 
 UNIX_SCHEME = "http+unix://"
@@ -79,7 +79,7 @@ class DockerClient(ContainerImages):
 
     async def create_container(self, spec: ContainerSpec) -> str:
         await self.ensure_image(spec.image)
-        kwargs = container_spec_to_kwargs(spec)
+        kwargs = ContainerPayload.container_spec_to_kwargs(spec)
         container = await asyncio.to_thread(self.docker.containers.create, **kwargs)
         return container.attrs["Id"]
 
@@ -161,7 +161,7 @@ class DockerClient(ContainerImages):
     ) -> ExecResult:
         """Spawn a one-shot container, wait for it, return exit + logs, remove it."""
         await self.ensure_image(image)
-        volume_bindings = volumes_to_payload(volumes or {})
+        volume_bindings = ContainerPayload.volumes_to_payload(volumes or {})
         container = await asyncio.to_thread(
             self.docker.containers.run,
             image,

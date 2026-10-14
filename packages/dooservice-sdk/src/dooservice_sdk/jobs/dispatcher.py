@@ -21,10 +21,6 @@ ReportCompletedFn = Callable[[str, dict], Awaitable[None]]
 ReportFailedFn = Callable[[str, str], Awaitable[None]]
 
 
-async def noop_progress(stage: str, pct: int) -> None:
-    pass
-
-
 class WorkflowDispatcher:
     def __init__(
         self,
@@ -50,7 +46,7 @@ class WorkflowDispatcher:
         ctx = JobContext(
             args=args,
             sdk=self.sdk,
-            progress=noop_progress,
+            progress=NoProgress.noop_progress,
             scheduler=self.scheduler,
             consoles=self.consoles,
         )
@@ -98,3 +94,11 @@ class WorkflowDispatcher:
             self.running.pop(job_id, None)
             self.on_change()
         self.journal.close(job_id)
+
+
+class NoProgress:
+    """Progress nobody listens to."""
+
+    @staticmethod
+    async def noop_progress(stage: str, pct: int) -> None:
+        pass

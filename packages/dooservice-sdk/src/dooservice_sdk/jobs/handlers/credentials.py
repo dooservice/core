@@ -11,7 +11,7 @@ own layout breaks the other in production and nowhere else.
 
 from __future__ import annotations
 
-from dooservice_transport import credentials
+from dooservice_transport.credentials import CredentialsFile
 import msgspec
 
 from dooservice_protocol import NatsCredentialsSetArgs
@@ -23,5 +23,5 @@ class NatsCredentialsSet:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, NatsCredentialsSetArgs)
         path = ctx.sdk.config.nats_creds_path
-        credentials.write(path, args.creds)
+        CredentialsFile.write(path, args.creds)
         return {"path": str(path), "expires_at": args.expires_at}

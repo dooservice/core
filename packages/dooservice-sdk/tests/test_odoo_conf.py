@@ -11,7 +11,8 @@ import configparser
 import uuid
 
 from dooservice_models.environment import Environment, EnvironmentConfig, EnvironmentMode
-from dooservice_sdk.environments import odoo, odoo_conf
+from dooservice_sdk.environments.odoo import OdooContainer
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 
 def environment(**config) -> Environment:
@@ -27,7 +28,7 @@ def environment(**config) -> Environment:
 
 def options(**config) -> dict[str, str]:
     parsed = configparser.ConfigParser(interpolation=None)
-    parsed.read_string(odoo_conf.render(environment(**config), ["/mnt/extra-addons"]))
+    parsed.read_string(OdooConf.render(environment(**config), ["/mnt/extra-addons"]))
     return dict(parsed["options"])
 
 
@@ -84,7 +85,7 @@ def test_odoo_listens_on_every_interface_of_its_container() -> None:
 def test_the_healthcheck_asks_the_address_the_proxy_uses() -> None:
     """Against loopback it passes even when Odoo is unreachable from outside, which is how
     an environment answering 502 kept reporting itself healthy."""
-    spec = odoo.build_spec(environment(base_workers=1))
+    spec = OdooContainer.build_spec(environment(base_workers=1))
 
     assert spec.healthcheck is not None
     assert spec.healthcheck.test == ["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"]

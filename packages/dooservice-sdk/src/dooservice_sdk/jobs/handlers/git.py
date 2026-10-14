@@ -19,9 +19,10 @@ from dooservice_protocol import (
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
 )
+from dooservice_sdk.environments.modules import ModuleScan
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.pre_deploy import PreDeployBackup
-from ...environments import modules as addons, odoo_conf
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -75,10 +76,10 @@ class SubmoduleSync:
 
         await ctx.progress("Updating Odoo config", 70)
         env_root = ctx.sdk.config.projects_dir / project.name / env.name
-        odoo_conf.write(
+        OdooConf.write(
             env_root / "config" / "odoo.conf",
             env,
-            addons.scan_environment(env_root),
+            ModuleScan.scan_environment(env_root),
             ctx.sdk.config.pgdog.default_pool_size,
         )
 
@@ -154,9 +155,9 @@ class GitPull:
 
             await ctx.progress("Updating Odoo config", 65)
             env_root = ctx.sdk.config.projects_dir / project.name / env.name
-            new_paths = addons.scan_environment(env_root)
-            old_paths = odoo_conf.read_addons_path(env_root / "config" / "odoo.conf")
-            odoo_conf.write(env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size)
+            new_paths = ModuleScan.scan_environment(env_root)
+            old_paths = OdooConf.read_addons_path(env_root / "config" / "odoo.conf")
+            OdooConf.write(env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size)
 
             await ctx.progress("Restarting container", 85)
             await ctx.sdk.environment_images.restart(env)

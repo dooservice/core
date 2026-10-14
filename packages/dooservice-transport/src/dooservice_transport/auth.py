@@ -13,8 +13,12 @@ from typing import Any
 from .errors import MissingCredentialsError
 
 
-def auth_options(creds_path: str) -> dict[str, Any]:
-    """Build the authentication kwargs for `nats.connect`."""
-    if not creds_path:
-        raise MissingCredentialsError()
-    return {"user_credentials": creds_path}
+class AuthOptions:
+    """How a connection proves who it is to NATS."""
+
+    @staticmethod
+    def auth_options(creds_path: str) -> dict[str, Any]:
+        """Build the authentication kwargs for `nats.connect`."""
+        if not creds_path:
+            raise MissingCredentialsError()
+        return {"user_credentials": creds_path}

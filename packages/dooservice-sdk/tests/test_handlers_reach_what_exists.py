@@ -1,18 +1,21 @@
-"""Que lo que los trabajos llaman exista de verdad.
+"""What the jobs call has to exist.
 
-Un trabajo se ejecuta en el servidor de un cliente, no aquí: una llamada a un método que
-no existe no la ve nadie hasta que alguien pulsa el botón, y entonces el error es
-`'GitService' object has no attribute 'move_out_of_the_root'` en mitad de una
-sincronización. Fue exactamente lo que pasó: la reescritura del servicio de git se llevó
-dos métodos por delante y los trabajos siguieron llamándolos.
+A job runs on a customer's server, not here: a call to a method that does not exist is
+seen by nobody until somebody presses the button, and then the error is
+`'GitService' object has no attribute 'move_out_of_the_root'` in the middle of a sync.
+That is what happened: the rewrite of the git service took two methods with it and the
+jobs kept calling them.
 
-Esto no prueba lo que hacen; prueba que están.
+This does not test what they do; it tests that they are there. The code is read with
+`ast`, as Python reads it, so a call is a call and not something that looks like one.
 """
 
 from __future__ import annotations
 
+import ast
+from collections.abc import Iterator
 from pathlib import Path
-import re
+from string import ascii_lowercase
 
 from dooservice_git.checkout import Fetched, Git, GitBackend
 from dooservice_git.checkout.through_gitd.fetch import GitdFetch
@@ -22,14 +25,93 @@ import dooservice_db_agent
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "dooservice_sdk"
 HANDLERS = SOURCE / "jobs" / "handlers"
+CHAIN_CHARACTERS = frozenset(ascii_lowercase + "_.")
+FETCHES = frozenset({("fetch", "clone"), ("fetch", "pull")})
 
 
-def reached(attribute: str) -> set[str]:
-    """Cada cadena `ctx.sdk.<attribute>.lo.que.sea` que aparece en los trabajos, entera."""
-    found: set[str] = set()
-    for source in HANDLERS.glob("*.py"):
-        found |= set(re.findall(rf"sdk\.{attribute}\.([a-z_]+(?:\.[a-z_]+)*)", source.read_text()))
-    return found
+class SourceReading:
+    """The calls and attributes the SDK's code names, read from its syntax tree."""
+
+    @staticmethod
+    def trees(folder: Path, recursive: bool = False) -> Iterator[ast.Module]:
+        for source in folder.rglob("*.py") if recursive else folder.glob("*.py"):
+            yield ast.parse(source.read_text())
+
+    @classmethod
+    def reached(cls, attribute: str) -> set[str]:
+        """Every `ctx.sdk.<attribute>.what.ever` the jobs name, whole."""
+        marker = f"sdk.{attribute}."
+        found: set[str] = set()
+        for tree in cls.trees(HANDLERS):
+            for node in ast.walk(tree):
+                written = ast.unparse(node) if isinstance(node, ast.Attribute) else ""
+                if marker not in written:
+                    continue
+                chain = "".join(cls.leading_chain(written.split(marker, 1)[1])).strip(".")
+                if chain:
+                    found.add(chain)
+        return found
+
+    @staticmethod
+    def leading_chain(text: str) -> Iterator[str]:
+        for character in text:
+            if character not in CHAIN_CHARACTERS:
+                return
+            yield character
+
+    @classmethod
+    def repository_calls(cls) -> set[tuple[str, str]]:
+        """Every `<Something>Repository.method(` anywhere in the SDK."""
+        found: set[tuple[str, str]] = set()
+        for tree in cls.trees(SOURCE, recursive=True):
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                    continue
+                owner = node.func.value
+                if isinstance(owner, ast.Name) and owner.id.endswith("Repository") and owner.id[0].isupper():
+                    found.add((owner.id, node.func.attr))
+        return found
+
+    @staticmethod
+    def backend_chain(node: ast.expr) -> tuple[str, str] | None:
+        """`backend.<part>.<method>` as its two names, or None when it is anything else."""
+        if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Attribute):
+            return None
+        root = node.value.value
+        if not isinstance(root, ast.Name) or root.id != "backend":
+            return None
+        return node.value.attr, node.attr
+
+    @classmethod
+    def backend_calls(cls) -> set[str]:
+        called: set[str] = set()
+        for tree in cls.trees(HANDLERS):
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and (chain := cls.backend_chain(node.func)):
+                    called.add(".".join(chain))
+        return called
+
+    @classmethod
+    def fetched_fields(cls) -> set[str]:
+        """The fields read off whatever `await backend.fetch.clone(...)` or `pull` returned."""
+        fields: set[str] = set()
+        for tree in cls.trees(HANDLERS):
+            results = {
+                target.id
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Assign)
+                and isinstance(node.value, ast.Await)
+                and isinstance(node.value.value, ast.Call)
+                and cls.backend_chain(node.value.value.func) in FETCHES
+                for target in node.targets
+                if isinstance(target, ast.Name)
+            }
+            fields |= {
+                node.attr
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in results
+            }
+        return fields
 
 
 def leads_somewhere(root: object, chain: str) -> bool:
@@ -42,41 +124,35 @@ def leads_somewhere(root: object, chain: str) -> bool:
 
 
 def test_every_git_call_a_job_makes_is_a_thing_that_exists() -> None:
-    """Y la cadena entera, no solo su primer tramo: `sdk.git.keys.for_project` son tres."""
+    """The whole chain, not only its first step: `sdk.git.keys.for_project` is three."""
     git = Git(Path("/tmp/dooservice-does-not-matter"), Path("/tmp/gitd.sock"))
-    missing = sorted(chain for chain in reached("git") if not leads_somewhere(git, chain))
+    reached = SourceReading.reached("git")
+    missing = sorted(chain for chain in reached if not leads_somewhere(git, chain))
 
-    assert missing == [], f"los trabajos llaman a lo que no existe: {missing}"
-
-
-def repository_calls() -> set[tuple[str, str]]:
-    """Cada `<Algo>Repository.metodo(` escrito en cualquier parte del SDK."""
-    found: set[tuple[str, str]] = set()
-    for source in SOURCE.rglob("*.py"):
-        found |= set(re.findall(r"\b([A-Z][A-Za-z]*Repository)\.([a-z_]+)\(", source.read_text()))
-    return found
+    assert reached, "the handlers call git, and this has to see them"
+    assert missing == [], f"the jobs call what does not exist: {missing}"
 
 
 def test_every_repository_method_the_sdk_calls_is_a_method_that_exists() -> None:
-    """Lo mismo que arriba pero con la base de datos del agente.
+    """The same, against the agent's database.
 
-    Pasó de verdad: la sesión llamaba a `EnvironmentRepository.get_by_id`, que se llama
-    `get`, y nadie se enteró hasta que un cliente abrió una sesión y la pantalla se quedó
-    diciendo que estaba mirando el entorno.
+    It happened: the session called `EnvironmentRepository.get_by_id`, which is called
+    `get`, and nobody knew until a customer opened a session and the screen stayed saying
+    it was looking at the environment.
     """
     missing = sorted(
         f"{name}.{method}"
-        for name, method in repository_calls()
+        for name, method in SourceReading.repository_calls()
         if hasattr(dooservice_db_agent, name) and not hasattr(getattr(dooservice_db_agent, name), method)
     )
 
-    assert missing == [], f"el SDK llama a lo que no existe: {missing}"
+    assert missing == [], f"the SDK calls what does not exist: {missing}"
 
 
 def test_the_repositories_the_sdk_names_are_repositories_the_agent_has() -> None:
-    unknown = sorted({name for name, _ in repository_calls() if not hasattr(dooservice_db_agent, name)})
+    unknown = sorted({name for name, _ in SourceReading.repository_calls() if not hasattr(dooservice_db_agent, name)})
 
-    assert unknown == [], f"repositorios que no exporta dooservice_db_agent: {unknown}"
+    assert unknown == [], f"repositories dooservice_db_agent does not export: {unknown}"
 
 
 def backend_of(git: Git) -> GitBackend:
@@ -89,22 +165,16 @@ def backend_of(git: Git) -> GitBackend:
 
 def test_every_backend_call_a_job_makes_is_a_thing_that_exists() -> None:
     backend = backend_of(Git(Path("/tmp/dooservice-does-not-matter"), Path("/tmp/gitd.sock")))
-    called: set[str] = set()
-    for source in HANDLERS.glob("*.py"):
-        called |= set(re.findall(r"\bbackend\.([a-z_]+\.[a-z_]+)\(", source.read_text()))
+    called = SourceReading.backend_calls()
     missing = sorted(chain for chain in called if not leads_somewhere(backend, chain))
 
     assert called, "the handlers make backend calls, and this has to see them"
-    assert missing == [], f"los trabajos llaman a lo que no existe: {missing}"
+    assert missing == [], f"the jobs call what does not exist: {missing}"
 
 
 def test_every_field_a_job_reads_off_a_git_result_is_a_field_that_exists() -> None:
-    fields: set[str] = set()
-    for source in HANDLERS.glob("*.py"):
-        text = source.read_text()
-        for name in re.findall(r"(\w+)\s*=\s*await backend\.fetch\.(?:clone|pull)\(", text):
-            fields |= set(re.findall(rf"\b{name}\.([a-z_]+)\b", text))
+    fields = SourceReading.fetched_fields()
     missing = sorted(field for field in fields if not hasattr(Fetched(commit=""), field))
 
     assert fields, "the handlers read results, and this has to see them"
-    assert missing == [], f"los trabajos leen campos que no existen: {missing}"
+    assert missing == [], f"the jobs read fields that do not exist: {missing}"

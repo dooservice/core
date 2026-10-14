@@ -1,7 +1,7 @@
-"""Qué repositorio nombra una dirección, y en qué dirección se alcanza un repositorio.
+"""Which repository an address names, and at which address a repository is reached.
 
-Estas pruebas están aquí y no en cada lado de la plataforma porque la regla está aquí: el
-orquestador y el agente leen una dirección igual, y un cambio llega a los dos a la vez.
+These tests are here and not on each side of the platform because the rule is here: the
+orchestrator and the agent read an address the same way, and a change reaches both at once.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def test_the_transport_is_chosen_when_it_is_fetched_and_not_when_it_is_stored() 
 
 
 def test_what_is_stored_reads_back_as_what_it_was() -> None:
-    """Lo guardado sigue siendo una URL, asi que se relee con lo mismo que lo escribio."""
+    """What is stored is still a URL, so it is read back with what wrote it."""
     repo = named("git@github.com:OCA/web.git")
 
     assert named(repo.https) == repo
@@ -59,7 +59,7 @@ def test_an_address_that_names_no_repository_is_not_one() -> None:
     assert Repo.of("https://github.com/OCA/web/tree/17.0") is None, "eso es una página, no un repo"
 
 
-def test_a_folder_is_its_own_name_and_un_directorio_es_su_identidad_entera() -> None:
+def test_a_folder_is_its_own_name_and_a_path_is_its_whole_identity() -> None:
     repo = named("git@github.com:OCA/web.git")
 
     assert repo.folder == "web"
@@ -71,7 +71,7 @@ def test_a_folder_is_its_own_name_and_un_directorio_es_su_identidad_entera() -> 
 
 
 def test_an_address_that_is_not_a_repository_needs_no_list_of_forbidden_things() -> None:
-    """Le faltan partes, asi que no llega a ser un repositorio. No hay nada que prohibir."""
+    """It is missing parts, so it never becomes a repository. There is nothing to forbid."""
     assert Repo.of("file:///srv/otro-cliente") is None, "el disco del propio servidor: sin host"
     assert Repo.of("ext::sh -c evil") is None, "una shell: sin host"
     assert Repo.of("https://github.com/OCA/web/tree/17.0") is None, "una pagina: el nombre no es uno"

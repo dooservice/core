@@ -16,13 +16,13 @@ from __future__ import annotations
 import uuid
 
 from dooservice_models import Environment, EnvironmentMode
-from dooservice_sdk.environments import odoo
-from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS, how_many_connections
+from dooservice_sdk.environments.odoo import OdooContainer
+from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS, OdooConf
 
 ADDONS = ["/mnt/extra-addons", "/mnt/extra-addons/oca"]
 
 
-def un_entorno() -> Environment:
+def an_environment() -> Environment:
     return Environment(
         id=uuid.uuid4(),
         name="ventas-staging",
@@ -32,24 +32,24 @@ def un_entorno() -> Environment:
 
 
 def test_neutralize_names_every_addons_directory() -> None:
-    cmd = odoo.build_db_neutralize_cmd(un_entorno(), ADDONS)
+    cmd = OdooContainer.build_db_neutralize_cmd(an_environment(), ADDONS)
     assert f"--addons-path={ODOO_BUILTIN_ADDONS},/mnt/extra-addons,/mnt/extra-addons/oca" in cmd
 
 
 def test_neutralize_puts_the_option_before_the_subcommand() -> None:
-    cmd = odoo.build_db_neutralize_cmd(un_entorno(), ADDONS)
+    cmd = OdooContainer.build_db_neutralize_cmd(an_environment(), ADDONS)
     assert cmd.index("--addons-path=" + ",".join([ODOO_BUILTIN_ADDONS, *ADDONS])) < cmd.index("neutralize")
 
 
 def test_neutralize_without_addons_is_unchanged() -> None:
     """An environment with no repository still neutralizes, with no empty option."""
-    cmd = odoo.build_db_neutralize_cmd(un_entorno(), [])
+    cmd = OdooContainer.build_db_neutralize_cmd(an_environment(), [])
     assert not [arg for arg in cmd if arg.startswith("--addons-path")]
     assert cmd[:2] == ["odoo", "neutralize"]
 
 
 def test_load_with_neutralize_names_the_addons_before_db() -> None:
-    cmd = odoo.build_load_cmd(un_entorno(), "/backups/x.zip", neutralize=True, addons_paths=ADDONS)
+    cmd = OdooContainer.build_load_cmd(an_environment(), "/backups/x.zip", neutralize=True, addons_paths=ADDONS)
     option = "--addons-path=" + ",".join([ODOO_BUILTIN_ADDONS, *ADDONS])
     assert option in cmd
     assert cmd.index(option) < cmd.index("db")
@@ -58,24 +58,23 @@ def test_load_with_neutralize_names_the_addons_before_db() -> None:
 
 def test_load_without_neutralize_does_not_name_addons() -> None:
     """A restore in place keeps the source's credentials, so it needs no module scan."""
-    cmd = odoo.build_load_cmd(un_entorno(), "/backups/x.zip", neutralize=False, addons_paths=ADDONS)
+    cmd = OdooContainer.build_load_cmd(an_environment(), "/backups/x.zip", neutralize=False, addons_paths=ADDONS)
     assert not [arg for arg in cmd if arg.startswith("--addons-path")]
 
 
 def test_a_dump_talks_to_the_database_where_the_environment_talks_to_it() -> None:
-    """Es decir: por el pooler, no por la puerta de atrás.
+    """Through the pooler, that is, not through the back door.
 
-    El volcado iba directo al PostgreSQL con el nombre escrito a mano, y en un servidor
-    cuyo `max_connections` está bajo a propósito —porque el pooler reparte— eso es pedir
-    una conexión cruda que el pooler ya tiene tomada. La copia previa de cada despliegue
-    moría con "remaining connection slots are reserved for roles with the SUPERUSER
-    attribute".
+    The dump went straight to PostgreSQL with the name written by hand, and on a server
+    whose `max_connections` is low on purpose —because the pooler shares them out— that is
+    asking for a raw connection the pooler already holds. Every deploy's backup died with
+    "remaining connection slots are reserved for roles with the SUPERUSER attribute".
     """
-    environment = un_entorno()
+    environment = an_environment()
 
-    dump = odoo.build_dump_cmd(environment, "/backups/x.zip")
-    load = odoo.build_load_cmd(environment, "/backups/x.zip", neutralize=False, addons_paths=[])
-    init = odoo.build_db_init_command(environment)
+    dump = OdooContainer.build_dump_cmd(environment, "/backups/x.zip")
+    load = OdooContainer.build_load_cmd(environment, "/backups/x.zip", neutralize=False, addons_paths=[])
+    init = OdooContainer.build_db_init_command(environment)
 
     for cmd in (dump, load, init):
         assert f"--db_host={environment.config.pg_db_host}" in cmd
@@ -84,15 +83,15 @@ def test_a_dump_talks_to_the_database_where_the_environment_talks_to_it() -> Non
 
 
 def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> None:
-    """En modo sesión el pooler no multiplexa: una conexión de cliente ocupa una del
-    servidor mientras dure. Un Odoo con `db_maxconn` por encima del tamaño del pool lo
-    llena él solo, y el volcado de la copia previa esperaba su turno los diez segundos
-    del `checkout_timeout` para encontrárselo cerrado.
+    """In session mode the pooler does not multiplex: a client connection holds one of the
+    server's for as long as it lasts. An Odoo whose `db_maxconn` is above the pool's size
+    fills it on its own, and the deploy's backup waited its turn for the ten seconds of
+    `checkout_timeout` only to find it closed.
 
-    `db_maxconn` es el techo de cada proceso y no una reserva, así que no crece con los
-    workers: son ellos los que se multiplican, cada uno con su pool.
+    `db_maxconn` is each process's ceiling, not a reservation, so it does not grow with the
+    workers: they are what multiplies, each with its own pool.
     """
-    assert how_many_connections(workers=4, pool_size=12) == 8, "el techo por proceso"
-    assert how_many_connections(workers=1, pool_size=64) == 8, "que no depende del pool cuando cabe"
-    assert how_many_connections(workers=8, pool_size=6) == 4, "y baja con un pool que no da para tanto"
-    assert how_many_connections(workers=4, pool_size=0) == 8, "sin pooler, el mismo techo"
+    assert OdooConf.how_many_connections(workers=4, pool_size=12) == 8, "el techo por proceso"
+    assert OdooConf.how_many_connections(workers=1, pool_size=64) == 8, "que no depende del pool cuando cabe"
+    assert OdooConf.how_many_connections(workers=8, pool_size=6) == 4, "y baja con un pool que no da para tanto"
+    assert OdooConf.how_many_connections(workers=4, pool_size=0) == 8, "sin pooler, el mismo techo"

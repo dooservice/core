@@ -17,7 +17,6 @@ import asyncio
 import contextlib
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
@@ -25,7 +24,7 @@ import uuid
 
 import docker
 import docker.errors
-from dooservice_transport import subjects
+from dooservice_transport.subjects import Subjects
 import msgspec
 import nats
 from nats.aio.client import Client as NatsClient
@@ -45,7 +44,28 @@ AGENT = "agent-e2e"
 IMAGE = "ghcr.io/dooservice/dooservice-operator"
 VERSION = "19.0"
 ENVIRONMENT = str(uuid.uuid4())
-ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+ESCAPE = "\x1b["
+ESCAPE_PARAMETERS = frozenset("0123456789;?")
+
+
+class Screen:
+    """What a terminal shows, without the escape sequences that colour and move it."""
+
+    @staticmethod
+    def plain(text: str) -> str:
+        shown, position = [], 0
+        while (start := text.find(ESCAPE, position)) != -1:
+            shown.append(text[position:start])
+            end = start + len(ESCAPE)
+            while end < len(text) and text[end] in ESCAPE_PARAMETERS:
+                end += 1
+            if end < len(text) and text[end].isascii() and text[end].isalpha():
+                position = end + 1
+            else:
+                shown.append(text[start:end])
+                position = end
+        shown.append(text[position:])
+        return "".join(shown)
 
 
 @pytest.fixture
@@ -172,8 +192,8 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
         if event.type == ConsoleEventType.EXIT:
             ended.set()
 
-    await browser.subscribe(subjects.console_out(AGENT, session_id), cb=on_output)
-    await browser.subscribe(subjects.console_evt(AGENT, session_id), cb=on_event)
+    await browser.subscribe(Subjects.console_out(AGENT, session_id), cb=on_output)
+    await browser.subscribe(Subjects.console_evt(AGENT, session_id), cb=on_event)
 
     workspace = OperatorWorkspace(
         environment_id=ENVIRONMENT,
@@ -203,7 +223,7 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
             rows=40,
         )
         await manager.open(args, manager.operator_target(args, workspace, str(remote)))
-        await browser.publish(subjects.console_ctl(AGENT, session_id), b'{"type":"resume","offset":0}')
+        await browser.publish(Subjects.console_ctl(AGENT, session_id), b'{"type":"resume","offset":0}')
         await asyncio.wait_for(ready.wait(), 60)
 
         with pytest.raises(EnvironmentHeldError):
@@ -219,12 +239,12 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
             f"git -C {ODOO_ADDONS_DIR} push origin HEAD:main 2>&1 | tail -1; "
             "echo FIN-$((6*7))\n"
         )
-        await browser.publish(subjects.console_in(AGENT, session_id), script.encode())
+        await browser.publish(Subjects.console_in(AGENT, session_id), script.encode())
         await asyncio.wait_for(done.wait(), 60)
-        text = ANSI.sub("", screen.decode(errors="replace")).replace("\r", "")
+        text = Screen.plain(screen.decode(errors="replace")).replace("\r", "")
 
         assert "Estás en" in text
-        assert re.search(r"^1500$", text, re.MULTILINE)
+        assert "1500" in text.splitlines()
         assert "CapEff:\t0000000000000000" in text
         assert "NoNewPrivs:\t1" in text
         assert "Read-only file system" in text
@@ -232,7 +252,7 @@ async def test_an_operator_console_is_locked_down_and_cleans_up(
         assert "TMP-EXEC-OK" in text
         assert "dev: running" in text
 
-        await browser.publish(subjects.console_ctl(AGENT, session_id), b'{"type":"close"}')
+        await browser.publish(Subjects.console_ctl(AGENT, session_id), b'{"type":"close"}')
         await asyncio.wait_for(ended.wait(), 30)
         await asyncio.wait_for(asyncio.gather(*manager.running), 30)
 

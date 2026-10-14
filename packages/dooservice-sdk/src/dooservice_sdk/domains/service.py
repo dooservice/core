@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from dooservice_db_agent import EnvironmentRepository
-from dooservice_dns import verify_cname_record
+from dooservice_dns import CnameResolver
 from dooservice_models import (
     CustomDomain,
     CustomDomainAlreadyExistsError,
@@ -52,7 +52,9 @@ class DomainService:
         entry = environment.config.custom_domain
         if entry is None:
             raise CustomDomainNotFoundError()
-        result = await verify_cname_record(entry.domain, entry.expected_target or environment.config.primary_domain)
+        result = await CnameResolver.verify_cname_record(
+            entry.domain, entry.expected_target or environment.config.primary_domain
+        )
         now = datetime.now(UTC)
         entry.last_checked_at = now
         entry.updated_at = now

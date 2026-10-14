@@ -30,7 +30,7 @@ from dooservice_models import (
 )
 from dooservice_protocol import BackupOrigin
 
-from ..environments import odoo
+from ..environments.odoo import OdooContainer
 from ..errors import (
     BackupFailedError,
     BackupNotFoundError,
@@ -101,7 +101,7 @@ class BackupService:
         try:
             result = await self.docker.run_ephemeral(
                 image=self.pins.odoo(environment.odoo_version),
-                command=odoo.build_dump_cmd(
+                command=OdooContainer.build_dump_cmd(
                     environment,
                     container_path,
                     with_filestore=(backup_type == BackupType.FULL),
@@ -276,9 +276,9 @@ class BackupService:
 
     async def load(self, backup: Backup, environment: Environment, host_dir: Path, filename: str) -> None:
         container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
-        command = odoo.build_load_cmd(environment, container_path)
+        command = OdooContainer.build_load_cmd(environment, container_path)
         if backup.backup_type == BackupType.DATABASE:
-            command = odoo.keeping_the_filestore(environment, command)
+            command = OdooContainer.keeping_the_filestore(environment, command)
         await self.docker.stop_container(environment.container())
         try:
             result = await self.docker.run_ephemeral(

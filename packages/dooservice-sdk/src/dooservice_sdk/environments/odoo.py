@@ -66,203 +66,207 @@ class OdooResourceLimits:
         return max(1, workers) * ODOO_CPU_SHARES_PER_WORKER
 
 
-def container_name(environment: Environment) -> str:
-    """What this environment's container is called.
+class OdooContainer:
+    """An Odoo environment's container and the commands it runs."""
 
-    Derived from the environment and stored nowhere: the id Docker gives it changes every
-    time the container is rebuilt, and a row left holding the old one still finds it by
-    name.
-    """
-    return f"odoo_{environment.id.hex}"
+    @staticmethod
+    def container_name(environment: Environment) -> str:
+        """What this environment's container is called.
 
+        Derived from the environment and stored nowhere: the id Docker gives it changes every
+        time the container is rebuilt, and a row left holding the old one still finds it by
+        name.
+        """
+        return f"odoo_{environment.id.hex}"
 
-def build_spec(
-    environment: Environment,
-    *,
-    tls_enabled: bool = False,
-    certificates_from_file: bool = False,
-    addons_dir: Path | None = None,
-    config_dir: Path | None = None,
-    image: str = "",
-) -> ContainerSpec:
-    labels = {
-        LABEL_MANAGED: "true",
-        LABEL_PROJECT_ID: str(environment.project_id),
-        LABEL_ENVIRONMENT_ID: str(environment.id),
-        LABEL_TYPE: "odoo",
-    }
-    proxy_network = environment.config.proxy_network_name or DOOSERVICE_NETWORK_NAME
-    labels.update(
-        OdooRoutingLabels(
-            environment,
-            proxy_network,
-            tls_enabled=tls_enabled,
-            certificates_from_file=certificates_from_file,
-        ).build()
-    )
+    @staticmethod
+    def build_spec(
+        environment: Environment,
+        *,
+        tls_enabled: bool = False,
+        certificates_from_file: bool = False,
+        addons_dir: Path | None = None,
+        config_dir: Path | None = None,
+        image: str = "",
+    ) -> ContainerSpec:
+        labels = {
+            LABEL_MANAGED: "true",
+            LABEL_PROJECT_ID: str(environment.project_id),
+            LABEL_ENVIRONMENT_ID: str(environment.id),
+            LABEL_TYPE: "odoo",
+        }
+        proxy_network = environment.config.proxy_network_name or DOOSERVICE_NETWORK_NAME
+        labels.update(
+            OdooRoutingLabels(
+                environment,
+                proxy_network,
+                tls_enabled=tls_enabled,
+                certificates_from_file=certificates_from_file,
+            ).build()
+        )
 
-    volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
-    if addons_dir is not None:
-        volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
-    if config_dir is not None:
-        volumes[str(config_dir)] = ODOO_CONFIG_DIR
+        volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
+        if addons_dir is not None:
+            volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
+        if config_dir is not None:
+            volumes[str(config_dir)] = ODOO_CONFIG_DIR
 
-    total_workers = environment.config.base_workers + environment.config.extra_workers
-    limits = OdooResourceLimits
-    return ContainerSpec(
-        image=image or f"{ODOO_IMAGE}:{environment.odoo_version}",
-        name=container_name(environment),
-        env={
-            "TZ": environment.config.timezone,
-            # Odoo closes its idle connections when this is reached and hands them back to
-            # the pooler: at ten minutes, a quiet environment held its place all morning.
-            "ODOO_DB_MAX_IDLE_TIMEOUT": "300",
-        },
-        command=build_cmd(),
-        labels=labels,
-        volumes=volumes,
-        network=DOOSERVICE_NETWORK_NAME,
-        healthcheck=Healthcheck(
-            test=["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"],
-            interval_seconds=10,
-            timeout_seconds=5,
-            retries=5,
-            start_period_seconds=30,
-        ),
-        restart_policy=RestartPolicy.UNLESS_STOPPED,
-        mem_limit=limits.memory(total_workers),
-        memswap_limit=limits.memswap(total_workers),
-        cpu_shares=limits.cpu_shares(total_workers),
-    )
+        total_workers = environment.config.base_workers + environment.config.extra_workers
+        limits = OdooResourceLimits
+        return ContainerSpec(
+            image=image or f"{ODOO_IMAGE}:{environment.odoo_version}",
+            name=OdooContainer.container_name(environment),
+            env={
+                "TZ": environment.config.timezone,
+                # Odoo closes its idle connections when this is reached and hands them back to
+                # the pooler: at ten minutes, a quiet environment held its place all morning.
+                "ODOO_DB_MAX_IDLE_TIMEOUT": "300",
+            },
+            command=OdooContainer.build_cmd(),
+            labels=labels,
+            volumes=volumes,
+            network=DOOSERVICE_NETWORK_NAME,
+            healthcheck=Healthcheck(
+                test=["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"],
+                interval_seconds=10,
+                timeout_seconds=5,
+                retries=5,
+                start_period_seconds=30,
+            ),
+            restart_policy=RestartPolicy.UNLESS_STOPPED,
+            mem_limit=limits.memory(total_workers),
+            memswap_limit=limits.memswap(total_workers),
+            cpu_shares=limits.cpu_shares(total_workers),
+        )
 
+    @staticmethod
+    def build_cmd() -> list[str]:
+        return ["odoo", "-c", ODOO_CONFIG_FILE]
 
-def build_cmd() -> list[str]:
-    return ["odoo", "-c", ODOO_CONFIG_FILE]
+    @staticmethod
+    def where_the_database_is(environment: Environment) -> list[str]:
+        """Where everything run for an environment reaches its database.
 
+        Through the same door the environment itself uses: the pooler. Dumping and restoring
+        went straight to PostgreSQL with the host written by hand, and on a server whose
+        `max_connections` is deliberately low because the pooler shares them out, that means
+        asking for a raw connection the pooler already holds. A deployment's safety backup
+        died with "remaining connection slots are reserved for roles with the SUPERUSER
+        attribute", which is what PostgreSQL says when it runs out.
+        """
+        config = environment.config
+        return [f"--db_host={config.pg_db_host}", f"--db_port={config.pg_db_port}"]
 
-def where_the_database_is(environment: Environment) -> list[str]:
-    """Where everything run for an environment reaches its database.
+    @staticmethod
+    def build_dump_cmd(environment: Environment, container_path: str, *, with_filestore: bool = True) -> list[str]:
+        config = environment.config
+        cmd = [
+            "odoo",
+            "db",
+            *OdooContainer.where_the_database_is(environment),
+            f"--db_user={config.pg_db_user}",
+            f"--db_password={config.pg_db_password}",
+            f"--data-dir={ODOO_DATA_DIR}",
+            "dump",
+            config.pg_db_name,
+            container_path,
+            "--format",
+            "zip",
+        ]
+        if not with_filestore:
+            cmd.append("--no-filestore")
+        return cmd
 
-    Through the same door the environment itself uses: the pooler. Dumping and restoring
-    went straight to PostgreSQL with the host written by hand, and on a server whose
-    `max_connections` is deliberately low because the pooler shares them out, that means
-    asking for a raw connection the pooler already holds. A deployment's safety backup
-    died with "remaining connection slots are reserved for roles with the SUPERUSER
-    attribute", which is what PostgreSQL says when it runs out.
-    """
-    config = environment.config
-    return [f"--db_host={config.pg_db_host}", f"--db_port={config.pg_db_port}"]
+    @staticmethod
+    def build_load_cmd(
+        environment: Environment,
+        container_path: str,
+        *,
+        neutralize: bool = False,
+        addons_paths: list[str] | None = None,
+    ) -> list[str]:
+        """Load a dump, optionally neutralizing it on the way in.
 
+        `--addons-path` is a global option and has to sit before the `db` subcommand: the
+        subcommand's own parser rejects it as an unrecognized argument. Without it the
+        restore neutralizes only the built-in modules, because this command never reads an
+        `odoo.conf` and so has no other way to learn where the custom addons are.
+        """
+        config = environment.config
+        cmd = ["odoo"]
+        if neutralize and addons_paths:
+            cmd.append(OdooContainer.build_addons_path_option(addons_paths))
+        cmd += [
+            "db",
+            *OdooContainer.where_the_database_is(environment),
+            f"--db_user={config.pg_db_user}",
+            f"--db_password={config.pg_db_password}",
+            f"--data-dir={ODOO_DATA_DIR}",
+            "load",
+            "--force",
+        ]
+        if neutralize:
+            cmd.append("--neutralize")
+        cmd += [config.pg_db_name, container_path]
+        return cmd
 
-def build_dump_cmd(environment: Environment, container_path: str, *, with_filestore: bool = True) -> list[str]:
-    config = environment.config
-    cmd = [
-        "odoo",
-        "db",
-        *where_the_database_is(environment),
-        f"--db_user={config.pg_db_user}",
-        f"--db_password={config.pg_db_password}",
-        f"--data-dir={ODOO_DATA_DIR}",
-        "dump",
-        config.pg_db_name,
-        container_path,
-        "--format",
-        "zip",
-    ]
-    if not with_filestore:
-        cmd.append("--no-filestore")
-    return cmd
+    @staticmethod
+    def keeping_the_filestore(environment: Environment, load_command: list[str]) -> list[str]:
+        """A load that leaves the environment's filestore where it was.
 
+        `load --force` deletes the filestore along with the database; a dump made without
+        one has nothing to put back. The filestore is moved aside first and returned after
+        the load, whether the load worked or not.
+        """
+        filestore = f"{ODOO_DATA_DIR}/filestore/{environment.config.pg_db_name}"
+        kept = f"{filestore}.kept"
+        script = (
+            f"set -u; fs={shlex.quote(filestore)}; kept={shlex.quote(kept)}; "
+            'if [ -d "$fs" ]; then rm -rf "$kept"; mv "$fs" "$kept"; fi; '
+            f"{shlex.join(load_command)}; status=$?; "
+            'if [ -d "$kept" ]; then rm -rf "$fs"; mv "$kept" "$fs"; fi; '
+            "exit $status"
+        )
+        return ["sh", "-c", script]
 
-def build_load_cmd(
-    environment: Environment,
-    container_path: str,
-    *,
-    neutralize: bool = False,
-    addons_paths: list[str] | None = None,
-) -> list[str]:
-    """Load a dump, optionally neutralizing it on the way in.
+    @staticmethod
+    def build_addons_path_option(addons_paths: list[str]) -> str:
+        return f"--addons-path={','.join([ODOO_BUILTIN_ADDONS, *addons_paths])}"
 
-    `--addons-path` is a global option and has to sit before the `db` subcommand: the
-    subcommand's own parser rejects it as an unrecognized argument. Without it the
-    restore neutralizes only the built-in modules, because this command never reads an
-    `odoo.conf` and so has no other way to learn where the custom addons are.
-    """
-    config = environment.config
-    cmd = ["odoo"]
-    if neutralize and addons_paths:
-        cmd.append(build_addons_path_option(addons_paths))
-    cmd += [
-        "db",
-        *where_the_database_is(environment),
-        f"--db_user={config.pg_db_user}",
-        f"--db_password={config.pg_db_password}",
-        f"--data-dir={ODOO_DATA_DIR}",
-        "load",
-        "--force",
-    ]
-    if neutralize:
-        cmd.append("--neutralize")
-    cmd += [config.pg_db_name, container_path]
-    return cmd
+    @staticmethod
+    def build_db_neutralize_cmd(environment: Environment, addons_paths: list[str] | None = None) -> list[str]:
+        """Neutralize a database, telling Odoo where every module lives.
 
+        Odoo applies a module's `neutralize.sql` only if it can find that module on disk,
+        and it drops any entry of `addons_path` that is not a real directory without
+        failing. Relying on the mounted `odoo.conf` alone was therefore silent: it named
+        the custom addons, the ephemeral container did not mount them, and neutralization
+        covered the built-in modules only.
+        """
+        cmd = ["odoo"]
+        if addons_paths:
+            cmd.append(OdooContainer.build_addons_path_option(addons_paths))
+        cmd += [
+            "neutralize",
+            "-c",
+            ODOO_CONFIG_FILE,
+            "-d",
+            environment.config.pg_db_name,
+        ]
+        return cmd
 
-def keeping_the_filestore(environment: Environment, load_command: list[str]) -> list[str]:
-    """A load that leaves the environment's filestore where it was.
-
-    `load --force` deletes the filestore along with the database; a dump made without
-    one has nothing to put back. The filestore is moved aside first and returned after
-    the load, whether the load worked or not.
-    """
-    filestore = f"{ODOO_DATA_DIR}/filestore/{environment.config.pg_db_name}"
-    kept = f"{filestore}.kept"
-    script = (
-        f"set -u; fs={shlex.quote(filestore)}; kept={shlex.quote(kept)}; "
-        'if [ -d "$fs" ]; then rm -rf "$kept"; mv "$fs" "$kept"; fi; '
-        f"{shlex.join(load_command)}; status=$?; "
-        'if [ -d "$kept" ]; then rm -rf "$fs"; mv "$kept" "$fs"; fi; '
-        "exit $status"
-    )
-    return ["sh", "-c", script]
-
-
-def build_addons_path_option(addons_paths: list[str]) -> str:
-    return f"--addons-path={','.join([ODOO_BUILTIN_ADDONS, *addons_paths])}"
-
-
-def build_db_neutralize_cmd(environment: Environment, addons_paths: list[str] | None = None) -> list[str]:
-    """Neutralize a database, telling Odoo where every module lives.
-
-    Odoo applies a module's `neutralize.sql` only if it can find that module on disk,
-    and it drops any entry of `addons_path` that is not a real directory without
-    failing. Relying on the mounted `odoo.conf` alone was therefore silent: it named
-    the custom addons, the ephemeral container did not mount them, and neutralization
-    covered the built-in modules only.
-    """
-    cmd = ["odoo"]
-    if addons_paths:
-        cmd.append(build_addons_path_option(addons_paths))
-    cmd += [
-        "neutralize",
-        "-c",
-        ODOO_CONFIG_FILE,
-        "-d",
-        environment.config.pg_db_name,
-    ]
-    return cmd
-
-
-def build_db_init_command(environment: Environment) -> list[str]:
-    config = environment.config
-    return [
-        "odoo",
-        "db",
-        *where_the_database_is(environment),
-        f"--db_user={config.pg_db_user}",
-        f"--db_password={config.pg_db_password}",
-        "init",
-        config.pg_db_name,
-        f"--username={config.admin_email or 'admin'}",
-        f"--password={config.admin_password or 'admin'}",
-        f"--language={config.language}",
-    ]
+    @staticmethod
+    def build_db_init_command(environment: Environment) -> list[str]:
+        config = environment.config
+        return [
+            "odoo",
+            "db",
+            *OdooContainer.where_the_database_is(environment),
+            f"--db_user={config.pg_db_user}",
+            f"--db_password={config.pg_db_password}",
+            "init",
+            config.pg_db_name,
+            f"--username={config.admin_email or 'admin'}",
+            f"--password={config.admin_password or 'admin'}",
+            f"--language={config.language}",
+        ]

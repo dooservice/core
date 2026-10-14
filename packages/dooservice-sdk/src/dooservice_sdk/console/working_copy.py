@@ -28,7 +28,6 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-import re
 import shutil
 import stat
 
@@ -38,20 +37,11 @@ from dulwich.config import ConfigFile
 
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_UID
 
+from .git_config_rules import GitConfigRules
 from .pool_link import PoolLink
 
 log = logging.getLogger(__name__)
 
-SAFE_URL = re.compile(r"^(git@[\w.-]+:|ssh://|https://)[^\s]+$")
-SAFE_FETCH = re.compile(r"^\+?refs/heads/[^:\s]+:refs/remotes/origin/[^\s]+$")
-KEPT_KEYS = re.compile(
-    r"^(core\.(repositoryformatversion|filemode|logallrefupdates|ignorecase|precomposeunicode)"
-    r"|branch\.[^\s]+\.(remote|merge)"
-    r"|submodule\.[^\s]+\.(url|active)"
-    r"|remote\.origin\.(url|fetch)"
-    r"|gitd\.(url|pool|branch)"
-    r"|user\.(name|email))$"
-)
 QUARANTINE = ".git-untrusted"
 SHARED_BITS = stat.S_ISUID | stat.S_ISGID | stat.S_IWGRP | stat.S_IWOTH
 DEFAULT_FETCH = "+refs/heads/*:refs/remotes/origin/*"
@@ -235,16 +225,16 @@ class WorkingCopyGuard:
         ]
 
     def worth_keeping(self, name: str, value: str, remote_url: str | None) -> bool:
-        if not KEPT_KEYS.match(name) or "\n" in value:
+        if not GitConfigRules.kept(name) or "\n" in value:
             return False
         if name in ("gitd.url", "gitd.pool"):
             return False
         if name == "gitd.history":
             return value in ("full", "tips")
         pool_url = value.startswith("file://") and self.is_pool(Path(value.removeprefix("file://")))
-        if name.endswith(".url") and not SAFE_URL.match(value) and not pool_url:
+        if name.endswith(".url") and not GitConfigRules.safe_url(value) and not pool_url:
             return False
-        if name == "remote.origin.fetch" and not SAFE_FETCH.match(value):
+        if name == "remote.origin.fetch" and not GitConfigRules.safe_fetch(value):
             return False
         return not (name == "remote.origin.url" and remote_url is not None)
 

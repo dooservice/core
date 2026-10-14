@@ -1,17 +1,17 @@
-"""Un contenedor no aprende montajes nuevos: hay que rehacerlo.
+"""A container does not learn new mounts: it has to be made again.
 
-Los entornos creados antes de que los addons vivieran en dos directorios siguen sin ver
-ninguno de los dos, y desde fuera parece un problema de permisos o de clonado: los
-ficheros están en el servidor, escritos donde toca, y Odoo no los carga. La migración que
-se prueba aquí rehace esos contenedores, y nada más que eso — ni borra directorios ni se
-lleva por delante el volumen con los datos, que es lo único irrecuperable.
+Environments created before the addons lived in two folders still see neither, and from
+outside it looks like a permissions or a cloning problem: the files are on the server,
+written where they belong, and Odoo does not load them. The migration tested here
+remakes those containers and nothing more — it deletes no folder and does not take the
+data volume with it, the one thing that cannot be recovered.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
 import uuid
 
 import pytest
@@ -28,17 +28,17 @@ from dooservice_models import (
 )
 from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
 from dooservice_sdk.environments import service as service_module
-from dooservice_sdk.environments.odoo_conf import read_addons_path
+from dooservice_sdk.environments.odoo_conf import OdooConf
 from dooservice_sdk.environments.service import EnvironmentService
 
 from .offline_docker import OfflineDocker
 
-VIEJO = "container-viejo"
+OLD = "container-old"
 #: Where the platform once checked out what it added beside the repository.
 EXTRA_ADDONS = "/mnt/extra-addons"
 
 
-class DockerDoble(OfflineDocker):
+class MountingDocker(OfflineDocker):
     def __init__(self, mounts: dict[str, set[str]], state: ContainerState = ContainerState.RUNNING) -> None:
         super().__init__()
         self.mounts = mounts
@@ -65,39 +65,50 @@ class DockerDoble(OfflineDocker):
 
     async def create_container(self, spec: ContainerSpec) -> str:
         self.created += 1
-        return f"container-nuevo-{self.created}"
+        return f"container-new-{self.created}"
 
     async def start_container(self, container_id: str) -> None:
         self.started.append(container_id)
 
 
-def un_proyecto() -> Project:
-    ahora = datetime.now(UTC)
-    return Project(
-        id=uuid.uuid4(),
-        name="acme",
-        has_repository=True,
-        created_at=ahora,
-        updated_at=ahora,
-    )
+def a_project() -> Project:
+    now = datetime.now(UTC)
+    return Project(id=uuid.uuid4(), name="acme", has_repository=True, created_at=now, updated_at=now)
 
 
-def un_entorno(project_id: uuid.UUID, container_id: str = VIEJO) -> Environment:
+def an_environment(project_id: uuid.UUID, container_id: str = OLD) -> Environment:
     return Environment(
         id=uuid.uuid4(),
-        name="produccion",
+        name="production",
         project_id=project_id,
         mode=EnvironmentMode.PRODUCTION,
         container_id=container_id,
     )
 
 
+@dataclass
+class Server:
+    project: Project
+    environment: Environment
+    env_dir: Path
+    saved: list[tuple[uuid.UUID, str]]
+    projects_dir: Path
+
+    def service(self, docker: MountingDocker) -> EnvironmentService:
+        return EnvironmentService(
+            docker,
+            pgdog=PgDogConfig(docker, self.projects_dir / "pgdog"),
+            pg=PostgresProvisioning(docker),
+            projects_dir=self.projects_dir,
+        )
+
+
 @pytest.fixture
-def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    """Un servidor con un proyecto y un entorno, y la base de datos contestada en memoria."""
-    project = un_proyecto()
-    environment = un_entorno(project.id)
-    guardados: list[tuple[uuid.UUID, str]] = []
+def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Server:
+    """A server with one project and one environment, its database answered in memory."""
+    project = a_project()
+    environment = an_environment(project.id)
+    saved: list[tuple[uuid.UUID, str]] = []
 
     async def list_all() -> list[Environment]:
         return [environment]
@@ -109,7 +120,7 @@ def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         return ProxyConfig()
 
     async def update_container_id(environment_id: uuid.UUID, container_id: str) -> None:
-        guardados.append((environment_id, container_id))
+        saved.append((environment_id, container_id))
 
     monkeypatch.setattr(service_module.EnvironmentRepository, "list_all", staticmethod(list_all))
     monkeypatch.setattr(service_module.EnvironmentRepository, "update_container_id", staticmethod(update_container_id))
@@ -117,102 +128,87 @@ def montado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(service_module.ProxyConfigRepository, "get_or_default", staticmethod(get_or_default))
 
     env_dir = tmp_path / project.name / environment.name
-    (env_dir / "addons" / "ventas").mkdir(parents=True)
-    (env_dir / "addons" / "ventas" / "__manifest__.py").write_text("{}")
-
-    def servicio(docker: DockerDoble) -> EnvironmentService:
-        return EnvironmentService(
-            docker,
-            pgdog=PgDogConfig(docker, tmp_path / "pgdog"),
-            pg=PostgresProvisioning(docker),
-            projects_dir=tmp_path,
-        )
-
-    return SimpleNamespace(
-        project=project,
-        environment=environment,
-        env_dir=env_dir,
-        guardados=guardados,
-        servicio=servicio,
-    )
+    (env_dir / "addons" / "sales").mkdir(parents=True)
+    (env_dir / "addons" / "sales" / "__manifest__.py").write_text("{}")
+    return Server(project=project, environment=environment, env_dir=env_dir, saved=saved, projects_dir=tmp_path)
 
 
-async def test_recrea_el_contenedor_al_que_le_falta_el_montaje(montado) -> None:
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo"}})
+async def test_the_container_missing_the_mount_is_remade(server: Server) -> None:
+    docker = MountingDocker({OLD: {"/var/lib/odoo"}})
 
-    remontados = await montado.servicio(docker).remount_addons()
+    remounted = await server.service(docker).remount_addons()
 
-    assert [(line.environment, line.outcome) for line in remontados] == [("produccion", "rebuilt")]
-    assert docker.stopped == [VIEJO]
+    assert [(line.environment, line.outcome) for line in remounted] == [("production", "rebuilt")]
+    assert docker.stopped == [OLD]
     assert docker.created == 1
-    assert docker.started == ["container-nuevo-1"]
-    assert montado.guardados == [(montado.environment.id, "container-nuevo-1")]
+    assert docker.started == ["container-new-1"]
+    assert server.saved == [(server.environment.id, "container-new-1")]
 
 
-async def test_no_se_lleva_el_volumen_de_datos(montado) -> None:
-    """Lo único que no se puede rehacer es la base de datos del entorno."""
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo"}})
+async def test_the_data_volume_stays(server: Server) -> None:
+    """The one thing that cannot be remade is the environment's database."""
+    docker = MountingDocker({OLD: {"/var/lib/odoo"}})
 
-    await montado.servicio(docker).remount_addons()
+    await server.service(docker).remount_addons()
 
-    assert docker.removed == [(VIEJO, False)]
+    assert docker.removed == [(OLD, False)]
 
 
-async def test_no_toca_el_que_ya_esta_bien(montado) -> None:
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo", ODOO_ADDONS_DIR}})
+async def test_one_already_mounted_is_left_alone(server: Server) -> None:
+    docker = MountingDocker({OLD: {"/var/lib/odoo", ODOO_ADDONS_DIR}})
 
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
+    assert [line.outcome for line in await server.service(docker).remount_addons()] == ["already mounted"]
     assert docker.stopped == []
     assert docker.created == 0
 
 
-async def test_recrea_al_que_solo_montaba_el_repositorio(montado) -> None:
-    """El reparto anterior: un solo árbol, el del cliente, colgado de extra-addons."""
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo", EXTRA_ADDONS}})
+async def test_one_that_only_mounted_the_repository_is_remade(server: Server) -> None:
+    """The earlier layout: one tree, the customer's, hung from extra-addons."""
+    docker = MountingDocker({OLD: {"/var/lib/odoo", EXTRA_ADDONS}})
 
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["rebuilt"]
-
-
-async def test_un_proyecto_sin_repositorio_no_necesita_montajes(montado) -> None:
-    montado.project.has_repository = False
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo"}})
-
-    assert [line.outcome for line in await montado.servicio(docker).remount_addons()] == ["already mounted"]
+    assert [line.outcome for line in await server.service(docker).remount_addons()] == ["rebuilt"]
 
 
-async def test_un_entorno_parado_se_queda_parado(montado) -> None:
-    docker = DockerDoble({VIEJO: {"/var/lib/odoo"}}, state=ContainerState.EXITED)
+async def test_a_project_without_a_repository_needs_no_mounts(server: Server) -> None:
+    server.project.has_repository = False
+    docker = MountingDocker({OLD: {"/var/lib/odoo"}})
 
-    await montado.servicio(docker).remount_addons()
+    assert [line.outcome for line in await server.service(docker).remount_addons()] == ["already mounted"]
+
+
+async def test_a_stopped_environment_stays_stopped(server: Server) -> None:
+    docker = MountingDocker({OLD: {"/var/lib/odoo"}}, state=ContainerState.EXITED)
+
+    await server.service(docker).remount_addons()
 
     assert docker.created == 1
     assert docker.started == []
 
 
-async def test_reapunta_el_addons_path_a_lo_que_hay_en_disco(montado) -> None:
-    """El conf viejo nombra rutas que ya no existen; el nuevo, las que sí."""
-    conf = montado.env_dir / "config" / "odoo.conf"
+async def test_the_addons_path_points_at_what_is_on_disk(server: Server) -> None:
+    """The old conf names paths that no longer exist; the new one names those that do."""
+    conf = server.env_dir / "config" / "odoo.conf"
     conf.parent.mkdir(parents=True, exist_ok=True)
-    conf.write_text("[options]\naddons_path = /mnt/addons-antiguos\n")
+    conf.write_text("[options]\naddons_path = /mnt/old-addons\n")
 
-    await montado.servicio(DockerDoble({VIEJO: {"/var/lib/odoo"}})).remount_addons()
+    await server.service(MountingDocker({OLD: {"/var/lib/odoo"}})).remount_addons()
 
-    assert read_addons_path(conf) == [ODOO_ADDONS_DIR]
-
-
-async def test_un_contenedor_rehecho_por_fuera_se_encuentra_por_su_nombre(montado) -> None:
-    """La fila se quedó con un identificador que ya no existe, que es como un entorno
-    acaba pareciendo que no tiene contenedor."""
-    nombre = f"odoo_{montado.environment.id.hex}"
-    docker = DockerDoble({nombre: {"/var/lib/odoo", EXTRA_ADDONS}})
-
-    informe = await montado.servicio(docker).remount_addons()
-
-    assert [line.outcome for line in informe] == ["rebuilt"]
-    assert docker.stopped == [nombre]
+    assert OdooConf.read_addons_path(conf) == [ODOO_ADDONS_DIR]
 
 
-async def test_un_entorno_sin_contenedor_se_dice(montado) -> None:
-    informe = await montado.servicio(DockerDoble({})).remount_addons()
+async def test_a_container_remade_from_outside_is_found_by_its_name(server: Server) -> None:
+    """The row kept an id that no longer exists, which is how an environment ends up
+    looking as if it had no container."""
+    name = f"odoo_{server.environment.id.hex}"
+    docker = MountingDocker({name: {"/var/lib/odoo", EXTRA_ADDONS}})
 
-    assert [line.outcome for line in informe] == ["no container"]
+    report = await server.service(docker).remount_addons()
+
+    assert [line.outcome for line in report] == ["rebuilt"]
+    assert docker.stopped == [name]
+
+
+async def test_an_environment_without_a_container_says_so(server: Server) -> None:
+    report = await server.service(MountingDocker({})).remount_addons()
+
+    assert [line.outcome for line in report] == ["no container"]

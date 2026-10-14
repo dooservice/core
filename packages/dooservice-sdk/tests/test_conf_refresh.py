@@ -11,8 +11,9 @@ import pytest
 
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode
 from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
-from dooservice_sdk.environments import conf_refresh, odoo_conf
+from dooservice_sdk.environments import conf_refresh
 from dooservice_sdk.environments.conf_refresh import ConfRefresh
+from dooservice_sdk.environments.odoo_conf import OdooConf
 from dooservice_sdk.environments.service import EnvironmentService
 
 from .offline_docker import OfflineDocker
@@ -88,7 +89,7 @@ async def test_production_takes_the_new_conf_without_a_restart(server: Server) -
 async def test_a_conf_already_current_is_left_alone(server: Server) -> None:
     env = environment(EnvironmentMode.DEVELOPMENT)
     path = stale_conf(server, env)
-    path.write_text(odoo_conf.render(env, [], 10))
+    path.write_text(OdooConf.render(env, [], 10))
 
     assert not await ConfRefresh(server.service, 10).refresh(env)
     assert server.restarted == []

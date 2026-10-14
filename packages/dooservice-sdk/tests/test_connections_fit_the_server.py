@@ -1,15 +1,15 @@
-"""Las conexiones que la plataforma puede pedir tienen que caber en las que hay.
+"""The connections the platform can ask for have to fit in the ones there are.
 
-Un pooler en modo sesión no multiplexa: cada conexión de cliente ocupa una del servidor
-mientras dure. Los pools declarados sumaban cuatro veces `max_connections`, así que el
-servidor se llenaba de conexiones ociosas y el siguiente que pedía una —instalar un
-módulo, una copia de seguridad— recibía `FATAL 53300` y Odoo lo traducía a un error de
-red en la pantalla del cliente.
+A pooler in session mode does not multiplex: each client connection holds one of the
+server's for as long as it lasts. The declared pools added up to four times
+`max_connections`, so the server filled with idle connections and the next one to ask
+—installing a module, a backup— got `FATAL 53300`, which Odoo turned into a network error
+on the customer's screen.
 
-Y hay dos conexiones por entorno que no se pueden reciclar: la del bus de websockets
-—`LISTEN imbus`, sobre la base `postgres`— y la de cada worker de cron. Están ociosas
-durante horas porque su trabajo es esperar, y cerrarlas por antigüedad apaga los avisos
-sin que nada lo diga.
+And two connections per environment cannot be recycled: the websocket bus's —`LISTEN
+imbus`, on the `postgres` database— and each cron worker's. They sit idle for hours
+because their job is to wait, and closing them for their age silences notifications
+without anything saying so.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from dooservice_models import Environment, EnvironmentMode
 from dooservice_sdk.bootstrap.pgdog import PgDogConfig
 from dooservice_sdk.config import PgDogSettings, PostgresSettings
 from dooservice_sdk.environments import odoo_conf
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 #: What fits today on one of our servers, with room for the next one.
 ENVIRONMENTS = 23
@@ -55,7 +56,7 @@ def test_every_environment_fits_in_the_server_they_share() -> None:
 
 
 def test_the_bus_and_the_cron_are_not_recycled() -> None:
-    """Una hora de `server_lifetime` los tumbaba una vez por hora, cada hora."""
+    """An hour of `server_lifetime` brought them down once an hour, every hour."""
     settings = PgDogSettings()
 
     assert timedelta(milliseconds=settings.server_lifetime) >= timedelta(days=1)
@@ -65,13 +66,13 @@ def test_the_bus_and_the_cron_are_not_recycled() -> None:
 
 def test_an_environment_says_how_many_cron_threads_it_wants() -> None:
     """Sin decirlo son dos, y cada uno retiene su escucha mientras viva el contenedor."""
-    written = odoo_conf.render(an_environment(), addons_paths=[])
+    written = OdooConf.render(an_environment(), addons_paths=[])
 
     assert "max_cron_threads = 1" in written
 
 
 def test_the_websocket_process_has_its_own_connections() -> None:
-    written = odoo_conf.render(an_environment(), addons_paths=[])
+    written = OdooConf.render(an_environment(), addons_paths=[])
 
     assert f"db_maxconn_gevent = {odoo_conf.GEVENT_CONNECTIONS}" in written
     assert "websocket_keep_alive_timeout = 3600" in written

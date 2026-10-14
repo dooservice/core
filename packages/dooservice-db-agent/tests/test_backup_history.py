@@ -11,16 +11,16 @@ import uuid
 
 import pytest
 
-from dooservice_db_agent.db import close_db, init_db
+from dooservice_db_agent.db import AgentDatabase
 from dooservice_db_agent.repositories import BackupRepository
 from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, StorageType
 
 
 @pytest.fixture
 async def db():
-    await init_db("sqlite://:memory:")
+    await AgentDatabase.init_db("sqlite://:memory:")
     yield
-    await close_db()
+    await AgentDatabase.close_db()
 
 
 def a_backup(environment_id: uuid.UUID, status: BackupStatus) -> Backup:

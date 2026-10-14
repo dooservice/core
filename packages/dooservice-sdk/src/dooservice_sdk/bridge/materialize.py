@@ -22,14 +22,18 @@ RUNTIME_FILES = ("payload.py", "verbs.py")
 RUNTIME_PACKAGE = "dooservice_sdk.bridge.runtime"
 
 
-def materialize(target: Path) -> str:
-    """Write the runtime into `target` and return it, ready to be mounted read only."""
-    target.mkdir(parents=True, exist_ok=True)
-    source = resources.files(RUNTIME_PACKAGE)
-    for name in RUNTIME_FILES:
-        wanted = (source / name).read_text()
-        destination = target / name
-        if not destination.exists() or destination.read_text() != wanted:
-            destination.write_text(wanted)
-            destination.chmod(0o644)
-    return str(target)
+class BridgeRuntime:
+    """The program a bridge runs, written where its container mounts it."""
+
+    @staticmethod
+    def materialize(target: Path) -> str:
+        """Write the runtime into `target` and return it, ready to be mounted read only."""
+        target.mkdir(parents=True, exist_ok=True)
+        source = resources.files(RUNTIME_PACKAGE)
+        for name in RUNTIME_FILES:
+            wanted = (source / name).read_text()
+            destination = target / name
+            if not destination.exists() or destination.read_text() != wanted:
+                destination.write_text(wanted)
+                destination.chmod(0o644)
+        return str(target)

@@ -6,7 +6,7 @@ from ...gitmodules import GitModules
 from ...repo import Repo
 from ..layout import Layout
 from .credentials import KEYS_ONLY, GitdCredentials, Reading
-from .fetch import pending_of
+from .fetch import PendingSubmodules
 from .workspaces import GitdWorkspaces
 
 
@@ -25,7 +25,7 @@ class GitdSubmodules:
             only.https if only else "",
             self.credentials.of_project(project_name, reading),
         )
-        return pending_of(result.pending_submodules)
+        return PendingSubmodules.pending_of(result.pending_submodules)
 
     async def describe(self, project_name: str, env_name: str) -> list[dict]:
         """What each submodule is on disk right now, without the network.

@@ -12,11 +12,11 @@ from pathlib import Path
 
 from dooservice_models import BRIDGE_DIR
 from dooservice_sdk.bridge import BridgeMode, BridgeSession, BridgeSpec
-from dooservice_sdk.bridge.materialize import RUNTIME_FILES, materialize
+from dooservice_sdk.bridge.materialize import RUNTIME_FILES, BridgeRuntime
 
 
 def test_the_runtime_is_written_where_it_was_asked_for(tmp_path: Path) -> None:
-    written = materialize(tmp_path / "bridge")
+    written = BridgeRuntime.materialize(tmp_path / "bridge")
 
     assert sorted(file.name for file in Path(written).iterdir()) == sorted(RUNTIME_FILES)
     assert "Command.parse().serve()" in (Path(written) / "payload.py").read_text()
@@ -25,16 +25,16 @@ def test_the_runtime_is_written_where_it_was_asked_for(tmp_path: Path) -> None:
 def test_writing_it_again_over_an_older_copy_replaces_it(tmp_path: Path) -> None:
     """An upgraded agent has a new payload; the one on disk is from the version before."""
     target = tmp_path / "bridge"
-    materialize(target)
+    BridgeRuntime.materialize(target)
     (target / "payload.py").write_text("# what the previous agent left here\n")
 
-    materialize(target)
+    BridgeRuntime.materialize(target)
 
     assert "Command.parse().serve()" in (target / "payload.py").read_text()
 
 
 def test_a_bridge_mounts_the_directory_it_was_given(tmp_path: Path) -> None:
-    written = materialize(tmp_path / "bridge")
+    written = BridgeRuntime.materialize(tmp_path / "bridge")
     spec = BridgeSpec(
         image="odoo:19",
         database="db_1",

@@ -26,44 +26,6 @@ ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
 ODOO_CONFIG_FILE = "/etc/odoo/odoo.conf"
 
 
-def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str:
-    cfg = configparser.ConfigParser(interpolation=None)
-    options: dict[str, str] = {
-        "db_host": env.config.pg_db_host,
-        "db_port": str(env.config.pg_db_port),
-        "db_user": env.config.pg_db_user,
-        "db_password": env.config.pg_db_password,
-        "db_name": env.config.pg_db_name,
-        "list_db": "False",
-        "addons_path": ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
-        "limit_time_cpu": "600",
-        "limit_time_real": "600",
-        # Written even when it is Odoo's own default: without the line there are two, and
-        # each one holds its `LISTEN cron_trigger` for as long as the container lives.
-        "max_cron_threads": "1",
-        "limit_time_worker_cron": "1800",
-        "http_interface": "0.0.0.0",
-        "proxy_mode": "True",
-        "unaccent": "True",
-        "data_dir": ODOO_DATA_DIR,
-    }
-    total_workers = env.config.base_workers + env.config.extra_workers
-    options["db_maxconn"] = str(how_many_connections(total_workers, pool_size))
-    if total_workers >= 1:
-        options["workers"] = str(total_workers)
-        options["gevent_port"] = str(ODOO_GEVENT_PORT)
-        # There is one websocket process, it serves with gevent and it holds the bus's
-        # listen: it needs no extra connections per HTTP worker standing beside it.
-        options["db_maxconn_gevent"] = str(GEVENT_CONNECTIONS)
-        options["websocket_keep_alive_timeout"] = "3600"
-        options["websocket_rate_limit_burst"] = "10"
-        options["websocket_rate_limit_delay"] = "0.2"
-    cfg["options"] = options
-    out = StringIO()
-    cfg.write(out)
-    return out.getvalue()
-
-
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring
 #: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2
@@ -78,31 +40,73 @@ GEVENT_CONNECTIONS = 6
 CONNECTIONS_PER_PROCESS = 8
 
 
-def how_many_connections(workers: int, pool_size: int) -> int:
-    """How many connections each process of this Odoo may ask for.
+class OdooConf:
+    """An environment's odoo.conf, written and read back."""
 
-    Asking for more than the pooler can give does not get them: in session mode a client
-    connection holds a server one for as long as it lasts, so an Odoo whose `db_maxconn`
-    is above the pool size fills the pool by itself and shuts everything else out. A dump
-    waited its turn for the ten seconds of `checkout_timeout` and found it closed.
-    """
-    if pool_size <= 0:
-        return CONNECTIONS_PER_PROCESS
-    return max(4, min(CONNECTIONS_PER_PROCESS, pool_size - RESERVED_FOR_MAINTENANCE))
+    @staticmethod
+    def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str:
+        cfg = configparser.ConfigParser(interpolation=None)
+        options: dict[str, str] = {
+            "db_host": env.config.pg_db_host,
+            "db_port": str(env.config.pg_db_port),
+            "db_user": env.config.pg_db_user,
+            "db_password": env.config.pg_db_password,
+            "db_name": env.config.pg_db_name,
+            "list_db": "False",
+            "addons_path": ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
+            "limit_time_cpu": "600",
+            "limit_time_real": "600",
+            # Written even when it is Odoo's own default: without the line there are two, and
+            # each one holds its `LISTEN cron_trigger` for as long as the container lives.
+            "max_cron_threads": "1",
+            "limit_time_worker_cron": "1800",
+            "http_interface": "0.0.0.0",
+            "proxy_mode": "True",
+            "unaccent": "True",
+            "data_dir": ODOO_DATA_DIR,
+        }
+        total_workers = env.config.base_workers + env.config.extra_workers
+        options["db_maxconn"] = str(OdooConf.how_many_connections(total_workers, pool_size))
+        if total_workers >= 1:
+            options["workers"] = str(total_workers)
+            options["gevent_port"] = str(ODOO_GEVENT_PORT)
+            # There is one websocket process, it serves with gevent and it holds the bus's
+            # listen: it needs no extra connections per HTTP worker standing beside it.
+            options["db_maxconn_gevent"] = str(GEVENT_CONNECTIONS)
+            options["websocket_keep_alive_timeout"] = "3600"
+            options["websocket_rate_limit_burst"] = "10"
+            options["websocket_rate_limit_delay"] = "0.2"
+        cfg["options"] = options
+        out = StringIO()
+        cfg.write(out)
+        return out.getvalue()
 
+    @staticmethod
+    def how_many_connections(workers: int, pool_size: int) -> int:
+        """How many connections each process of this Odoo may ask for.
 
-def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(render(env, addons_paths, pool_size))
-    tmp.replace(path)
+        Asking for more than the pooler can give does not get them: in session mode a client
+        connection holds a server one for as long as it lasts, so an Odoo whose `db_maxconn`
+        is above the pool size fills the pool by itself and shuts everything else out. A dump
+        waited its turn for the ten seconds of `checkout_timeout` and found it closed.
+        """
+        if pool_size <= 0:
+            return CONNECTIONS_PER_PROCESS
+        return max(4, min(CONNECTIONS_PER_PROCESS, pool_size - RESERVED_FOR_MAINTENANCE))
 
+    @staticmethod
+    def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(OdooConf.render(env, addons_paths, pool_size))
+        tmp.replace(path)
 
-def read_addons_path(path: Path) -> list[str]:
-    if not path.exists():
-        return []
-    cfg = configparser.ConfigParser(interpolation=None)
-    cfg.read(path)
-    raw = cfg.get("options", "addons_path", fallback="")
-    items = [p.strip() for p in raw.split(",") if p.strip()]
-    return [p for p in items if p != ODOO_BUILTIN_ADDONS]
+    @staticmethod
+    def read_addons_path(path: Path) -> list[str]:
+        if not path.exists():
+            return []
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(path)
+        raw = cfg.get("options", "addons_path", fallback="")
+        items = [p.strip() for p in raw.split(",") if p.strip()]
+        return [p for p in items if p != ODOO_BUILTIN_ADDONS]

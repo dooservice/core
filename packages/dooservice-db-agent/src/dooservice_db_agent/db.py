@@ -63,12 +63,16 @@ class AgentSchema:
             await connections.close_all()
 
 
-async def init_db(db_url: str = "sqlite://agent.db") -> None:
-    """Migrated on the connection it is left open on, which is what keeps an in-memory one."""
-    await AgentSchema.baseline_if_needed(db_url)
-    await Tortoise.init(config=AgentSchema.config(db_url))
-    await migrate(config=AgentSchema.config(db_url))
+class AgentDatabase:
+    """Opening and closing the agent's own database."""
 
+    @staticmethod
+    async def init_db(db_url: str = "sqlite://agent.db") -> None:
+        """Migrated on the connection it is left open on, which is what keeps an in-memory one."""
+        await AgentSchema.baseline_if_needed(db_url)
+        await Tortoise.init(config=AgentSchema.config(db_url))
+        await migrate(config=AgentSchema.config(db_url))
 
-async def close_db() -> None:
-    await Tortoise.close_connections()
+    @staticmethod
+    async def close_db() -> None:
+        await Tortoise.close_connections()

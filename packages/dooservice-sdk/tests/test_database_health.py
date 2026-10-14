@@ -7,13 +7,13 @@ a module is not installed is a report that only works where it was not needed.
 
 from __future__ import annotations
 
-import re
-
 from dooservice_models import ExecResult
 from dooservice_sdk.health.checks import TOP_TABLES_SQL
 from dooservice_sdk.health.inspector import DatabaseHealth
 
 from .offline_docker import OfflineDocker
+
+SHARED_COLUMNS = frozenset({"relname", "oid", "n_live_tup", "relkind", "nspname"})
 
 
 class FakePostgres(OfflineDocker):
@@ -141,6 +141,7 @@ def test_every_column_in_the_join_names_its_table() -> None:
     every column in a join between two catalogues that share names carries its table.
     """
     selected = TOP_TABLES_SQL.split("FROM")[0]
-    bare = re.findall(r"(?<![.\w])(relname|oid|n_live_tup|relkind|nspname)\b", selected)
+    words = "".join(c if c.isalnum() or c in "_." else " " for c in selected).split()
+    bare = [word for word in words if word in SHARED_COLUMNS]
 
     assert bare == [], f"unqualified in a two-catalogue join: {bare}"

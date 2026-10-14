@@ -5,7 +5,7 @@ from __future__ import annotations
 import docker as docker_sdk
 from dooservice_git.checkout import Git
 
-from dooservice_db_agent import ProxyConfigRepository, close_db, init_db
+from dooservice_db_agent import AgentDatabase, ProxyConfigRepository
 from dooservice_docker import DockerClient
 
 from .backup import BackupService, OrchestratorStorage
@@ -145,7 +145,7 @@ class DooServiceSDK:
 
     async def open(self) -> None:
         self.agent_config.db_path.parent.mkdir(parents=True, exist_ok=True)
-        await init_db(f"sqlite://{self.agent_config.db_path}")
+        await AgentDatabase.init_db(f"sqlite://{self.agent_config.db_path}")
         docker = DockerClient(docker_sdk.from_env())
         docker.aliases = self.pins.document.aliases
         pgdog = PgDogConfig(
@@ -161,4 +161,4 @@ class DooServiceSDK:
     async def close(self) -> None:
         if self.open_services is not None:
             self.open_services.docker.close()
-        await close_db()
+        await AgentDatabase.close_db()

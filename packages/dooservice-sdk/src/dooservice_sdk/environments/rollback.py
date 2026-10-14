@@ -18,8 +18,8 @@ import shutil
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_models import Environment
 
-from ..paths import folder_within
-from . import odoo
+from ..paths import SafePaths
+from .odoo import OdooContainer
 from .service import EnvironmentService
 
 log = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ class EnvironmentRollback:
         service = self.environments
         config = environment.config
         steps = {
-            "container": lambda: service.docker.remove_container(odoo.container_name(environment), force=True),
+            "container": lambda: service.docker.remove_container(OdooContainer.container_name(environment), force=True),
             "volume": lambda: service.docker.remove_volume(f"odoo_data_{environment.id.hex}"),
             "pooler": lambda: service.pgdog.remove_database(config.pg_db_name, config.pg_db_user),
             "database": lambda: service.pg.deprovision_environment(config.pg_db_name, config.pg_db_user),
@@ -58,6 +58,6 @@ class EnvironmentRollback:
         if await EnvironmentRepository.exists_with_name(environment.project_id, environment.name):
             return
         project = await ProjectRepository.get_by_id(environment.project_id)
-        folder = folder_within(self.environments.projects_dir, project.name, environment.name)
+        folder = SafePaths.folder_within(self.environments.projects_dir, project.name, environment.name)
         if folder.exists():
             shutil.rmtree(folder)

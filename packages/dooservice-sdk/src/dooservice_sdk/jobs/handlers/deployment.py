@@ -15,8 +15,9 @@ from dooservice_models import (
     RuntimeState,
 )
 from dooservice_protocol import EnvRollbackArgs, QueryDeploymentsArgs
+from dooservice_sdk.environments.modules import ModuleScan
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
-from ...environments import modules as addons, odoo_conf
 from ...errors import RollbackRefusedError
 from ..context import JobContext
 
@@ -64,10 +65,10 @@ class EnvRollback:
                 await backend.fetch.checkout(project.name, env.name, deployment.commit_before, ctx.reading())
                 env.config = restored_config
                 env.commit = deployment.commit_before
-                odoo_conf.write(
+                OdooConf.write(
                     env_root / "config" / "odoo.conf",
                     env,
-                    addons.scan_environment(env_root),
+                    ModuleScan.scan_environment(env_root),
                     ctx.sdk.config.pgdog.default_pool_size,
                 )
                 await EnvironmentRepository.update_git(

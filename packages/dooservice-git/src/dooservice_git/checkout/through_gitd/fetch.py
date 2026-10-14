@@ -44,7 +44,7 @@ class GitdFetch:
             )
         except GitdFailure as failure:
             raise self.refusal.error(project_name, repo_url, failure) from failure
-        return Fetched(result.commit, pending_of(result.pending_submodules))
+        return Fetched(result.commit, PendingSubmodules.pending_of(result.pending_submodules))
 
     async def pull(self, project_name: str, env_name: str, branch: str = "", reading: Reading = KEYS_ONLY) -> Fetched:
         return await self.update(project_name, env_name, branch, reading, submodules=True)
@@ -64,7 +64,7 @@ class GitdFetch:
             )
         except GitdFailure as failure:
             raise self.refusal.error(project_name, failure.repository or str(path), failure) from failure
-        return Fetched(result.commit, pending_of(result.pending_submodules))
+        return Fetched(result.commit, PendingSubmodules.pending_of(result.pending_submodules))
 
     async def checkout(self, project_name: str, env_name: str, commit_sha: str, reading: Reading = KEYS_ONLY) -> None:
         path = self.layout.addons_dir(project_name, env_name)
@@ -76,6 +76,10 @@ class GitdFetch:
             raise
 
 
-def pending_of(pending: list) -> list[str]:
-    """The pending submodules as the job's result names them: by canonical address."""
-    return [named.https if (named := Repo.of(one.url)) else one.url for one in pending]
+class PendingSubmodules:
+    """The submodules a job could not bring in, as the result names them."""
+
+    @staticmethod
+    def pending_of(pending: list) -> list[str]:
+        """The pending submodules as the job's result names them: by canonical address."""
+        return [named.https if (named := Repo.of(one.url)) else one.url for one in pending]

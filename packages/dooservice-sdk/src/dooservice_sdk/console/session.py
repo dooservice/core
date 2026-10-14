@@ -17,7 +17,7 @@ import asyncio
 import logging
 import time
 
-from dooservice_transport import subjects
+from dooservice_transport.subjects import Subjects
 import msgspec
 from nats.aio.msg import Msg
 
@@ -97,8 +97,8 @@ class ConsoleSession:
     async def listen(self) -> None:
         """Subscribe before anything is announced, so no early keystroke is dropped."""
         self.subscriptions = [
-            await self.nc.subscribe(subjects.console_in(self.agent_id, self.session_id), cb=self.on_input),
-            await self.nc.subscribe(subjects.console_ctl(self.agent_id, self.session_id), cb=self.on_control),
+            await self.nc.subscribe(Subjects.console_in(self.agent_id, self.session_id), cb=self.on_input),
+            await self.nc.subscribe(Subjects.console_ctl(self.agent_id, self.session_id), cb=self.on_control),
         ]
 
     async def run(self) -> None:
@@ -230,13 +230,13 @@ class ConsoleSession:
 
     async def publish_output(self, offset: int, chunk: bytes) -> None:
         header = offset.to_bytes(CONSOLE_OFFSET_HEADER_BYTES, "big")
-        await self.nc.publish(subjects.console_out(self.agent_id, self.session_id), header + chunk)
+        await self.nc.publish(Subjects.console_out(self.agent_id, self.session_id), header + chunk)
 
     async def publish_ready(self) -> None:
         await self.publish_event(ConsoleEvent(type=ConsoleEventType.READY, cols=self.cols, rows=self.rows))
 
     async def publish_event(self, event: ConsoleEvent) -> None:
-        await self.nc.publish(subjects.console_evt(self.agent_id, self.session_id), msgspec.json.encode(event))
+        await self.nc.publish(Subjects.console_evt(self.agent_id, self.session_id), msgspec.json.encode(event))
 
     async def tear_down(self) -> None:
         """Stop listening, end the process, say how the session ended, then clean up.

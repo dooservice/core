@@ -12,8 +12,10 @@ from nats.aio.client import Client as NatsClient
 from nats.aio.msg import Msg
 import nats.js
 
-from . import credentials, subjects
-from .auth import auth_options
+from dooservice_transport.credentials import CredentialsFile
+from dooservice_transport.subjects import Subjects
+
+from .auth import AuthOptions
 from .inboxes import DurableSubscriber, Subscriber
 from .protocol.messages import (
     AgentHeartbeat,
@@ -60,7 +62,7 @@ class AgentTransport:
             options["inbox_prefix"] = self.inbox_prefix
         nc = await nats.connect(
             self.nats_url,
-            **auth_options(self.creds_path),
+            **AuthOptions.auth_options(self.creds_path),
             **options,
             reconnect_time_wait=2,
             max_reconnect_attempts=-1,
@@ -82,14 +84,14 @@ class AgentTransport:
         — not by whatever is on disk now.
         """
         document = Path(self.creds_path).read_text() if Path(self.creds_path).exists() else ""
-        self.connected_jwt = credentials.read_jwt(document) or ""
+        self.connected_jwt = CredentialsFile.read_jwt(document) or ""
 
     def can_serve_consoles(self) -> bool:
         """Whether this connection is allowed to carry terminal sessions."""
-        publish, subscribe = credentials.grants(self.connected_jwt)
+        publish, subscribe = CredentialsFile.grants(self.connected_jwt)
         return (
-            set(subjects.console_agent_outputs(self.agent_id)) <= publish
-            and set(subjects.console_agent_inputs(self.agent_id)) <= subscribe
+            set(Subjects.console_agent_outputs(self.agent_id)) <= publish
+            and set(Subjects.console_agent_inputs(self.agent_id)) <= subscribe
         )
 
     async def close(self) -> None:
@@ -144,28 +146,29 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
-        await stream.subscribe(subjects.job_inbox_agent(self.agent_id), durable=agent_consumer, cb=on_async_job)
-        await connection.subscribe(subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
+        await stream.subscribe(Subjects.job_inbox_agent(self.agent_id), durable=agent_consumer, cb=on_async_job)
+        await connection.subscribe(Subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
         log.info("Agent %s ready (region=%s)", self.agent_id, self.region or "-")
 
     async def report_progress(self, job_id: str, stage: str, pct: int) -> None:
         assert self.js is not None
         await self.js.publish(
-            subjects.job_progress(job_id, self.agent_id),
+            Subjects.job_progress(job_id, self.agent_id),
             msgspec.json.encode(JobProgress(job_id=job_id, stage=stage, pct=pct)),
         )
 
     async def report_completed(self, job_id: str, result: dict) -> None:
         assert self.js is not None
         await self.js.publish(
-            subjects.job_completed(job_id, self.agent_id),
+            Subjects.job_completed(job_id, self.agent_id),
             msgspec.json.encode(JobCompleted(job_id=job_id, result=result)),
         )
 
     async def report_failed(self, job_id: str, error: str) -> None:
         assert self.js is not None
         await self.js.publish(
-            subjects.job_failed(job_id, self.agent_id), msgspec.json.encode(JobFailed(job_id=job_id, error=error))
+            Subjects.job_failed(job_id, self.agent_id),
+            msgspec.json.encode(JobFailed(job_id=job_id, error=error)),
         )
 
     async def send_heartbeat(
@@ -190,7 +193,7 @@ class AgentTransport:
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
-            subjects.agent_heartbeat(self.agent_id),
+            Subjects.agent_heartbeat(self.agent_id),
             msgspec.json.encode(
                 AgentHeartbeat(
                     agent_id=self.agent_id,

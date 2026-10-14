@@ -9,8 +9,8 @@ repository, without publishing and with the database read only.
 
 from __future__ import annotations
 
-import re
 import socket
+from string import ascii_letters, ascii_lowercase, digits
 from uuid import UUID
 
 import msgspec
@@ -24,7 +24,7 @@ from ...console.control import Publish
 from ...console.history import ConversationHistory
 from ...console.production_access import ProductionAccess
 from ...console.read_role import ConsoleReadRole
-from ...environments import odoo_conf
+from ...environments.odoo_conf import OdooConf
 from ...errors import (
     ConsoleNotAllowedError,
     ConsolesUnavailableError,
@@ -34,8 +34,28 @@ from ...errors import (
 from ...sealing import Sealing
 from ..context import JobContext
 
-SESSION_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
-LANGUAGE = re.compile(r"^[a-z]{2,3}([_-][A-Za-z]{2})?$")
+SESSION_ID_CHARACTERS = frozenset(ascii_letters + digits + "-")
+SESSION_ID_MAX_LENGTH = 64
+LOWERCASE = frozenset(ascii_lowercase)
+LETTERS = frozenset(ascii_letters)
+
+
+class ConsoleNames:
+    """What a console request may call its session and the language it answers in."""
+
+    @staticmethod
+    def session_id(value: str) -> bool:
+        return 0 < len(value) <= SESSION_ID_MAX_LENGTH and set(value) <= SESSION_ID_CHARACTERS
+
+    @staticmethod
+    def language(value: str) -> bool:
+        """`es`, `pt`, `es-PE` or `pt_BR`."""
+        language, separator, region = value.replace("_", "-").partition("-")
+        return (
+            2 <= len(language) <= 3
+            and set(language) <= LOWERCASE
+            and (not separator or (len(region) == 2 and set(region) <= LETTERS))
+        )
 
 
 class ConsoleOpen:
@@ -43,7 +63,7 @@ class ConsoleOpen:
         if ctx.consoles is None:
             raise ConsolesUnavailableError()
         args = msgspec.convert(ctx.args, ConsoleOpenArgs)
-        if not SESSION_ID.match(args.session_id):
+        if not ConsoleNames.session_id(args.session_id):
             raise ConsoleNotAllowedError("the session id is not one this agent accepts")
         environment = await ctx.sdk.environments.get(UUID(args.environment_id))
         production = environment.mode == EnvironmentMode.PRODUCTION
@@ -59,7 +79,7 @@ class ConsoleOpen:
         if not ctx.consoles.operator_images().has(environment.odoo_version):
             raise OperatorImageMissingError(environment.odoo_version)
         workspace, remote_url = await self.workspace(ctx, environment)
-        workspace.language = args.language if LANGUAGE.match(args.language) else ""
+        workspace.language = args.language if ConsoleNames.language(args.language) else ""
         workspace.author_name = args.author_name.replace("\n", " ").strip()
         workspace.author_email = args.author_email.strip() if "@" in args.author_email else ""
         history = ConversationHistory(ctx.sdk.config.data_dir).of_person(args.environment_id, args.user_id)
@@ -113,7 +133,7 @@ class ConsoleOpen:
             database_password=environment.config.pg_db_password,
             database_host=environment.config.pg_db_host,
             database_port=environment.config.pg_db_port,
-            addons_path=odoo_conf.read_addons_path(env_root / "config" / "odoo.conf"),
+            addons_path=OdooConf.read_addons_path(env_root / "config" / "odoo.conf"),
             addons_dir=str(addons_dir) if has_repository else None,
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),

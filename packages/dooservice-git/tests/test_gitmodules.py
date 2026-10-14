@@ -1,8 +1,8 @@
-"""El `.gitmodules` de un cliente: lo que dice, y lo que se le escribe sin tocar el resto.
+"""A customer's `.gitmodules`: what it says, and what is written into it without touching the rest.
 
-Vive en el repositorio del cliente, asi que cada prueba de escritura comprueba tambien lo
-que NO cambio: sus comentarios, su orden y sus opciones. Un commit que reformatea un
-fichero ajeno es un commit que nadie pidio.
+It lives in the customer's repository, so every writing test also checks what did NOT
+change: its comments, its order and its options. A commit that reformats somebody else's
+file is a commit nobody asked for.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def test_declaring_one_leaves_everything_else_exactly_as_estaba() -> None:
 
 
 def test_declaring_a_path_that_is_already_there_changes_nothing() -> None:
-    """Declararlo dos veces es un fichero que git no lee, y manda el que ya estaba."""
+    """Declared twice it is a file git does not read, and the one already there wins."""
     again = GitModules.declaring(DECLARED, Submodule(path="addons/web", url="https://github.com/OCA/web"))
 
     assert again == DECLARED
@@ -83,7 +83,7 @@ def test_a_file_with_no_final_newline_does_not_glue_the_new_entry_to_the_last_li
 
 
 def test_removing_one_takes_its_whole_section_and_leaves_the_others() -> None:
-    """Dejar la cabecera sin sus lineas es un submodulo sin url, peor que no tenerlo."""
+    """Leaving the header without its lines is a submodule with no url, worse than none."""
     left = GitModules.without(DECLARED, "addons/web")
 
     assert [one.path for one in GitModules.read(left)] == ["addons/queue"]

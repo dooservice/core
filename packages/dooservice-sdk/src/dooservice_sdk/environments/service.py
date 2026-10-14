@@ -31,15 +31,18 @@ from dooservice_models import (
     RuntimeState,
 )
 from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX, PLATFORM_MIN_FREE_DISK_GB
+from dooservice_sdk.environments.modules import ModuleScan
+from dooservice_sdk.environments.odoo import OdooContainer
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from ..console.history import ConversationHistory
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError, NotEnoughDiskError
-from ..paths import folder_within
+from ..paths import SafePaths
 from ..platform.downloads import BYTES_PER_GB
 from ..platform.pins import ImagePins
-from . import modules as addons, odoo, odoo_conf
+from . import odoo
 
 log = logging.getLogger(__name__)
 
@@ -192,7 +195,7 @@ class EnvironmentService:
             raise NotEnoughDiskError(free_gb, PLATFORM_MIN_FREE_DISK_GB)
 
     async def initialize_database(self, environment: Environment, proxy_config: ProxyConfig) -> None:
-        spec = odoo.build_spec(
+        spec = OdooContainer.build_spec(
             environment,
             tls_enabled=proxy_config.tls.enabled,
             image=self.pins.odoo(environment.odoo_version),
@@ -200,7 +203,7 @@ class EnvironmentService:
         await self.make_room_for(spec.image)
         init_result = await self.docker.run_ephemeral(
             image=spec.image,
-            command=odoo.build_db_init_command(environment),
+            command=OdooContainer.build_db_init_command(environment),
             network=spec.network,
             volumes=spec.volumes,
         )
@@ -227,13 +230,13 @@ class EnvironmentService:
                 if project.has_repository:
                     addons_dir = env_root / "addons"
                     addons_dir.mkdir(parents=True, exist_ok=True)
-                odoo_conf.write(conf_path, environment, addons_paths=addons.scan_environment(env_root))
+                OdooConf.write(conf_path, environment, addons_paths=ModuleScan.scan_environment(env_root))
             except Exception:
                 log.warning("Could not write odoo.conf for env %s", environment.id, exc_info=True)
                 config_dir = None
                 addons_dir = None
 
-        spec = odoo.build_spec(
+        spec = OdooContainer.build_spec(
             environment,
             tls_enabled=proxy_config.tls.enabled,
             certificates_from_file=proxy_config.tls.from_file,
@@ -292,7 +295,7 @@ class EnvironmentService:
         """
         if environment.container_id and await self.docker.container_present(environment.container_id):
             return environment.container_id
-        name = odoo.container_name(environment)
+        name = OdooContainer.container_name(environment)
         return name if await self.docker.container_present(name) else ""
 
     async def missing_mounts(self, environment: Environment, mounts: set[str]) -> set[str]:
@@ -390,7 +393,7 @@ class EnvironmentService:
         container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
         dump_result = await self.docker.run_ephemeral(
             image=self.pins.odoo(source.odoo_version),
-            command=odoo.build_dump_cmd(source, container_path),
+            command=OdooContainer.build_dump_cmd(source, container_path),
             network=DOOSERVICE_NETWORK_NAME,
             volumes={
                 f"odoo_data_{source.id.hex}": ODOO_DATA_DIR,
@@ -421,7 +424,9 @@ class EnvironmentService:
 
         load_result = await self.docker.run_ephemeral(
             image=self.pins.odoo(target.odoo_version),
-            command=odoo.build_load_cmd(target, container_path, neutralize=neutralize, addons_paths=addons_paths),
+            command=OdooContainer.build_load_cmd(
+                target, container_path, neutralize=neutralize, addons_paths=addons_paths
+            ),
             network=DOOSERVICE_NETWORK_NAME,
             volumes=volumes,
         )
@@ -447,7 +452,7 @@ class EnvironmentService:
         addons_dir = env_dir / "addons"
         if not addons_dir.exists():
             return None, []
-        return addons_dir, addons.scan_environment(env_dir)
+        return addons_dir, ModuleScan.scan_environment(env_dir)
 
     async def odoo_volumes(self, environment: Environment) -> tuple[dict[str, str], list[str]]:
         """What a one-shot Odoo container needs to act on this environment as its server would.
@@ -475,7 +480,7 @@ class EnvironmentService:
 
         result = await self.docker.run_ephemeral(
             image=self.pins.odoo(environment.odoo_version),
-            command=odoo.build_db_neutralize_cmd(environment, addons_paths),
+            command=OdooContainer.build_db_neutralize_cmd(environment, addons_paths),
             network=DOOSERVICE_NETWORK_NAME,
             volumes=volumes,
         )
@@ -593,7 +598,7 @@ class EnvironmentService:
         await EnvironmentRepository.delete(env.id)
         if self.projects_dir is not None:
             project = await ProjectRepository.get_by_id(env.project_id)
-            env_dir = folder_within(self.projects_dir, project.name, env.name)
+            env_dir = SafePaths.folder_within(self.projects_dir, project.name, env.name)
             if env_dir.exists():
                 shutil.rmtree(env_dir)
             ConversationHistory(self.projects_dir.parent).forget_environment(env.id)

@@ -17,7 +17,7 @@ import base64
 import logging
 from pathlib import Path
 
-from dooservice_transport import credentials
+from dooservice_transport.credentials import CredentialsFile
 from dooservice_transport.sealed_backup import BackupOpener
 import httpx
 
@@ -63,7 +63,7 @@ class OrchestratorStorage:
 
     def credential(self) -> str:
         """The JWT half of this agent's identity. The seed never leaves the machine."""
-        return credentials.read_jwt(self.creds_path.read_text()) or ""
+        return CredentialsFile.read_jwt(self.creds_path.read_text()) or ""
 
     async def post(self, path: str, payload: dict, timeout: int) -> dict:
         async with httpx.AsyncClient(timeout=timeout) as client:

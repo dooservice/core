@@ -14,7 +14,7 @@ from pathlib import Path
 import shutil
 from uuid import UUID
 
-from dooservice_transport import subjects
+from dooservice_transport.subjects import Subjects
 import msgspec
 
 from dooservice_docker import DockerClient
@@ -117,7 +117,7 @@ class ConsoleManager:
 
         async def record(text: str) -> None:
             event = ConsoleEvent(type=ConsoleEventType.COMMAND, message=text)
-            await self.nc.publish(subjects.console_evt(self.agent_id, session_id), msgspec.json.encode(event))
+            await self.nc.publish(Subjects.console_evt(self.agent_id, session_id), msgspec.json.encode(event))
 
         return record
 

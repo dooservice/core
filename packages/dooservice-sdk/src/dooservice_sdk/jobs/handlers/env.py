@@ -17,9 +17,10 @@ from dooservice_protocol import (
     EnvStopArgs,
     WorkersUpdateArgs,
 )
+from dooservice_sdk.environments.modules import ModuleScan
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.cloning import ClonedBackup
-from ...environments import modules as addons, odoo_conf
 from ...environments.rollback import EnvironmentRollback
 from ...errors import RepositoryNotLinkedError
 from ..context import JobContext
@@ -71,10 +72,10 @@ class ProvisionSupport:
         result = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", ctx.reading())
         env.branch = branch
         env.commit = result.commit
-        odoo_conf.write(
+        OdooConf.write(
             env_root / "config" / "odoo.conf",
             env,
-            addons.scan_environment(env_root),
+            ModuleScan.scan_environment(env_root),
             ctx.sdk.config.pgdog.default_pool_size,
         )
         if env.container_id:
@@ -246,10 +247,10 @@ class EnvRebuild:
             backend = await ctx.sdk.git.backend()
             result = await backend.fetch.pull(project.name, env.name, env.branch or "", ctx.reading())
             env.commit = result.commit
-            odoo_conf.write(
+            OdooConf.write(
                 env_root / "config" / "odoo.conf",
                 env,
-                addons.scan_environment(env_root),
+                ModuleScan.scan_environment(env_root),
                 ctx.sdk.config.pgdog.default_pool_size,
             )
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
