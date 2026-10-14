@@ -25,6 +25,7 @@ from dooservice_models import (
     Backup,
 )
 
+from ..bootstrap.postgres import PostgresProvisioning
 from .service import BackupService
 
 ROOM_NEEDED = 3
@@ -83,7 +84,14 @@ class BackupVerification:
         return verdict
 
     async def load(self, work: Path, verdict: Verdict) -> None:
+        """Restore the dump into a database of its own, signed in over the network.
+
+        The one connection on the platform that uses the superuser's password, so the
+        role is given the configured password first: a server whose role was created
+        with another one failed every test with "password authentication failed".
+        """
         name = f"verify_{uuid.uuid4().hex[:12]}"
+        await PostgresProvisioning(self.backups.docker).set_superuser_password(self.superuser_password)
         result = await self.backups.docker.run_ephemeral(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
             command=["sh", "-c", SCRIPT.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],

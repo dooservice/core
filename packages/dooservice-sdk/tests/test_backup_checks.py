@@ -56,6 +56,11 @@ class Ephemeral(OfflineDocker):
         self.output = output
         self.env: dict[str, str] = {}
         self.command: list[str] = []
+        self.steps: list[str] = []
+
+    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+        self.steps.append(command[-1])
+        return ExecResult(exit_code=0, output="ALTER ROLE")
 
     async def run_ephemeral(
         self,
@@ -68,6 +73,7 @@ class Ephemeral(OfflineDocker):
     ) -> ExecResult:
         self.env = env or {}
         self.command = command
+        self.steps.append("restore")
         return ExecResult(exit_code=0, output=self.output)
 
 
@@ -84,6 +90,17 @@ async def test_a_restore_test_signs_in_as_the_platform_superuser(tmp_path: Path)
 
     assert docker.env["PGUSER"] == POSTGRES_SUPERUSER
     assert found.ok
+
+
+async def test_the_superuser_is_given_the_configured_password_before_the_test_signs_in(tmp_path: Path) -> None:
+    """The role keeps the password its volume was created with; the test signs in with the
+    configured one. A server where the two differed failed every Sunday."""
+    docker = Ephemeral()
+
+    await verification(docker, tmp_path).load(tmp_path, Verdict(backup_id="b"))
+
+    assert docker.steps == [f"ALTER ROLE {POSTGRES_SUPERUSER} PASSWORD 'secret'", "restore"]
+    assert docker.env["PGPASSWORD"] == "secret"
 
 
 class Counting(BackupService):

@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.24.1] — 2026-10-14
+
+### Fixed
+- **La prueba de restauración ya no depende de que la contraseña del superusuario coincida
+  con la configuración.** El rol `dooservice_admin` conserva la contraseña con la que se
+  creó su volumen, y la prueba —la única conexión por red que la usa— entraba con la de
+  la configuración: donde no coincidían, fallaba cada domingo. Antes de entrar, la prueba
+  fija la contraseña del rol a la configurada por el socket local del contenedor, donde
+  no se pide ninguna. Cubre también a un servidor cuya configuración no nombraba una y
+  ahora recibe la suya (3.23.0).
+
 ## [3.24.0] — 2026-10-14
 
 ### Changed

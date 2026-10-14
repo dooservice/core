@@ -133,6 +133,17 @@ class PostgresProvisioning:
     async def drop_role(self, role: str) -> None:
         await self.sql(f"DROP ROLE IF EXISTS {role}")
 
+    async def set_superuser_password(self, password: str) -> None:
+        """Make the superuser's own password the configured one.
+
+        The role's password is whatever the data volume was created with, and the
+        configuration can say something else: a server installed by hand, or one whose
+        configuration never named one and now gets its own. Set through the container's
+        local socket, where no password is asked, so it works whichever one is in force.
+        """
+        quoted = password.replace("'", "''")
+        await self.sql(f"ALTER ROLE {POSTGRES_SUPERUSER} PASSWORD '{quoted}'")
+
     async def sql(self, statement: str, database: str = "postgres") -> None:
         result = await self.docker.run_command(
             POSTGRES_CONTAINER_NAME,
