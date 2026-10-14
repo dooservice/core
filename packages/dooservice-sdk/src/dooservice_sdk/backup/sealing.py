@@ -10,7 +10,8 @@ from __future__ import annotations
 import base64
 import os
 
-from dooservice_transport.sealed_backup import PREFIX_BYTES, BackupSeal
+from dooservice_transport.constants import PREFIX_BYTES
+from dooservice_transport.sealed_backup import BackupSeal
 
 
 class PartSealer:

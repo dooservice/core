@@ -11,16 +11,15 @@ when the disk needs the room.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from dooservice_db_agent import BackupRepository
 from dooservice_models import Backup, BackupSource, BackupStatus, Environment, EnvironmentMode, StorageType
 
+from .constants import UPLOAD_RETRY_WINDOW
 from .local_copies import LocalCopies
 from .service import BackupService
 from .timeline import Timeline
-
-UPLOAD_RETRY_WINDOW = timedelta(hours=24)
 
 
 class BackupUpkeep:

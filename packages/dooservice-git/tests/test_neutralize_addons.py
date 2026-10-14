@@ -16,8 +16,9 @@ from __future__ import annotations
 import uuid
 
 from dooservice_models import Environment, EnvironmentMode
+from dooservice_sdk.environments.constants import ODOO_BUILTIN_ADDONS
 from dooservice_sdk.environments.odoo import OdooContainer
-from dooservice_sdk.environments.odoo_conf import ODOO_BUILTIN_ADDONS, OdooConf
+from dooservice_sdk.environments.odoo_conf import OdooConf
 
 ADDONS = ["/mnt/extra-addons", "/mnt/extra-addons/oca"]
 

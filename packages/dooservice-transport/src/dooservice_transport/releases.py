@@ -9,9 +9,10 @@ anything the release key did not sign.
 
 from __future__ import annotations
 
-from .manifest import MANIFEST_PATH, PLATFORM, SIGNATURE_PATH, AgentBinary, NoteKind, ReleaseManifest, ReleaseNote
+from .constants import MANIFEST_PATH, PLATFORM, RELEASE_PUBLIC_KEYS, SIGNATURE_PATH
+from .manifest import AgentBinary, NoteKind, ReleaseManifest, ReleaseNote
 from .platform import RING_MINIMUM_HOURS, PinnedImage, PlatformImages, Ring
-from .signature import RELEASE_PUBLIC_KEYS, ReleaseSignature
+from .signature import ReleaseSignature
 from .versions import AgentVersion
 
 __all__ = [

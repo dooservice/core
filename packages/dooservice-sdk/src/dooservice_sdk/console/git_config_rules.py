@@ -7,28 +7,7 @@ String methods, no patterns, so the rule reads the way it is meant.
 
 from __future__ import annotations
 
-KEPT_NAMES = frozenset(
-    {
-        "core.repositoryformatversion",
-        "core.filemode",
-        "core.logallrefupdates",
-        "core.ignorecase",
-        "core.precomposeunicode",
-        "remote.origin.url",
-        "remote.origin.fetch",
-        "gitd.url",
-        "gitd.pool",
-        "gitd.branch",
-        "gitd.history",
-        "user.name",
-        "user.email",
-    }
-)
-KEPT_PER_NAME = {"branch": frozenset({"remote", "merge"}), "submodule": frozenset({"url", "active"})}
-URL_SCHEMES = ("ssh://", "https://")
-SSH_USER = "git@"
-FETCH_SOURCE = "refs/heads/"
-FETCH_TARGET = "refs/remotes/origin/"
+from .constants import FETCH_SOURCE, FETCH_TARGET, KEPT_NAMES, KEPT_PER_NAME, SSH_USER, URL_SCHEMES
 
 
 class GitConfigRules:

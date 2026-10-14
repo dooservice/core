@@ -14,12 +14,11 @@ from enum import StrEnum
 import msgspec
 
 from dooservice_docker import DockerClient
-from dooservice_models import PGDOG_IMAGE, POSTGRES_IMAGE, TRAEFIK_IMAGE
-from dooservice_models.constants import ODOO_IMAGE, OPERATOR_IMAGE, TRAEFIK_UNPINNED
+from dooservice_models import PGDOG_IMAGE, TRAEFIK_IMAGE
+from dooservice_models.constants import TRAEFIK_UNPINNED
 
+from .constants import OUR_REPOSITORIES
 from .pins import ImagePins
-
-OUR_REPOSITORIES = (ODOO_IMAGE, OPERATOR_IMAGE, POSTGRES_IMAGE.rpartition(":")[0])
 
 
 class ImageStanding(StrEnum):

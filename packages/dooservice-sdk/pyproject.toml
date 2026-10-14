@@ -17,6 +17,7 @@ dependencies = [
     "pynacl>=1.5",
     "python-dotenv>=1.0",
     "tomlkit>=0.14",
+    "defusedxml>=0.7",
 ]
 
 [build-system]

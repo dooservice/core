@@ -8,7 +8,7 @@ a module is not installed is a report that only works where it was not needed.
 from __future__ import annotations
 
 from dooservice_models import ExecResult
-from dooservice_sdk.health.checks import TOP_TABLES_SQL
+from dooservice_sdk.health.constants import TOP_TABLES_SQL
 from dooservice_sdk.health.inspector import DatabaseHealth
 
 from .offline_docker import OfflineDocker

@@ -17,7 +17,7 @@ import shutil
 
 from dooservice_models import Backup, BackupSource, StorageType
 
-FREE_FRACTION_TO_KEEP = 1 / 3
+from .constants import FREE_FRACTION_TO_KEEP
 
 
 class LocalCopies:

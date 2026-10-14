@@ -20,12 +20,7 @@ import nacl.encoding
 import nacl.hash
 import nacl.secret
 
-MAGIC = b"DSBK1"
-PREFIX_BYTES = 16
-HEADER_BYTES = len(MAGIC) + 4 + PREFIX_BYTES
-OVERHEAD_BYTES = nacl.secret.SecretBox.MACBYTES + 1
-MORE = b"\x00"
-LAST = b"\x01"
+from .constants import HEADER_BYTES, LAST, MAGIC, MORE, OVERHEAD_BYTES
 
 
 class BackupSeal:

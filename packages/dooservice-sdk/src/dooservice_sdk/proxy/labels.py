@@ -24,29 +24,7 @@ from __future__ import annotations
 
 from dooservice_models import CustomDomainStatus, Environment
 
-ACME_RESOLVER = "letsencrypt"
-ACME_HTTP_RESOLVER = "letsencrypt-http"
-
-COMPRESSION_EXCLUDED_MIME = [
-    "image/png",
-    "image/jpeg",
-    "image/jpg",
-    "image/gif",
-    "image/webp",
-    "image/avif",
-    "image/svg+xml",
-    "video/mp4",
-    "video/mpeg",
-    "video/webm",
-    "audio/mpeg",
-    "audio/ogg",
-    "audio/wav",
-    "application/zip",
-    "application/gzip",
-    "application/x-gzip",
-    "application/x-rar-compressed",
-    "application/x-7z-compressed",
-]
+from .constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, COMPRESSION_EXCLUDED_MIME
 
 
 class OdooRoutingLabels:

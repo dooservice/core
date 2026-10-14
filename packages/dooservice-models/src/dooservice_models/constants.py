@@ -105,6 +105,8 @@ OPERATOR_GID = 1500
 OPERATOR_USER = f"{OPERATOR_UID}:{OPERATOR_GID}"
 OPERATOR_HOME = "/home/dooservice"
 OPERATOR_HISTORY = f"{OPERATOR_HOME}/.dooservice-history"
+#: Where a development console finds the project's brain, mounted read only.
+OPERATOR_BRAIN = "/opt/dooservice/brain"
 OPERATOR_CONTROL_DIR = "/run/dooservice"
 OPERATOR_CONTROL_SOCKET = "control.sock"
 OPERATOR_MEMORY_LIMIT = "1536m"

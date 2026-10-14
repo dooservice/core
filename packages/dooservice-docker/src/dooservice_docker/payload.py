@@ -7,8 +7,7 @@ from dooservice_models import (
     Healthcheck,
 )
 
-NANOSECONDS_PER_SECOND = 1_000_000_000
-READ_ONLY = ":ro"
+from .constants import NANOSECONDS_PER_SECOND, READ_ONLY
 
 
 class ContainerPayload:

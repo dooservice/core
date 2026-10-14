@@ -15,8 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-REQUESTED_FILE = "update/requested-platform"
-REQUESTED_MAX_BYTES = 64
+from .constants import REQUESTED_FILE, REQUESTED_MAX_BYTES
 
 
 class RequestedPlatform:

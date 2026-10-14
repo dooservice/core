@@ -15,9 +15,8 @@ from dooservice_models import BackupStatus, BackupType, Environment
 from dooservice_protocol import BackupOrigin
 
 from ..errors import CloneFailedError
+from .constants import STEP
 from .service import BackupService
-
-STEP = "backup"
 
 
 class ClonedBackup:

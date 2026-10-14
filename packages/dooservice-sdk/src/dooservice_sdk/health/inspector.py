@@ -16,17 +16,13 @@ from typing import TYPE_CHECKING
 
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER
 
-from .checks import CHECKS, TOP_TABLES_SQL
+from .checks import CHECKS
+from .constants import SEPARATOR, TOP_TABLES_SQL
 
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
 
 log = logging.getLogger(__name__)
-
-#: What `psql` puts between columns in unaligned mode. Not passed with `-F`: it is
-#: already the default, and one flag fewer is one fewer thing to be wrong about on a
-#: server nobody can log into to check.
-SEPARATOR = "|"
 
 
 class DatabaseHealth:

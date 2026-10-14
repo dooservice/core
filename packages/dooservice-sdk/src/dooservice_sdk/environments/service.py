@@ -40,7 +40,7 @@ from ..bootstrap.postgres import PostgresProvisioning
 from ..console.history import ConversationHistory
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError, NotEnoughDiskError
 from ..paths import SafePaths
-from ..platform.downloads import BYTES_PER_GB
+from ..platform.constants import BYTES_PER_GB
 from ..platform.pins import ImagePins
 from . import odoo
 

@@ -8,10 +8,7 @@ import time
 from dooservice_docker import DockerClient
 from dooservice_models.constants import HEALTH_POLL_SECONDS
 
-HEALTHY = "healthy"
-UNHEALTHY = "unhealthy"
-RUNNING = "running"
-EXITED_STATES = ("exited", "dead")
+from .constants import EXITED_STATES, HEALTHY, RUNNING, UNHEALTHY
 
 
 class ContainerHealth:

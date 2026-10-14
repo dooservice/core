@@ -17,10 +17,7 @@ import secrets
 
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
-
-READ_ROLE_PREFIX = "console_ro_"
-READ_ROLE_POOL = 3
-STARTUP_MARKER = "base.partially_updated_database"
+from .constants import READ_ROLE_POOL, READ_ROLE_PREFIX, STARTUP_MARKER
 
 
 class ConsoleReadRole:

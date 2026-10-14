@@ -13,10 +13,9 @@ import msgspec
 import nacl.exceptions
 import nacl.signing
 
+from .constants import RELEASE_PUBLIC_KEYS
 from .errors import ReleaseSignatureError
 from .manifest import ReleaseManifest
-
-RELEASE_PUBLIC_KEYS = ("xpTjMWnD7WWkNeFds6UNqSKnS7Gvifzzp3/znD/ougg=",)
 
 
 class ReleaseSignature:

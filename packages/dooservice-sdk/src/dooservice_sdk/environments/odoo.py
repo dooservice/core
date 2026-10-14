@@ -26,10 +26,7 @@ from dooservice_models import (
 )
 
 from ..proxy.labels import OdooRoutingLabels
-from .odoo_conf import ODOO_BUILTIN_ADDONS
-
-ODOO_CONFIG_DIR = "/etc/odoo"
-ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
+from .constants import ODOO_BUILTIN_ADDONS, ODOO_CONFIG_DIR, ODOO_CONFIG_FILE
 
 
 class OdooResourceLimits:

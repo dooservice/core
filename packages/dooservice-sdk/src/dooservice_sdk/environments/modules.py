@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dooservice_models import ODOO_ADDONS_DIR
 
-MANIFESTS = ("__manifest__.py", "__openerp__.py")
+from .constants import MANIFESTS
 
 
 class ModuleScan:

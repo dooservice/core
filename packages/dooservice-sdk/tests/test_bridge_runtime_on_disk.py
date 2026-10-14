@@ -12,7 +12,8 @@ from pathlib import Path
 
 from dooservice_models import BRIDGE_DIR
 from dooservice_sdk.bridge import BridgeMode, BridgeSession, BridgeSpec
-from dooservice_sdk.bridge.materialize import RUNTIME_FILES, BridgeRuntime
+from dooservice_sdk.bridge.constants import RUNTIME_FILES
+from dooservice_sdk.bridge.materialize import BridgeRuntime
 
 
 def test_the_runtime_is_written_where_it_was_asked_for(tmp_path: Path) -> None:

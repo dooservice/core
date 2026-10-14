@@ -9,22 +9,7 @@ in that same language.
 
 from __future__ import annotations
 
-WORDS = {
-    "en": {
-        "changes": "{count} changes from {environment}",
-        "footer": "Published from the {environment} environment.",
-        "signature": "🤖 Generated with [Dooservice](https://dooservice.sh)",
-        "submodules": "It points at new commits of its submodules, published here:",
-        "for": "For {project}.",
-    },
-    "es": {
-        "changes": "{count} cambios desde {environment}",
-        "footer": "Publicado desde el entorno {environment}.",
-        "signature": "🤖 Generado con [Dooservice](https://dooservice.sh)",
-        "submodules": "Apunta a commits nuevos de sus submódulos, publicados aquí:",
-        "for": "Para {project}.",
-    },
-}
+from .constants import WORDS
 
 
 class PullTexts:

@@ -25,6 +25,7 @@ from dooservice_docker import DockerClient
 from dooservice_models.constants import (
     ODOO_ADDONS_DIR,
     ODOO_DATA_DIR,
+    OPERATOR_BRAIN,
     OPERATOR_CONTROL_DIR,
     OPERATOR_CONTROL_SOCKET,
     OPERATOR_HISTORY,
@@ -40,12 +41,9 @@ from dooservice_models.constants import (
 )
 from dooservice_protocol import ConsoleAiMode
 
-log = logging.getLogger(__name__)
+from .constants import LABEL_CONSOLE_ADDONS, LABEL_CONSOLE_ENVIRONMENT, LABEL_CONSOLE_REMOTE, LABEL_CONSOLE_SESSION
 
-LABEL_CONSOLE_SESSION = "dooservice.console_session"
-LABEL_CONSOLE_ENVIRONMENT = "dooservice.console_environment"
-LABEL_CONSOLE_ADDONS = "dooservice.console_addons"
-LABEL_CONSOLE_REMOTE = "dooservice.console_remote"
+log = logging.getLogger(__name__)
 
 
 class OperatorWorkspace(msgspec.Struct):
@@ -80,6 +78,7 @@ class OperatorWorkspace(msgspec.Struct):
     resume: bool = True
     image: str = ""
     ai_mode: ConsoleAiMode = ConsoleAiMode.CODE
+    brain_dir: str | None = None
 
     @property
     def has_repository(self) -> bool:
@@ -129,7 +128,13 @@ class OperatorSidecar:
             **self.read_only(workspace),
             **self.author(workspace),
             **self.history(workspace),
+            **self.brain(workspace),
         }
+
+    @staticmethod
+    def brain(workspace: OperatorWorkspace) -> dict[str, str]:
+        """Where the project's brain is, when this console has it."""
+        return {} if workspace.brain_dir is None else {"DOOSERVICE_BRAIN": OPERATOR_BRAIN}
 
     @staticmethod
     def history(workspace: OperatorWorkspace) -> dict[str, str]:
@@ -181,6 +186,8 @@ class OperatorSidecar:
                 volumes[str(pools)] = {"bind": str(pools), "mode": "ro"}
         if workspace.history_dir is not None:
             volumes[workspace.history_dir] = {"bind": OPERATOR_HISTORY, "mode": "rw"}
+        if workspace.brain_dir is not None:
+            volumes[workspace.brain_dir] = {"bind": OPERATOR_BRAIN, "mode": "ro"}
         return volumes
 
     def labels(self, workspace: OperatorWorkspace, remote_url: str | None) -> dict[str, str]:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_verify import BackupVerify
+from .handlers.brain import BrainDraft, BrainFacts, BrainNote, BrainRead, BrainReview
 from .handlers.code import CodePublish
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
@@ -74,6 +75,11 @@ JOBS: dict[str, type] = {
     "proxy.certificate_request": ProxyCertificateRequest,
     "proxy.certificate": ProxyCertificate,
     "console.open": ConsoleOpen,
+    "brain.facts": BrainFacts,
+    "brain.read": BrainRead,
+    "brain.draft": BrainDraft,
+    "brain.review": BrainReview,
+    "brain.note": BrainNote,
     "console.close": ConsoleClose,
     "console.allow_changes": ConsoleAllowChanges,
     "tunnel.key": TunnelKey,

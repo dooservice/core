@@ -14,8 +14,7 @@ from __future__ import annotations
 
 import msgspec
 
-DEFAULT_MAINTENANCE_START_HOUR = 2
-DEFAULT_MAINTENANCE_END_HOUR = 5
+from .constants import DEFAULT_MAINTENANCE_END_HOUR, DEFAULT_MAINTENANCE_START_HOUR
 
 
 class UpdateWindow(msgspec.Struct, frozen=True):

@@ -31,13 +31,11 @@ from dooservice_docker import DockerClient
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_LOGS_DEFAULT_LINES
 
 from ..errors import CoreError, PublishNeedsTokenError
+from .constants import MAX_LOG_LINES, RECORDED_CHARACTERS, REQUEST_LIMIT_BYTES
 from .holds import EnvironmentHolds
 from .sidecar import OperatorWorkspace
 
 log = logging.getLogger(__name__)
-
-REQUEST_LIMIT_BYTES = 64 * 1024
-MAX_LOG_LINES = 5000
 
 
 class ControlAction(StrEnum):
@@ -74,7 +72,6 @@ class RecordRequest(msgspec.Struct):
 
 
 Record = Callable[[str], Awaitable[None]]
-RECORDED_CHARACTERS = 2000
 
 
 class LogsRequest(msgspec.Struct):

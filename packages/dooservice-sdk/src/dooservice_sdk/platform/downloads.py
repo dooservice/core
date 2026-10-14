@@ -18,7 +18,7 @@ from dooservice_docker import DockerClient, DockerError
 from dooservice_models import EnvironmentMode, LifecycleState
 from dooservice_models.constants import PLATFORM_MIN_FREE_DISK_GB
 
-BYTES_PER_GB = 1024**3
+from .constants import BYTES_PER_GB
 
 
 class PlatformDownloads:

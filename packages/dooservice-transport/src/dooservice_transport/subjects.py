@@ -7,12 +7,6 @@ inboxes are plain subjects each agent owns.
 
 from __future__ import annotations
 
-JOBS_STREAM = "JOBS"
-RESULTS_STREAM = "RESULTS"
-
-
-CONSOLE_EVENTS = "console.*.*.evt"
-
 
 class Subjects:
     """The NATS subjects between the orchestrator and its agents."""

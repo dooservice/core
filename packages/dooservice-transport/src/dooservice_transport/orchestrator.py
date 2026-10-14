@@ -11,17 +11,20 @@ from nats.js.api import DiscardPolicy, RetentionPolicy, StorageType, StreamConfi
 from nats.js.errors import Error as JetStreamError, NotFoundError as StreamNotFoundError
 
 from .auth import AuthOptions
+from .constants import (
+    DUPLICATE_WINDOW_SECONDS,
+    JOBS_MAX_AGE_SECONDS,
+    JOBS_STREAM,
+    RESULT_MAX_MESSAGE_BYTES,
+    RESULTS_MAX_AGE_SECONDS,
+    RESULTS_MAX_BYTES,
+    RESULTS_STREAM,
+)
 from .errors import AgentError
 from .protocol.messages import JobSubmit, QueryRequest, QueryResponse
-from .subjects import JOBS_STREAM, RESULTS_STREAM, Subjects
+from .subjects import Subjects
 
 log = logging.getLogger(__name__)
-
-JOBS_MAX_AGE_SECONDS = 3 * 24 * 3600
-RESULTS_MAX_AGE_SECONDS = 7 * 24 * 3600
-RESULTS_MAX_BYTES = 512 * 1024 * 1024
-RESULT_MAX_MESSAGE_BYTES = 1024 * 1024
-DUPLICATE_WINDOW_SECONDS = 120
 
 
 class OrchestratorTransport:

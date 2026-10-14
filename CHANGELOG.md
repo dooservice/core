@@ -3,6 +3,47 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.25.0] — 2026-10-15
+
+### Added
+- **El cerebro del proyecto** (`dooservice_sdk.brain`). Trabajos nuevos `brain.facts`,
+  `brain.read`, `brain.draft`, `brain.review` y `brain.note` (`dooservice_protocol.brain`).
+  - Los hechos se leen de producción en una sesión de solo lectura de PostgreSQL y del
+    código desplegado (con `ast` y `defusedxml`): módulos y su origen, modelos con datos,
+    campos propios y hechos a mano, automatizaciones, tareas programadas, acciones,
+    grupos, reglas, integraciones y lo que define cada módulo propio. Nunca registros,
+    datos personales ni secretos: cada columna se nombra una a una.
+  - Se guardan en `{projects_dir}/{proyecto}/brain/` con 14 lecturas anteriores, la
+    diferencia con la última, los procesos y la memoria.
+  - Se leen cada noche en la ventana de mantenimiento (`BrainNightly`), después de cada
+    despliegue a producción (`git.pull`, `submodule.sync`) y a petición.
+  - `brain.draft` redacta los procesos con la cuenta de IA que trae el trabajo, con la
+    clave sellada para el servidor y abierta solo en memoria; devuelve los tokens usados.
+  - Las consolas de desarrollo montan el cerebro en solo lectura en `/opt/dooservice/brain`.
+- Dependencia nueva del SDK: `defusedxml`.
+- `AgentCapability` (`dooservice_protocol`): las capacidades que anuncia el agente, una sola
+  lista para el agente y el orquestador, con los mismos textos de siempre;
+  `OPERATOR_CAPABILITY_PREFIX` para las de cada versión de Odoo.
+- `dooservice_protocol.constants`: lo que el agente y el orquestador tienen que medir igual,
+  definido una vez (`NOTE_MAX_CHARACTERS`, `SUSPICIOUS_RATIO`, `JUDGED_FROM_BYTES`,
+  `AGENT_RESTARTED`), y `FactKind` para los tipos de hecho del cerebro.
+
+### Changed
+- **El cerebro lee producción como `dooservice_brain_reader`**, un rol sin inicio de sesión
+  con permiso de lectura solo sobre las columnas que consulta (`READABLE_COLUMNS`). La
+  sesión de solo lectura toma ese rol antes de la primera pregunta: cualquier otra
+  columna, un nombre, un importe o una contraseña, la rechaza el propio PostgreSQL. Los
+  permisos se renuevan antes de cada lectura.
+- El origen de un módulo es Odoo, propio o submódulo; el submódulo lleva su repositorio.
+  Fuera la regla que distinguía OCA por el autor del manifiesto.
+- **Un `constants.py` por paquete.** Las constantes de cada paquete viven juntas en su
+  `constants.py` en lugar de arriba de cada fichero; las que tenían el mismo nombre con
+  valores distintos se renombran (`REMOUNT_COLOURS`, `IMAGE_COLOURS`…).
+
+### Removed
+- `dooservice_sdk.backup.capabilities` y `dooservice_sdk.console.CAPABILITY`: sus valores son
+  `AgentCapability`.
+
 ## [3.24.1] — 2026-10-14
 
 ### Fixed

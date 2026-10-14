@@ -26,26 +26,8 @@ from dooservice_models import (
 )
 
 from ..bootstrap.postgres import PostgresProvisioning
+from .constants import HARMLESS, ROOM_NEEDED, SCRIPT, SHOWN_ERRORS, WORK_DIR
 from .service import BackupService
-
-ROOM_NEEDED = 3
-WORK_DIR = "/work"
-#: The one error every dump made by the pg_dump of the Odoo images (18) gives on the
-#: platform's PostgreSQL (16): a `SET` of a setting 16 does not have. Odoo's own restore
-#: goes past it, as `psql` does without ON_ERROR_STOP, so it says nothing about the backup.
-HARMLESS = 'unrecognized configuration parameter "transaction_timeout"'
-SHOWN_ERRORS = 3
-SCRIPT = (
-    "dropdb --if-exists {name} && createdb {name} && "
-    "psql -q -d {name} -f /work/dump.sql 2> /work/errors.txt > /dev/null; "
-    "grep -F 'ERROR:' /work/errors.txt | grep -vF '{harmless}' > /work/failed.txt; "
-    "echo errors=$(wc -l < /work/failed.txt); "
-    "head -n {shown} /work/failed.txt | sed 's/^/error: /'; "
-    "psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
-    "where table_schema = 'public'\"; "
-    "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
-    "dropdb --if-exists {name}"
-)
 
 
 class Verdict(msgspec.Struct):

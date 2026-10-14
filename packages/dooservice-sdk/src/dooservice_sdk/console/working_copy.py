@@ -37,16 +37,11 @@ from dulwich.config import ConfigFile
 
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_UID
 
+from .constants import ALTERNATES, DEFAULT_FETCH, QUARANTINE, REDIRECTIONS, SHARED_BITS
 from .git_config_rules import GitConfigRules
 from .pool_link import PoolLink
 
 log = logging.getLogger(__name__)
-
-QUARANTINE = ".git-untrusted"
-SHARED_BITS = stat.S_ISUID | stat.S_ISGID | stat.S_IWGRP | stat.S_IWOTH
-DEFAULT_FETCH = "+refs/heads/*:refs/remotes/origin/*"
-REDIRECTIONS = ("commondir", "config.worktree", "worktrees", "objects/info/http-alternates")
-ALTERNATES = "objects/info/alternates"
 
 
 class WorkingCopyGuard:

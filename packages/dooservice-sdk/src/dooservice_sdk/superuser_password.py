@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import secrets
 
-PASSWORD_BYTES = 32
+from .constants import PASSWORD_BYTES
 
 
 class SuperuserPassword:

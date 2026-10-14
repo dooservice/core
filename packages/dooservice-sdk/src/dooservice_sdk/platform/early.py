@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-EARLY_FILE = "update/early"
+from .constants import EARLY_FILE
 
 
 class EarlyUpdates:

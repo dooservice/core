@@ -21,12 +21,9 @@ import logging
 from pathlib import Path
 
 from ..errors import CoreError
+from .constants import HANDSHAKE_EVERY_SECONDS, INTERFACE, KEY_FILE_MODE
 
 log = logging.getLogger(__name__)
-
-INTERFACE = "dstunnel0"
-KEY_FILE_MODE = 0o600
-HANDSHAKE_EVERY_SECONDS = 25
 
 
 class TunnelError(CoreError):

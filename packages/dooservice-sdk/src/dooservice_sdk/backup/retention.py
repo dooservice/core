@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 import uuid
 
 from dooservice_models import (
@@ -30,16 +30,17 @@ from dooservice_models import (
     BackupStatus,
 )
 
+from .constants import (
+    DEVELOPMENT_MANUAL_BACKUPS_KEPT,
+    DEVELOPMENT_PRE_DEPLOY_KEPT,
+    FAILED_DEPLOY_BACKUP_KEPT,
+    GOOD_BACKUPS_FLOOR,
+    PRE_DEPLOY_KEPT,
+    SUSPICIOUS_KEPT,
+)
 from .suspicion import Suspicion
 from .timeline import Timeline
 from .windows import Windows
-
-DEVELOPMENT_MANUAL_BACKUPS_KEPT = 2
-PRE_DEPLOY_KEPT = timedelta(hours=24)
-DEVELOPMENT_PRE_DEPLOY_KEPT = timedelta(hours=6)
-FAILED_DEPLOY_BACKUP_KEPT = timedelta(hours=72)
-SUSPICIOUS_KEPT = timedelta(days=7)
-GOOD_BACKUPS_FLOOR = 2
 
 
 @dataclass(frozen=True)

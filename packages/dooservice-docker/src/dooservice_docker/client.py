@@ -20,12 +20,11 @@ from dooservice_models import (
     ExecStatus,
 )
 
+from .constants import UNIX_SCHEME
 from .errors import CommandGaveNoResultError, DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
 from .payload import ContainerPayload
 from .stream import ExecStream, LogStream
-
-UNIX_SCHEME = "http+unix://"
 
 
 class DockerClient(ContainerImages):

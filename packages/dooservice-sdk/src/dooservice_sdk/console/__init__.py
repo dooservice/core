@@ -2,13 +2,12 @@
 
 from .holds import EnvironmentHolds
 from .images import OperatorImages
-from .manager import CAPABILITY, ConsoleManager
+from .manager import ConsoleManager
 from .session import ConsoleSession, EndReason
 from .sidecar import OperatorWorkspace
 from .target import OperatorTarget
 
 __all__ = [
-    "CAPABILITY",
     "ConsoleManager",
     "ConsoleSession",
     "EndReason",

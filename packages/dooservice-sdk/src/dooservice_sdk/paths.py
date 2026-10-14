@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from string import ascii_lowercase, digits
 
 from dooservice_models import InvalidNameError
 
-NAME_CHARACTERS = frozenset(ascii_lowercase + digits + "-")
-NAME_MAX_LENGTH = 63
+from .constants import NAME_CHARACTERS, NAME_MAX_LENGTH
 
 
 class SafePaths:

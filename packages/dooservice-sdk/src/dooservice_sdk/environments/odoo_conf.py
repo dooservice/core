@@ -22,22 +22,7 @@ from pathlib import Path
 
 from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, Environment
 
-ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
-ODOO_CONFIG_FILE = "/etc/odoo/odoo.conf"
-
-
-#: What is left to the pooler for what is not this Odoo: dumping the database, restoring
-#: it, creating it. Short tasks, but if none fits they do not happen at all.
-RESERVED_FOR_MAINTENANCE = 2
-
-#: Connections of the process that serves the websockets, the one on the gevent port.
-GEVENT_CONNECTIONS = 6
-
-#: The pool ceiling of each Odoo process, which is not a reservation: a worker serves one
-#: request at a time and uses one or two connections. It multiplies by however many
-#: processes there are — the workers, the cron and the master — so setting it above what
-#: the pooler gives achieves nothing and hides the sizing.
-CONNECTIONS_PER_PROCESS = 8
+from .constants import CONNECTIONS_PER_PROCESS, GEVENT_CONNECTIONS, ODOO_BUILTIN_ADDONS, RESERVED_FOR_MAINTENANCE
 
 
 class OdooConf:

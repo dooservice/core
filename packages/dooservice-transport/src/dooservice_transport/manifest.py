@@ -8,14 +8,9 @@ import hashlib
 
 import msgspec
 
+from .constants import OLD_PLATFORM_NAME, PLATFORM, ROLLOUT_BUCKETS
 from .errors import ReleaseSignatureError
 from .platform import PlatformImages, Ring
-
-MANIFEST_PATH = "agent/manifest.json"
-SIGNATURE_PATH = "agent/manifest.json.sig"
-PLATFORM = "linux-amd64"
-ROLLOUT_BUCKETS = 100
-OLD_PLATFORM_NAME = "%Y.%m.%d.%H%M"
 
 
 class NoteKind(StrEnum):

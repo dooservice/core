@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-END_OF_STREAM = 0x02
+from .constants import END_OF_STREAM
 
 
 class Frames:

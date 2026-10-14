@@ -20,13 +20,12 @@ from dooservice_models.constants import ENVIRONMENT_HEALTH_TIMEOUT_SECONDS, ENVI
 
 from ..backup import BackupService
 from ..environments import EnvironmentService
+from .constants import SECONDS_PER_DAY
 from .health import ContainerHealth
 from .pins import ImagePins
 from .recreate import ContainerRecreation
 
 log = logging.getLogger(__name__)
-
-SECONDS_PER_DAY = 24 * 60 * 60
 
 
 class EnvironmentImages:

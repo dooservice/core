@@ -1,4 +1,20 @@
+from .brain import (
+    AiProvider,
+    AiTask,
+    BrainDraftArgs,
+    BrainFactsArgs,
+    BrainNoteArgs,
+    BrainPart,
+    BrainReadArgs,
+    BrainReviewArgs,
+    BrainStepEdit,
+    FactKind,
+    MemoryKind,
+    SealedAiAccount,
+)
+from .capabilities import OPERATOR_CAPABILITY_PREFIX, AgentCapability
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
+from .constants import AGENT_RESTARTED, JUDGED_FROM_BYTES, NOTE_MAX_CHARACTERS, SUSPICIOUS_RATIO
 from .jobs import (
     BackupCreateArgs,
     BackupMultipartCompleteArgs,
@@ -48,7 +64,15 @@ from .jobs import (
 from .platform import AgentSettingsArgs, EnvRenewImageArgs
 
 __all__ = [
+    "AGENT_RESTARTED",
+    "JUDGED_FROM_BYTES",
+    "NOTE_MAX_CHARACTERS",
+    "OPERATOR_CAPABILITY_PREFIX",
+    "SUSPICIOUS_RATIO",
+    "AgentCapability",
     "AgentSettingsArgs",
+    "AiProvider",
+    "AiTask",
     "BackupCreateArgs",
     "BackupMultipartCompleteArgs",
     "BackupOrigin",
@@ -56,6 +80,13 @@ __all__ = [
     "BackupRestoreArgs",
     "BackupRetentionArgs",
     "BackupVerifyArgs",
+    "BrainDraftArgs",
+    "BrainFactsArgs",
+    "BrainNoteArgs",
+    "BrainPart",
+    "BrainReadArgs",
+    "BrainReviewArgs",
+    "BrainStepEdit",
     "CodePublishArgs",
     "ConsoleAiMode",
     "ConsoleAllowChangesArgs",
@@ -78,9 +109,11 @@ __all__ = [
     "EnvRollbackArgs",
     "EnvStartArgs",
     "EnvStopArgs",
+    "FactKind",
     "GitPullArgs",
     "GitdFreeSpaceArgs",
     "JobKind",
+    "MemoryKind",
     "MultipartPart",
     "NatsCredentialsSetArgs",
     "ProjectCreateArgs",
@@ -93,6 +126,7 @@ __all__ = [
     "QueryDeploymentsArgs",
     "QueryEnvironmentsArgs",
     "RepoBranchesArgs",
+    "SealedAiAccount",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",

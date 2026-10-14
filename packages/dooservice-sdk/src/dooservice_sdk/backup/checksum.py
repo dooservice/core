@@ -11,7 +11,7 @@ import asyncio
 import hashlib
 from pathlib import Path
 
-READ_BYTES = 8 * 1024 * 1024
+from .constants import READ_BYTES
 
 
 class Fingerprint:

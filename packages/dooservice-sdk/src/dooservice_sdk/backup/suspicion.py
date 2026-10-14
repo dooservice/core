@@ -19,12 +19,10 @@ from collections.abc import Iterable
 import uuid
 
 from dooservice_models import Backup, BackupType
+from dooservice_protocol import JUDGED_FROM_BYTES, SUSPICIOUS_RATIO
 
+from .constants import ACCEPTED_AFTER
 from .timeline import Timeline
-
-SUSPICIOUS_RATIO = 0.10
-JUDGED_FROM_BYTES = 1024 * 1024
-ACCEPTED_AFTER = 3
 
 
 class Suspicion:

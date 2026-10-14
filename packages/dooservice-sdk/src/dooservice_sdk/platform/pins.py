@@ -11,9 +11,8 @@ from dooservice_transport.releases import PinnedImage, PlatformImages
 
 from dooservice_models.constants import ODOO_IMAGE, OPERATOR_IMAGE, PGDOG_IMAGE, POSTGRES_IMAGE, TRAEFIK_UNPINNED
 
+from .constants import PINS_FILE
 from .documents import PinRecord, PinsDocument
-
-PINS_FILE = "images.json"
 
 
 class ImagePins:

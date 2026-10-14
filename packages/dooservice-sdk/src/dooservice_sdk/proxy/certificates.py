@@ -16,12 +16,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-KEY_FILE = "server.key"
-CERTIFICATE_FILE = "server.crt"
-DYNAMIC_FILE = "certificates.yml"
-MOUNT = "/certs"
-KEY_BITS = "2048"
-OPENSSL_TIMEOUT_SECONDS = 30
+from .constants import CERTIFICATE_FILE, DYNAMIC_FILE, KEY_BITS, KEY_FILE, MOUNT, OPENSSL_TIMEOUT_SECONDS
 
 
 class OpensslUnavailableError(RuntimeError):

@@ -25,13 +25,13 @@ from dooservice_db_agent.repositories import BackupRepository, EnvironmentReposi
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, RuntimeState, StorageType
 from dooservice_models.constants import ODOO_DATA_DIR
 
+from .constants import MEASUREMENT_TTL_SECONDS
+
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
     from dooservice_models import Environment
 
 log = logging.getLogger(__name__)
-
-MEASUREMENT_TTL_SECONDS = 3600
 
 
 class SlowGauge:

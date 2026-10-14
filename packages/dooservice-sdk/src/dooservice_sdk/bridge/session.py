@@ -52,9 +52,8 @@ from ..errors import (
     BridgeVerbFailedError,
     BridgeVerbNotAvailableError,
 )
+from .constants import STDERR_FRAME
 from .protocol import BridgeCodec, BridgeFailure, BridgeMode, BridgeRequest, BridgeResponse
-
-STDERR_FRAME = 2
 
 
 class BridgeSpec(msgspec.Struct):

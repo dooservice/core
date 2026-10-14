@@ -19,29 +19,22 @@ import msgspec
 
 from dooservice_docker import DockerClient
 from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
-from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
+from dooservice_protocol import AgentCapability, ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
 
 from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
 from .bus import ConsoleBus
+from .constants import LABEL_CONSOLE_ADDONS, LABEL_CONSOLE_REMOTE, LABEL_CONSOLE_SESSION
 from .control import ControlServer, Publish
 from .history import ConversationHistory
 from .holds import EnvironmentHolds
 from .images import OperatorImages
 from .production_access import ProductionAccess
 from .session import ConsoleSession, EndReason
-from .sidecar import (
-    LABEL_CONSOLE_ADDONS,
-    LABEL_CONSOLE_REMOTE,
-    LABEL_CONSOLE_SESSION,
-    OperatorSidecar,
-    OperatorWorkspace,
-)
+from .sidecar import OperatorSidecar, OperatorWorkspace
 from .target import OperatorTarget
 from .working_copy import WorkingCopyGuard
 
 log = logging.getLogger(__name__)
-
-CAPABILITY = "console/1"
 
 
 class ConsoleManager:
@@ -79,8 +72,8 @@ class ConsoleManager:
     def capabilities(self) -> list[str]:
         """`console/1`, and one `operator/{version}` for each operator image on this server."""
         if not self.serves_operators:
-            return [CAPABILITY]
-        return [CAPABILITY, *self.operator_images().capabilities()]
+            return [AgentCapability.CONSOLE]
+        return [AgentCapability.CONSOLE, *self.operator_images().capabilities()]
 
     def operator_target(
         self,

@@ -19,8 +19,7 @@ from dooservice_models import (
 )
 
 from ..platform.pins import ImagePins
-from ..proxy.certificates import MOUNT as CERTIFICATES_MOUNT
-from ..proxy.labels import ACME_HTTP_RESOLVER, ACME_RESOLVER
+from ..proxy.constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, MOUNT as CERTIFICATES_MOUNT
 
 
 class TraefikProxyService:

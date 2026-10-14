@@ -18,8 +18,7 @@ from __future__ import annotations
 from importlib import resources
 from pathlib import Path
 
-RUNTIME_FILES = ("payload.py", "verbs.py")
-RUNTIME_PACKAGE = "dooservice_sdk.bridge.runtime"
+from .constants import RUNTIME_FILES, RUNTIME_PACKAGE
 
 
 class BridgeRuntime:

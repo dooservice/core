@@ -18,10 +18,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dooservice_transport.protocol.update_schedule import UpdateSchedule
 import msgspec
 
-log = logging.getLogger(__name__)
+from .constants import SCHEDULE_FILE, SCHEDULE_MAX_BYTES
 
-SCHEDULE_FILE = "update/schedule.json"
-SCHEDULE_MAX_BYTES = 4096
+log = logging.getLogger(__name__)
 
 
 class ScheduleFile:

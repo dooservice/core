@@ -15,12 +15,11 @@ from collections.abc import Awaitable, Callable
 import logging
 
 from dooservice_docker import DockerClient
+from dooservice_protocol import OPERATOR_CAPABILITY_PREFIX
 
 from ..platform.pins import ImagePins
 
 log = logging.getLogger(__name__)
-
-CAPABILITY_PREFIX = "operator/"
 
 
 class OperatorImages:
@@ -42,7 +41,7 @@ class OperatorImages:
         return odoo_version in self.present
 
     def capabilities(self) -> list[str]:
-        return [f"{CAPABILITY_PREFIX}{version}" for version in sorted(self.present)]
+        return [f"{OPERATOR_CAPABILITY_PREFIX}{version}" for version in sorted(self.present)]
 
     async def run(self) -> None:
         """Once, when the agent starts; after that each platform round keeps them."""

@@ -15,13 +15,11 @@ import logging
 from pathlib import Path
 import time
 
+from .constants import CHANGES_UNTIL_FILE, WRITE_CREDENTIALS_FILE
 from .read_role import ConsoleReadRole
 from .sidecar import OperatorWorkspace
 
 log = logging.getLogger(__name__)
-
-CHANGES_UNTIL_FILE = "changes-until"
-WRITE_CREDENTIALS_FILE = "write-credentials"
 
 
 class ProductionAccess:

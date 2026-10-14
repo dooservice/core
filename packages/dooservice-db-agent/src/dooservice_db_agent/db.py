@@ -14,11 +14,7 @@ from tortoise.migrations.api.migrate import migrate
 
 from dooservice_models import MODELS_MODULE
 
-APP_LABEL = "models"
-MIGRATIONS_MODULE = "dooservice_db_agent.migrations"
-MIGRATIONS_TABLE = "tortoise_migrations"
-BASELINE_MIGRATION = "0001_initial"
-SENTINEL_TABLE = "environments"
+from .constants import APP_LABEL, BASELINE_MIGRATION, MIGRATIONS_MODULE, MIGRATIONS_TABLE, SENTINEL_TABLE
 
 
 class AgentSchema:

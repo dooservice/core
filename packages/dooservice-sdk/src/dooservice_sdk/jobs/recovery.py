@@ -18,12 +18,12 @@ from typing import Protocol
 
 from dooservice_db_agent import EnvironmentRepository
 from dooservice_models import Environment, EnvironmentNotFoundError
+from dooservice_protocol import AGENT_RESTARTED
 
 from .journal import JobJournal, JournalEntry
 
 log = logging.getLogger(__name__)
 
-CUT_OFF = "The agent restarted while this job was running"
 
 CompletedFn = Callable[[str, dict], Awaitable[None]]
 FailedFn = Callable[[str, str], Awaitable[None]]
@@ -62,12 +62,12 @@ class CutOffJobs:
             for leftover in entry.files:
                 Path(leftover).unlink(missing_ok=True)
             log.warning("Job %s (%s) was cut off by a restart", entry.job_id, entry.kind)
-            return f"{CUT_OFF}."
+            return f"{AGENT_RESTARTED}."
         left = await self.rollback.undo(environment, entry.files)
         log.warning("Job %s (%s) was cut off by a restart; %s rolled back", entry.job_id, entry.kind, environment.name)
         if left:
-            return f"{CUT_OFF}; {environment.name} was rolled back except its {', '.join(left)}."
-        return f"{CUT_OFF}; everything it had created for {environment.name} was removed."
+            return f"{AGENT_RESTARTED}; {environment.name} was rolled back except its {', '.join(left)}."
+        return f"{AGENT_RESTARTED}; everything it had created for {environment.name} was removed."
 
     @staticmethod
     async def saved(environment: Environment) -> bool:

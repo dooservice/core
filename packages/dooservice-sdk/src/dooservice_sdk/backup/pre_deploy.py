@@ -11,15 +11,14 @@ data matters for a few hours, and none of it was worth a trip to the bucket.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from dooservice_db_agent import BackupRepository
 from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, Environment, EnvironmentMode
 
+from .constants import REUSED_WITHIN
 from .service import BackupService
 from .timeline import Timeline
-
-REUSED_WITHIN = timedelta(minutes=15)
 
 
 class PreDeployBackup:

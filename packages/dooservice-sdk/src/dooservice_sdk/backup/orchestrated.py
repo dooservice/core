@@ -21,15 +21,11 @@ from dooservice_transport.credentials import CredentialsFile
 from dooservice_transport.sealed_backup import BackupOpener
 import httpx
 
+from .constants import DOWNLOAD_TIMEOUT_SECONDS, PART_ATTEMPTS, PART_TIMEOUT_SECONDS, PLAN_TIMEOUT_SECONDS
 from .failure import Failure
 from .sealing import PartSealer
 
 log = logging.getLogger(__name__)
-
-PLAN_TIMEOUT_SECONDS = 60
-PART_TIMEOUT_SECONDS = 900
-DOWNLOAD_TIMEOUT_SECONDS = 3600
-PART_ATTEMPTS = 4
 
 
 class OrchestratorStorage:

@@ -22,13 +22,9 @@ import nacl.exceptions
 import nacl.signing
 import nkeys
 
-JWT_HEADER = "-----BEGIN NATS USER JWT-----"
-JWT_FOOTER = "------END NATS USER JWT------"
-SEED_HEADER = "-----BEGIN USER NKEY SEED-----"
-SEED_FOOTER = "------END USER NKEY SEED------"
+from .constants import CREDS_MODE, JWT_FOOTER, JWT_HEADER, SEED_FOOTER, SEED_HEADER
 
 # Anyone who can read the file can be the identity in it.
-CREDS_MODE = 0o600
 
 
 class CredentialsFile:

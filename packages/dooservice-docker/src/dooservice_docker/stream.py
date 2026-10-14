@@ -17,9 +17,8 @@ import asyncio
 import contextlib
 import json
 
+from .constants import HEADER_END
 from .errors import ExecStartFailedError
-
-HEADER_END = b"\r\n\r\n"
 
 
 class ExecStream:

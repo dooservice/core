@@ -10,7 +10,6 @@ repository, without publishing and with the database read only.
 from __future__ import annotations
 
 import socket
-from string import ascii_letters, ascii_lowercase, digits
 from uuid import UUID
 
 import msgspec
@@ -18,6 +17,7 @@ import msgspec
 from dooservice_models import Environment, EnvironmentMode, RuntimeState
 from dooservice_protocol import ConsoleAllowChangesArgs, ConsoleCloseArgs, ConsoleOpenArgs
 
+from ...brain.store import BrainStore
 from ...code import CodePublisher
 from ...console import OperatorWorkspace
 from ...console.control import Publish
@@ -33,11 +33,7 @@ from ...errors import (
 )
 from ...sealing import Sealing
 from ..context import JobContext
-
-SESSION_ID_CHARACTERS = frozenset(ascii_letters + digits + "-")
-SESSION_ID_MAX_LENGTH = 64
-LOWERCASE = frozenset(ascii_lowercase)
-LETTERS = frozenset(ascii_letters)
+from .constants import LETTERS, LOWERCASE, SESSION_ID_CHARACTERS, SESSION_ID_MAX_LENGTH
 
 
 class ConsoleNames:
@@ -138,8 +134,17 @@ class ConsoleOpen:
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),
             image=ctx.sdk.pins.operator(environment.odoo_version),
+            brain_dir=self.brain_dir(ctx, project.name, environment),
         )
         return workspace, remote_url
+
+    @staticmethod
+    def brain_dir(ctx: JobContext, project_name: str, environment: Environment) -> str | None:
+        """The project's brain, for a development console; production reads the real thing."""
+        if environment.mode == EnvironmentMode.PRODUCTION:
+            return None
+        root = BrainStore(ctx.sdk.config.projects_dir, project_name).root
+        return str(root) if root.is_dir() else None
 
 
 class ConsoleClose:
