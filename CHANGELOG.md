@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.25.1] — 2026-10-14
+
+### Added
+- `SealedAiAccount.max_output_tokens`: lo más que puede escribir una respuesta, que el
+  orquestador elige por tarea para que ninguna llamada dispare la factura. El agente lo
+  usa con Anthropic y con los servicios compatibles con OpenAI; con 0, de un orquestador
+  anterior, conserva su propio techo.
+
 ## [3.25.0] — 2026-10-15
 
 ### Added

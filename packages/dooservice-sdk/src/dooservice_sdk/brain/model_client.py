@@ -32,13 +32,20 @@ class AiReply(msgspec.Struct, frozen=True):
 
 class ModelClient:
     def __init__(
-        self, provider: str, model: str, key: str, base_url: str = "", transport: httpx.AsyncBaseTransport | None = None
+        self,
+        provider: str,
+        model: str,
+        key: str,
+        base_url: str = "",
+        transport: httpx.AsyncBaseTransport | None = None,
+        max_output_tokens: int = 0,
     ) -> None:
         self.provider = AiProvider(provider)
         self.model = model
         self.key = key
         self.base_url = base_url.rstrip("/")
         self.transport = transport
+        self.max_output_tokens = max_output_tokens or MAX_OUTPUT_TOKENS
 
     async def ask(self, system: str, question: str) -> AiReply:
         async with httpx.AsyncClient(timeout=MODEL_TIMEOUT_SECONDS, transport=self.transport) as client:
@@ -48,7 +55,7 @@ class ModelClient:
                     headers={"x-api-key": self.key, "anthropic-version": ANTHROPIC_VERSION},
                     json={
                         "model": self.model,
-                        "max_tokens": MAX_OUTPUT_TOKENS,
+                        "max_tokens": self.max_output_tokens,
                         "system": system,
                         "messages": [{"role": "user", "content": question}],
                     },
@@ -59,6 +66,7 @@ class ModelClient:
                     headers={"authorization": f"Bearer {self.key}"},
                     json={
                         "model": self.model,
+                        "max_tokens": self.max_output_tokens,
                         "messages": [{"role": "system", "content": system}, {"role": "user", "content": question}],
                     },
                 )

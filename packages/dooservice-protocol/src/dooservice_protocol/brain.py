@@ -59,12 +59,18 @@ class MemoryKind(StrEnum):
 
 
 class SealedAiAccount(msgspec.Struct, frozen=True):
-    """The account a model is asked with: its key sealed for the agent that will use it."""
+    """The account a model is asked with: its key sealed for the agent that will use it.
+
+    `max_output_tokens` is the most one answer may write, chosen per task by the
+    orchestrator so no single call can run up the bill; 0, from an older orchestrator,
+    leaves the agent's own ceiling.
+    """
 
     provider: str
     model: str
     sealed_key: str
     base_url: str = ""
+    max_output_tokens: int = 0
 
 
 class BrainFactsArgs(msgspec.Struct):

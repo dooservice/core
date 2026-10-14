@@ -37,7 +37,9 @@ class ProcessDrafting:
             return {"called": False, "drafted": 0}
         account = args.account
         key = self.sealing.open(account.sealed_key)
-        client = ModelClient(account.provider, account.model, key, account.base_url, self.transport)
+        client = ModelClient(
+            account.provider, account.model, key, account.base_url, self.transport, account.max_output_tokens
+        )
         language = args.language or processes.language()
         prompt = DraftPrompt(facts, language)
         reply = await client.ask(prompt.system(), prompt.question(pending if processes.all else []))

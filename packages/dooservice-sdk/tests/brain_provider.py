@@ -52,12 +52,12 @@ class Server:
         self.store = BrainStore(tmp_path / "projects", "acme")
         self.provider = Provider()
 
-    def args(self, only_changed: bool = True) -> BrainDraftArgs:
+    def args(self, only_changed: bool = True, max_output_tokens: int = 0) -> BrainDraftArgs:
         public = nacl.public.PublicKey(base64.b64decode(self.sealing.public()))
         sealed = base64.b64encode(nacl.public.SealedBox(public).encrypt(KEY.encode())).decode()
-        account = SealedAiAccount("anthropic", "claude-haiku-5-5", sealed)
+        account = SealedAiAccount("anthropic", "claude-haiku-5-5", sealed, max_output_tokens=max_output_tokens)
         return BrainDraftArgs(project_name="acme", account=account, language="es", only_changed=only_changed)
 
-    async def draft(self, only_changed: bool = True) -> dict:
+    async def draft(self, only_changed: bool = True, max_output_tokens: int = 0) -> dict:
         drafting = ProcessDrafting(self.tmp_path / "projects", self.sealing, httpx.MockTransport(self.provider.answer))
-        return await drafting.run(self.args(only_changed))
+        return await drafting.run(self.args(only_changed, max_output_tokens))

@@ -97,7 +97,7 @@ OPENAI_URL = "https://api.openai.com/v1"
 ANTHROPIC_VERSION = "2023-06-01"
 #: Drafting a whole Odoo's processes can take minutes.
 MODEL_TIMEOUT_SECONDS = 600
-#: Room for every process of a large Odoo in one answer.
+#: Room for every process of a large Odoo in one answer, when the account names no ceiling.
 MAX_OUTPUT_TOKENS = 16000
 #: How much of a provider's error answer is kept, enough to tell what it said.
 PROVIDER_ERROR_SHOWN = 300
