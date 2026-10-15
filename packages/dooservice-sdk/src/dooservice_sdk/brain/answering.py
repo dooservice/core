@@ -15,6 +15,7 @@ from dooservice_protocol import HISTORY_TURNS_MAX, NOTE_MAX_CHARACTERS, BrainAsk
 
 from ..sealing import Sealing
 from .ask_prompt import AskPrompt
+from .chartable import ChartableModels
 from .errors import AiReplyError
 from .index import BrainIndex
 from .memory import BrainMemory
@@ -35,8 +36,13 @@ class BrainAnswering:
         reviewed = ReviewedProcesses(store)
         processes = [ReviewedProcesses.shown(process) for process in reviewed.about_first(args.screen_model)]
         if not processes:
-            return {"called": False, "found": False, "answer": "", "sources": [], "suggest_request": False}
-        prompt = AskPrompt(processes, args.language or reviewed.language(), ScreenName(store).of(args.screen_model))
+            return {"called": False, "found": False, "answer": "", "sources": [], "suggest_request": False, "cards": []}
+        prompt = AskPrompt(
+            processes,
+            args.language or reviewed.language(),
+            ScreenName(store).of(args.screen_model),
+            ChartableModels.of(store),
+        )
         client = OpenedAccount.client(args.account, self.sealing, self.transport)
         reply = await client.ask(prompt.system(), prompt.question(args.question, args.history[-HISTORY_TURNS_MAX:]))
         usage = OpenedAccount.usage(reply)

@@ -3,6 +3,24 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.32.0] — 2026-10-15
+
+### Added
+- **Piezas de una respuesta** (`dooservice_sdk.brain.AnswerCards`): además del texto, el
+  asistente puede proponer opciones (`choice`, `multi`), un dato que pedir (`field`), un
+  borrador de solicitud (`draft`), el diagrama de un proceso revisado (`flow`), un gráfico
+  (`chart`) y una tabla corta (`table`). Se guarda solo lo del catálogo, recortado
+  (`CARDS_MAX`, opciones 2–6, tabla 8×4); el diagrama se rehace desde el proceso revisado,
+  no desde lo que escribió el modelo.
+- Un gráfico nombra solo un modelo que el cerebro conoce (`ChartableModels`) y un campo por
+  el que agrupar: las cifras las cuenta el Odoo del cliente con el acceso de la persona.
+- `AnswerCardKind`, `ChartKind`, `FieldKind` en `dooservice_protocol`; `MemoryKind.FEEDBACK`
+  para las valoraciones 👍/👎 de las respuestas, que entran en la memoria del proyecto.
+
+### Changed
+- `AskPrompt` explica al modelo el contrato de las piezas y `Answering` las devuelve en
+  `cards`; un borrador solo va cuando la respuesta propone una solicitud.
+
 ## [3.31.1] — 2026-10-15
 
 ### Fixed

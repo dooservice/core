@@ -170,7 +170,7 @@ PROPOSE_MEMORY_KINDS = frozenset(
     }
 )
 #: What a person may write into the memory by hand.
-NOTE_KINDS = frozenset({MemoryKind.NOTE, MemoryKind.DECISION, MemoryKind.INCIDENT})
+NOTE_KINDS = frozenset({MemoryKind.NOTE, MemoryKind.DECISION, MemoryKind.INCIDENT, MemoryKind.FEEDBACK})
 
 #: Where each provider answers, unless the account names another address.
 ANTHROPIC_URL = "https://api.anthropic.com"
@@ -186,3 +186,20 @@ PROVIDER_ERROR_SHOWN = 300
 
 #: The module Odoo writes an XML id under when it exports a record made in its screens.
 EXPORT_MODULE = "__export__"
+
+#: How much an answer's pieces may hold: the customer's Odoo draws them as they come.
+CARDS_MAX = 3
+CARD_OPTIONS_MIN = 2
+CARD_OPTIONS_MAX = 6
+CARD_TABLE_ROWS_MAX = 8
+CARD_TABLE_COLUMNS_MAX = 4
+CARD_ID_MAX = 40
+CARD_LABEL_MAX = 80
+CARD_HINT_MAX = 140
+CARD_TEXT_MAX = 600
+#: What a chart may count: rows, and nothing else, so no amount reaches the model's words.
+CHART_MEASURE = "__count"
+#: The characters of a field or model name a chart may group by.
+NAME_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_.")
+#: How many models, those with the most rows, an answer is offered to chart.
+CHARTABLE_MODELS_MAX = 40

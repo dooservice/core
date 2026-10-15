@@ -83,7 +83,14 @@ async def test_with_nothing_reviewed_the_model_is_not_asked(tmp_path: Path) -> N
 
     result = await asked.ask()
 
-    assert result == {"called": False, "found": False, "answer": "", "sources": [], "suggest_request": False}
+    assert result == {
+        "called": False,
+        "found": False,
+        "answer": "",
+        "sources": [],
+        "suggest_request": False,
+        "cards": [],
+    }
     assert asked.server.provider.requests == []
 
 

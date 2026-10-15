@@ -73,6 +73,32 @@ class MemoryKind(StrEnum):
     UNANSWERED = "unanswered"
     #: A request from the customer's Odoo that reached production, with who asked and who approved.
     REQUEST = "request"
+    #: A customer's 👍 or 👎 on an answer, with the question it answered.
+    FEEDBACK = "feedback"
+
+
+class AnswerCardKind(StrEnum):
+    """The pieces an answer may carry besides its text; the customer's Odoo draws only these."""
+
+    CHOICE = "choice"
+    MULTI = "multi"
+    FIELD = "field"
+    DRAFT = "draft"
+    FLOW = "flow"
+    CHART = "chart"
+    TABLE = "table"
+
+
+class ChartKind(StrEnum):
+    BAR = "bar"
+    LINE = "line"
+    PIE = "pie"
+
+
+class FieldKind(StrEnum):
+    TEXT = "text"
+    DATE = "date"
+    NUMBER = "number"
 
 
 class BrainRequestKind(StrEnum):
