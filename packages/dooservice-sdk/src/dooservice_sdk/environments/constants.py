@@ -14,8 +14,13 @@ PLATFORM_ADDONS = "/opt/dooservice/addons"
 #: The assistant's key and the platform's address, read by `dooservice_brain` from odoo.conf.
 ASSISTANT_KEY_OPTION = "dooservice_assistant_key"
 ASSISTANT_URL_OPTION = "dooservice_assistant_url"
+#: The platform's public key that Connect checks a link from the panel with, and the
+#: server-wide module that serves it: loaded from odoo.conf, never installed in a database.
+CONNECT_KEY_OPTION = "dooservice_connect_key"
+SERVER_WIDE_OPTION = "server_wide_modules"
+CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
 #: Options the platform writes into odoo.conf on its own and every rewrite keeps.
-KEPT_OPTIONS = (ASSISTANT_KEY_OPTION, ASSISTANT_URL_OPTION)
+KEPT_OPTIONS = (ASSISTANT_KEY_OPTION, ASSISTANT_URL_OPTION, CONNECT_KEY_OPTION, SERVER_WIDE_OPTION)
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring
 #: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2

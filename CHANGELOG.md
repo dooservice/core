@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.29.0] — 2026-10-15
+
+### Added
+- **Conectar desde el panel** (`dooservice_sdk.connect.ConnectConfiguration`): la clave
+  pública de la plataforma (`dooservice_connect_key`) y `server_wide_modules =
+  base,web,dooservice_connect` en el `odoo.conf` de todos los entornos, conservadas en cada
+  reescritura (`KEPT_OPTIONS`). Sin reinicio: Odoo las lee al arrancar.
+- `AgentCapability.CONNECT` (`connect/1`).
+
 ## [3.28.1] — 2026-10-15
 
 ### Fixed

@@ -39,6 +39,8 @@ class AgentCapability(StrEnum):
     BRAIN_BUILD = "brain/build"
     #: Requests that automate or adopt what was made by hand, and proposals from the memory.
     BRAIN_AUTOMATE = "brain/automate"
+    #: Its environments take a link signed by the platform from «Connect» in the panel.
+    CONNECT = "connect/1"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
     #: server; said by the machine, so one reinstalled as something else stops claiming it.
     RELAY = "relay"
