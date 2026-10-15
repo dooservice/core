@@ -16,7 +16,7 @@ from dooservice_protocol import BrainDraftArgs
 from ..sealing import Sealing
 from .errors import AiReplyError
 from .index import BrainIndex
-from .model_client import ModelClient
+from .opened_account import OpenedAccount
 from .processes import BrainProcesses
 from .prompt import DraftPrompt
 from .store import BrainStore
@@ -35,15 +35,11 @@ class ProcessDrafting:
         pending = processes.pending(args.only_changed)
         if not facts or (args.only_changed and processes.all and not pending):
             return {"called": False, "drafted": 0}
-        account = args.account
-        key = self.sealing.open(account.sealed_key)
-        client = ModelClient(
-            account.provider, account.model, key, account.base_url, self.transport, account.max_output_tokens
-        )
+        client = OpenedAccount.client(args.account, self.sealing, self.transport)
         language = args.language or processes.language()
         prompt = DraftPrompt(facts, language)
         reply = await client.ask(prompt.system(), prompt.question(pending if processes.all else []))
-        usage = {"model": reply.model, "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens}
+        usage = OpenedAccount.usage(reply)
         try:
             drafted = processes.apply_draft(prompt.parse(reply.text), language)
         except AiReplyError as error:

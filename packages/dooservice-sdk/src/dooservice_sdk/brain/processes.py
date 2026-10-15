@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from dooservice_protocol import ProcessState
+
 from .constants import PROCESS_CONTENT_KEYS
 from .errors import UnknownProcessError
 from .store import BrainStore
-
-DRAFT, REVIEWED, STALE = "draft", "reviewed", "stale"
 
 
 class BrainProcesses:
@@ -46,8 +46,8 @@ class BrainProcesses:
                 continue
             process["needs_draft"] = True
             process["changed_facts"] = sorted(set(process.get("changed_facts", [])) | set(hit))
-            if process.get("state") == REVIEWED:
-                process["state"] = STALE
+            if process.get("state") == ProcessState.REVIEWED:
+                process["state"] = ProcessState.STALE
             marked += 1
         return marked
 
@@ -66,9 +66,9 @@ class BrainProcesses:
             try:
                 process = self.find(content["key"])
             except UnknownProcessError:
-                self.all.append({**content, "state": DRAFT, "drafted_at": now, "language": language})
+                self.all.append({**content, "state": ProcessState.DRAFT, "drafted_at": now, "language": language})
                 continue
-            if process.get("state") == DRAFT:
+            if process.get("state") == ProcessState.DRAFT:
                 process.update({key: content[key] for key in PROCESS_CONTENT_KEYS})
             else:
                 process["proposal"] = {key: content[key] for key in PROCESS_CONTENT_KEYS}
@@ -85,7 +85,7 @@ class BrainProcesses:
         if name:
             process["name"] = name
         process.update(
-            state=REVIEWED,
+            state=ProcessState.REVIEWED,
             reviewed_by=reviewer,
             changed_facts=[],
             needs_draft=False,

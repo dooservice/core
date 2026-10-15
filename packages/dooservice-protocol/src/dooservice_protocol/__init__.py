@@ -1,20 +1,33 @@
 from .brain import (
     AiProvider,
     AiTask,
+    BrainAskArgs,
     BrainDraftArgs,
     BrainFactsArgs,
     BrainNoteArgs,
     BrainPart,
     BrainReadArgs,
+    BrainRequestKind,
     BrainReviewArgs,
     BrainStepEdit,
+    BrainTurn,
+    BrainTurnRole,
+    BrainUnderstandArgs,
     FactKind,
     MemoryKind,
+    ProcessState,
     SealedAiAccount,
 )
 from .capabilities import OPERATOR_CAPABILITY_PREFIX, AgentCapability
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
-from .constants import AGENT_RESTARTED, JUDGED_FROM_BYTES, NOTE_MAX_CHARACTERS, SUSPICIOUS_RATIO
+from .constants import (
+    AGENT_RESTARTED,
+    HISTORY_TURNS_MAX,
+    JUDGED_FROM_BYTES,
+    NOTE_MAX_CHARACTERS,
+    QUESTION_MAX_CHARACTERS,
+    SUSPICIOUS_RATIO,
+)
 from .jobs import (
     BackupCreateArgs,
     BackupMultipartCompleteArgs,
@@ -65,9 +78,11 @@ from .platform import AgentSettingsArgs, EnvRenewImageArgs
 
 __all__ = [
     "AGENT_RESTARTED",
+    "HISTORY_TURNS_MAX",
     "JUDGED_FROM_BYTES",
     "NOTE_MAX_CHARACTERS",
     "OPERATOR_CAPABILITY_PREFIX",
+    "QUESTION_MAX_CHARACTERS",
     "SUSPICIOUS_RATIO",
     "AgentCapability",
     "AgentSettingsArgs",
@@ -80,13 +95,18 @@ __all__ = [
     "BackupRestoreArgs",
     "BackupRetentionArgs",
     "BackupVerifyArgs",
+    "BrainAskArgs",
     "BrainDraftArgs",
     "BrainFactsArgs",
     "BrainNoteArgs",
     "BrainPart",
     "BrainReadArgs",
+    "BrainRequestKind",
     "BrainReviewArgs",
     "BrainStepEdit",
+    "BrainTurn",
+    "BrainTurnRole",
+    "BrainUnderstandArgs",
     "CodePublishArgs",
     "ConsoleAiMode",
     "ConsoleAllowChangesArgs",
@@ -116,6 +136,7 @@ __all__ = [
     "MemoryKind",
     "MultipartPart",
     "NatsCredentialsSetArgs",
+    "ProcessState",
     "ProjectCreateArgs",
     "ProjectDeleteArgs",
     "ProjectKeySetupArgs",

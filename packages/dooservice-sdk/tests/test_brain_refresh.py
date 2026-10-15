@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from dooservice_protocol import ProcessState
 from dooservice_sdk.brain.memory import BrainMemory
-from dooservice_sdk.brain.processes import STALE, BrainProcesses
+from dooservice_sdk.brain.processes import BrainProcesses
 from dooservice_sdk.brain.refresh import BrainRefresh
 from dooservice_sdk.brain.store import BrainStore
 
@@ -73,6 +74,6 @@ async def test_a_reviewed_process_on_a_changed_fact_is_marked_to_review(tmp_path
     summary = await BrainRefresh(BrainProduction(fields=changed), tmp_path).run(PROJECT, environment, "nightly")
 
     process = BrainProcesses(store).find("quote-to-cash")
-    assert process["state"] == STALE
+    assert process["state"] == ProcessState.STALE
     assert process["changed_facts"] == ["field:sale.order.x_channel"]
     assert summary["changes"] == {"added": 0, "removed": 0, "changed": 1}

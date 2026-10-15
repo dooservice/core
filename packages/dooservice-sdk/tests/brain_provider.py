@@ -29,8 +29,9 @@ ANSWER = {
 
 
 class Provider:
-    def __init__(self) -> None:
+    def __init__(self, answer: dict | None = None) -> None:
         self.requests: list[httpx.Request] = []
+        self.answered = ANSWER if answer is None else answer
 
     def answer(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -39,7 +40,7 @@ class Provider:
             json={
                 "model": "claude-haiku-5-5",
                 "stop_reason": "end_turn",
-                "content": [{"type": "text", "text": json.dumps(ANSWER)}],
+                "content": [{"type": "text", "text": json.dumps(self.answered)}],
                 "usage": {"input_tokens": 900, "output_tokens": 300},
             },
         )
@@ -52,12 +53,19 @@ class Server:
         self.store = BrainStore(tmp_path / "projects", "acme")
         self.provider = Provider()
 
-    def args(self, only_changed: bool = True, max_output_tokens: int = 0) -> BrainDraftArgs:
+    def account(self, max_output_tokens: int = 0) -> SealedAiAccount:
         public = nacl.public.PublicKey(base64.b64decode(self.sealing.public()))
         sealed = base64.b64encode(nacl.public.SealedBox(public).encrypt(KEY.encode())).decode()
-        account = SealedAiAccount("anthropic", "claude-haiku-5-5", sealed, max_output_tokens=max_output_tokens)
+        return SealedAiAccount("anthropic", "claude-haiku-5-5", sealed, max_output_tokens=max_output_tokens)
+
+    @property
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.provider.answer)
+
+    def args(self, only_changed: bool = True, max_output_tokens: int = 0) -> BrainDraftArgs:
+        account = self.account(max_output_tokens)
         return BrainDraftArgs(project_name="acme", account=account, language="es", only_changed=only_changed)
 
     async def draft(self, only_changed: bool = True, max_output_tokens: int = 0) -> dict:
-        drafting = ProcessDrafting(self.tmp_path / "projects", self.sealing, httpx.MockTransport(self.provider.answer))
+        drafting = ProcessDrafting(self.tmp_path / "projects", self.sealing, self.transport)
         return await drafting.run(self.args(only_changed, max_output_tokens))

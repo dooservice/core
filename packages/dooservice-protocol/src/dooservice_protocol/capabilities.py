@@ -31,6 +31,8 @@ class AgentCapability(StrEnum):
     BACKUP_ORIGIN = "backup/origin"
     #: A clone can be made from a full backup of the source instead of the source as it is.
     CLONE_FROM_BACKUP = "clone/from-backup"
+    #: A customer's question answered, and a request read back, from the reviewed processes.
+    BRAIN_ASK = "brain/ask"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
     #: server; said by the machine, so one reinstalled as something else stops claiming it.
     RELAY = "relay"

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 
 from .constants import DRAFT_FACTS_PER_KIND, PROCESS_KEY_CHARACTERS, PROCESS_KEY_MAX_LENGTH
-from .errors import AiReplyError
+from .reply import ReplyJson
 
 
 class DraftPrompt:
@@ -50,18 +50,12 @@ class DraftPrompt:
         return "\n".join(lines)
 
     def parse(self, answer: str) -> list[dict]:
-        start, end = answer.find("{"), answer.rfind("}")
-        if start < 0 or end <= start:
-            raise AiReplyError("no JSON in the answer")
-        try:
-            document = json.loads(answer[start : end + 1])
-        except ValueError as error:
-            raise AiReplyError(str(error)) from error
-        drafted = []
-        for process in document.get("processes", []) if isinstance(document, dict) else []:
-            if isinstance(process, dict) and process.get("name"):
-                drafted.append(self.clean(process))
-        return drafted
+        document = ReplyJson.document(answer)
+        return [
+            self.clean(process)
+            for process in document.get("processes", [])
+            if isinstance(process, dict) and process.get("name")
+        ]
 
     def clean(self, process: dict) -> dict:
         key = (

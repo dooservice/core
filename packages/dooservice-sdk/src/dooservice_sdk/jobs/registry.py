@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_verify import BackupVerify
-from .handlers.brain import BrainDraft, BrainFacts, BrainNote, BrainRead, BrainReview
+from .handlers.brain import BrainAsk, BrainDraft, BrainFacts, BrainNote, BrainRead, BrainReview, BrainUnderstand
 from .handlers.code import CodePublish
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
@@ -78,6 +78,8 @@ JOBS: dict[str, type] = {
     "brain.facts": BrainFacts,
     "brain.read": BrainRead,
     "brain.draft": BrainDraft,
+    "brain.ask": BrainAsk,
+    "brain.understand": BrainUnderstand,
     "brain.review": BrainReview,
     "brain.note": BrainNote,
     "console.close": ConsoleClose,

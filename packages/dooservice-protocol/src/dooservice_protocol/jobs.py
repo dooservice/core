@@ -82,6 +82,10 @@ class JobKind(StrEnum):
     BRAIN_DRAFT = "brain.draft"
     BRAIN_REVIEW = "brain.review"
     BRAIN_NOTE = "brain.note"
+    #: A customer's question answered from the reviewed processes, and a request read back
+    #: before it is sent.
+    BRAIN_ASK = "brain.ask"
+    BRAIN_UNDERSTAND = "brain.understand"
 
 
 class EnvProvisionArgs(msgspec.Struct):

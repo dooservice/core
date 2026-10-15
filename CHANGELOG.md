@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.26.0] — 2026-10-15
+
+### Added
+- **El cliente pregunta al cerebro** (`brain.ask`, `BrainAnswering`): la IA responde solo con
+  los procesos revisados, sin ids de hechos ni registros, y cita los pasos en que se apoya;
+  una fuente que no existe se descarta y una respuesta sin fuentes no cuenta como
+  encontrada. Sin nada revisado no se llama al modelo. Lo que no supo responder queda en la
+  memoria del servidor como `unanswered`, para que la consultora lo vea.
+- **Una solicitud se lee de vuelta antes de enviarse** (`brain.understand`,
+  `RequestUnderstanding`): título, resumen, tipo (`BrainRequestKind`: `view`, `automate`,
+  `build`) y el modelo al que se refiere, con cuántos registros tenía en la última lectura.
+  Un tipo que no sea uno de los tres se toma como `build`, y un modelo que este Odoo no
+  tiene se descarta.
+- Protocolo: `BrainAskArgs`, `BrainUnderstandArgs`, `BrainTurn`, `BrainTurnRole`,
+  `ProcessState`, `MemoryKind.UNANSWERED`, `AgentCapability.BRAIN_ASK` (`brain/ask`),
+  `QUESTION_MAX_CHARACTERS` y `HISTORY_TURNS_MAX`.
+
+### Changed
+- `ReplyJson` y `OpenedAccount` reúnen lo que comparten los borradores, las preguntas y las
+  solicitudes: sacar el JSON de la respuesta y abrir la cuenta sellada en memoria.
+- Los estados de un proceso son `ProcessState` en lugar de textos sueltos.
+
 ## [3.25.1] — 2026-10-14
 
 ### Added

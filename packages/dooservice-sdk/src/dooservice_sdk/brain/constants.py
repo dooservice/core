@@ -87,6 +87,8 @@ PROCESS_KEY_CHARACTERS = frozenset(ascii_lowercase + digits + "-")
 PROCESS_KEY_MAX_LENGTH = 60
 #: The most memory entries shown at once; the file keeps every one.
 MEMORY_ENTRIES_SHOWN = 200
+#: How many models the model is shown to read a request back, the biggest first.
+UNDERSTAND_MODELS_SHOWN = 300
 #: What a person may write into the memory by hand.
 NOTE_KINDS = frozenset({MemoryKind.NOTE, MemoryKind.DECISION, MemoryKind.INCIDENT})
 

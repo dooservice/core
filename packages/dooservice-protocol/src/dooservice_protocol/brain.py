@@ -34,6 +34,15 @@ class BrainPart(StrEnum):
     MEMORY = "memory"
 
 
+class ProcessState(StrEnum):
+    """Where a process of the brain is: drafted by the AI, reviewed by a consultant, or changed since."""
+
+    DRAFT = "draft"
+    REVIEWED = "reviewed"
+    #: Reviewed, but a fact it stands on changed: it waits for another review.
+    STALE = "stale"
+
+
 class FactKind(StrEnum):
     """What one fact of the brain is about; the first part of its id, `field:sale.order.channel`."""
 
@@ -56,6 +65,24 @@ class MemoryKind(StrEnum):
     DECISION = "decision"
     INCIDENT = "incident"
     NOTE = "note"
+    #: A customer's question the reviewed processes could not answer, for a consultant to see.
+    UNANSWERED = "unanswered"
+
+
+class BrainRequestKind(StrEnum):
+    """What a customer asks to be built, by how far it reaches: each kind is approved its own way."""
+
+    #: Lists, boards, filters and reports: it only reads.
+    VIEW = "view"
+    #: Notices, scheduled tasks, new fields: it changes what happens on its own.
+    AUTOMATE = "automate"
+    #: New models, integrations, accounting or tax logic: never from the assistant.
+    BUILD = "build"
+
+
+class BrainTurnRole(StrEnum):
+    CUSTOMER = "customer"
+    ASSISTANT = "assistant"
 
 
 class SealedAiAccount(msgspec.Struct, frozen=True):
@@ -116,3 +143,35 @@ class BrainNoteArgs(msgspec.Struct):
     text: str
     author: str
     kind: str = MemoryKind.NOTE
+
+
+class BrainTurn(msgspec.Struct):
+    """One earlier turn of a conversation, kept by the customer's Odoo and sent back with the next question."""
+
+    role: str
+    text: str
+
+
+class BrainAskArgs(msgspec.Struct):
+    """A customer's question, answered from the reviewed processes only.
+
+    `screen_model` is the Odoo model of the screen the question was asked from, so the
+    processes about it come first; empty from anywhere else.
+    """
+
+    project_name: str
+    account: SealedAiAccount
+    question: str
+    language: str = ""
+    screen_model: str = ""
+    history: list[BrainTurn] = msgspec.field(default_factory=list)
+
+
+class BrainUnderstandArgs(msgspec.Struct):
+    """What a customer asked for, read back to them before it is sent: what, of what kind, over which model."""
+
+    project_name: str
+    account: SealedAiAccount
+    text: str
+    language: str = ""
+    screen_model: str = ""
