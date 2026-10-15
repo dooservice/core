@@ -1,6 +1,6 @@
 [project]
 name = "dooservice-core-workspace"
-version = "3.29.0"
+version = "3.30.0"
 description = "dooservice core — shared SDK, models, transport and protocol packages"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
