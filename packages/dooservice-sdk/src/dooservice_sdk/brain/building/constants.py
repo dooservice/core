@@ -77,7 +77,6 @@ LINKED_ACTION_COLUMNS = ("action_server_id", "ir_actions_server_id")
 #: The kinds of facts that do not say which module brought them; asked of the environment when adopted.
 UNOWNED_KINDS = {FactKind.AUTOMATION: "base.automation", FactKind.CRON: "ir.cron"}
 #: The module of the XML ids Odoo gives to what is exported from its screens: still made by hand.
-EXPORT_MODULE = "__export__"
 
 #: What the AI is told of every request it builds; the language is named by its ISO 639-1 code.
 BUILD_COMMON_RULES = (

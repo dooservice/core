@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING
 
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER
 
-from ..constants import READ_ONLY_SESSION
-from .constants import EXPORT_MODULE
+from ..constants import EXPORT_MODULE, READ_ONLY_SESSION
 from .names import BuildNames
 
 if TYPE_CHECKING:

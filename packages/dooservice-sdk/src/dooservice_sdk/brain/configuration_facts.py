@@ -23,6 +23,7 @@ class ConfigurationFacts:
                 model=row.get("model", ""),
                 trigger=row.get("trigger", ""),
                 active=bool(row.get("active")),
+                modules=sorted(row.get("modules") or []),
             )
         for row in self.builder.reading.rows("crons"):
             self.builder.add(
@@ -32,6 +33,7 @@ class ConfigurationFacts:
                 model=row.get("model", ""),
                 every=f"{row.get('interval_number')} {row.get('interval_type')}",
                 active=bool(row.get("active")),
+                modules=sorted(row.get("modules") or []),
             )
         for row in self.builder.reading.rows("actions"):
             self.builder.add(

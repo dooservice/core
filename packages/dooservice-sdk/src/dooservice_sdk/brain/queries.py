@@ -16,18 +16,6 @@ MODELS = (
     "FROM ir_model m LEFT JOIN pg_class c ON c.relname = replace(m.model, '.', '_') AND c.relkind = 'r' "
     "WHERE m.transient IS NOT TRUE",
 )
-AUTOMATIONS = (
-    "SELECT b.id, to_jsonb(b.name) AS name, m.model, b.trigger, b.active "
-    "FROM base_automation b JOIN ir_model m ON m.id = b.model_id",
-    "SELECT b.id, to_jsonb(s.name) AS name, m.model, b.trigger, b.active "
-    "FROM base_automation b JOIN ir_act_server s ON s.id = b.action_server_id JOIN ir_model m ON m.id = s.model_id",
-)
-CRONS = (
-    "SELECT c.id, to_jsonb(c.cron_name) AS name, m.model, c.interval_number, c.interval_type, c.active "
-    "FROM ir_cron c JOIN ir_act_server s ON s.id = c.ir_actions_server_id JOIN ir_model m ON m.id = s.model_id",
-    "SELECT c.id, to_jsonb(s.name) AS name, m.model, c.interval_number, c.interval_type, c.active "
-    "FROM ir_cron c JOIN ir_act_server s ON s.id = c.ir_actions_server_id JOIN ir_model m ON m.id = s.model_id",
-)
 COMPANIES = (
     "SELECT rc.id, rc.name, cur.name AS currency, co.code AS country "
     "FROM res_company rc LEFT JOIN res_currency cur ON cur.id = rc.currency_id "

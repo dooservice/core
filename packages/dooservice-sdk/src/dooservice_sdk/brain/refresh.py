@@ -63,7 +63,7 @@ class BrainRefresh:
         if previous:
             store.keep_in_history(previous)
             store.write(store.changes, diff.document(read_at, str(previous.get("read_at", ""))))
-            self.remember(store, diff, own | {name for name, module in disk.items() if module.origin == "submodule"})
+            self.remember(store, diff)
         processes = BrainProcesses(store)
         if processes.mark_changed(diff.touched):
             processes.save()
@@ -79,9 +79,9 @@ class BrainRefresh:
         return BrainSummary(store).build()
 
     @staticmethod
-    def remember(store: BrainStore, diff: FactsDiff, modules: set[str]) -> None:
+    def remember(store: BrainStore, diff: FactsDiff) -> None:
         memory = BrainMemory(store)
-        for fact_id in diff.hand_made(modules):
+        for fact_id in diff.hand_made():
             memory.add(
                 MemoryKind.FACT_CHANGED, code="made_in_odoo", subject=fact_id, label=diff.after[fact_id].get("name", "")
             )

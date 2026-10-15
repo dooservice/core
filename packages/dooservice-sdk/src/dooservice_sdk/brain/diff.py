@@ -6,7 +6,7 @@ out of the comparison: a fact changes when what it is changes, not when it grows
 
 from __future__ import annotations
 
-from .constants import HAND_MADE_KINDS, UNCOMPARED_ATTRIBUTES
+from .constants import EXPORT_MODULE, HAND_MADE_KINDS, UNCOMPARED_ATTRIBUTES
 
 
 class FactsDiff:
@@ -35,15 +35,17 @@ class FactsDiff:
     def touched(self) -> set[str]:
         return set(self.removed) | set(self.changed)
 
-    def hand_made(self, own_modules: set[str]) -> list[str]:
-        """Facts added since the last reading that no module of the customer's brought."""
+    def hand_made(self) -> list[str]:
+        """Facts added since the last reading that no module brought: made in Odoo's screens,
+        which leaves no XML id or an `__export__` one. One a module brings — the customer's,
+        Odoo's or the platform's own, as the assistant's crons — was installed, not made."""
         found = []
         for key in self.added:
             fact = self.after[key]
             if fact.get("kind") not in HAND_MADE_KINDS:
                 continue
-            modules = set(fact.get("modules") or [])
-            if fact.get("manual") or not modules or modules <= {"__export__"} or not modules & own_modules:
+            modules = set(fact.get("modules") or []) - {EXPORT_MODULE}
+            if fact.get("manual") or not modules:
                 found.append(key)
         return found
 

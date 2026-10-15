@@ -37,6 +37,40 @@ class CustomQueries:
             + f"HAVING f.state = 'manual' OR bool_or(d.module = ANY({self.modules}))",
         )
 
+    def crons(self) -> tuple[str, ...]:
+        """Every scheduled action, with the modules that brought it: one no module brought was made in Odoo."""
+        joined = (
+            "FROM ir_cron c JOIN ir_act_server s ON s.id = c.ir_actions_server_id JOIN ir_model m ON m.id = s.model_id "
+            "LEFT JOIN ir_model_data d ON d.model = 'ir.cron' AND d.res_id = c.id GROUP BY c.id, s.id, m.model"
+        )
+        modules = "array_remove(array_agg(DISTINCT d.module), NULL) AS modules "
+        return (
+            "SELECT c.id, to_jsonb(c.cron_name) AS name, m.model, c.interval_number, c.interval_type, c.active, "
+            + modules
+            + joined,
+            "SELECT c.id, to_jsonb(s.name) AS name, m.model, c.interval_number, c.interval_type, c.active, "
+            + modules
+            + joined,
+        )
+
+    def automations(self) -> tuple[str, ...]:
+        """Every automation rule, with the modules that brought it, as the scheduled actions."""
+        modules = "array_remove(array_agg(DISTINCT d.module), NULL) AS modules "
+        data = "LEFT JOIN ir_model_data d ON d.model = 'base.automation' AND d.res_id = b.id "
+        return (
+            "SELECT b.id, to_jsonb(b.name) AS name, m.model, b.trigger, b.active, "
+            + modules
+            + "FROM base_automation b JOIN ir_model m ON m.id = b.model_id "
+            + data
+            + "GROUP BY b.id, m.model",
+            "SELECT b.id, to_jsonb(s.name) AS name, m.model, b.trigger, b.active, "
+            + modules
+            + "FROM base_automation b JOIN ir_act_server s ON s.id = b.action_server_id "
+            + "JOIN ir_model m ON m.id = s.model_id "
+            + data
+            + "GROUP BY b.id, s.id, m.model",
+        )
+
     def actions(self) -> tuple[str, ...]:
         return (
             "SELECT s.id, to_jsonb(s.name) AS name, min(m.model) AS model, "

@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.31.1] — 2026-10-15
+
+### Fixed
+- Las tareas programadas y las automatizaciones se leen con los módulos que las traen
+  (`CustomQueries.crons`, `CustomQueries.automations`): antes todas parecían hechas a mano
+  en Odoo, incluidas las de Odoo y las del asistente.
+- «Hecho en Odoo» es solo lo que ningún módulo trajo (`FactsDiff.hand_made`): lo que trae
+  un módulo de Odoo o de la plataforma ya no se anota como creado a mano.
+
 ## [3.31.0] — 2026-10-15
 
 ### Added

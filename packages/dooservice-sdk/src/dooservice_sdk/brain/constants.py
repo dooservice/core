@@ -183,3 +183,6 @@ MODEL_TIMEOUT_SECONDS = 600
 MAX_OUTPUT_TOKENS = 16000
 #: How much of a provider's error answer is kept, enough to tell what it said.
 PROVIDER_ERROR_SHOWN = 300
+
+#: The module Odoo writes an XML id under when it exports a record made in its screens.
+EXPORT_MODULE = "__export__"
