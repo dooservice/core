@@ -16,7 +16,7 @@ from dooservice_sdk.brain.refresh import BrainRefresh
 
 from .brain_checkout import PROJECT, Checkout
 from .brain_production import BrainProduction
-from .brain_queries import CONFIGURATION_TABLES, SECRET_WORDS
+from .brain_queries import CONFIGURATION_TABLES, COUNTED_TABLES, SECRET_WORDS
 
 
 def test_no_column_holding_a_secret_is_granted() -> None:
@@ -31,7 +31,7 @@ def test_of_a_business_table_only_what_reaches_a_company_country_is_granted() ->
 
 
 def test_only_tables_the_queries_read_are_granted() -> None:
-    assert set(READABLE_COLUMNS) <= CONFIGURATION_TABLES
+    assert set(READABLE_COLUMNS) <= CONFIGURATION_TABLES | COUNTED_TABLES
 
 
 def test_the_role_cannot_log_in() -> None:

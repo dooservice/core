@@ -39,7 +39,72 @@ READABLE_COLUMNS = {
     "payment_acquirer": ["provider", "state"],
     "ir_mail_server": ["id", "name", "smtp_host", "active"],
     "fetchmail_server": ["id", "name", "server_type", "active"],
+    "sale_order": ["state", "is_subscription", "subscription_state", "plan_id", "team_id"],
+    "account_move": [
+        "move_type",
+        "state",
+        "journal_id",
+        "l10n_latam_document_type_id",
+        "payment_state",
+        "currency_id",
+        "invoice_payment_term_id",
+    ],
+    "account_payment": ["payment_type", "journal_id", "payment_method_line_id"],
+    "purchase_order": ["state"],
+    "stock_picking": ["picking_type_id"],
+    "project_task": ["stage_id"],
+    "hr_expense": ["state"],
+    "crm_lead": ["stage_id"],
+    "pos_order": ["config_id"],
+    "mrp_production": ["state"],
+    "helpdesk_ticket": ["stage_id"],
+    "account_journal": ["id", "name", "type"],
+    "sale_subscription_plan": ["id", "name", "billing_period_value", "billing_period_unit"],
+    "crm_team": ["id", "name"],
+    "l10n_latam_document_type": ["id", "name"],
+    "account_payment_term": ["id", "name"],
+    "account_payment_method_line": ["id", "name"],
+    "stock_picking_type": ["id", "name"],
+    "project_task_type": ["id", "name"],
+    "crm_stage": ["id", "name"],
+    "pos_config": ["id", "name"],
+    "helpdesk_stage": ["id", "name"],
+    "account_followup_followup_line": ["id", "name", "delay"],
 }
+#: How the records of a business table are spread: `count(*)` grouped by one column that is
+#: a state, a type or a reference to configuration, never a person, an amount or a date.
+#: (model, table, column, configuration table its name is read from, condition).
+USAGE_DIMENSIONS = (
+    ("sale.order", "sale_order", "state", "", ""),
+    ("sale.order", "sale_order", "subscription_state", "", "t.is_subscription"),
+    ("sale.order", "sale_order", "plan_id", "sale_subscription_plan", "t.is_subscription"),
+    ("sale.order", "sale_order", "team_id", "crm_team", ""),
+    ("account.move", "account_move", "move_type", "", "t.state = 'posted'"),
+    ("account.move", "account_move", "journal_id", "account_journal", "t.state = 'posted'"),
+    ("account.move", "account_move", "l10n_latam_document_type_id", "l10n_latam_document_type", "t.state = 'posted'"),
+    ("account.move", "account_move", "payment_state", "", "t.state = 'posted' AND t.move_type = 'out_invoice'"),
+    ("account.move", "account_move", "currency_id", "res_currency", "t.state = 'posted'"),
+    ("account.move", "account_move", "invoice_payment_term_id", "account_payment_term", "t.move_type = 'out_invoice'"),
+    ("account.payment", "account_payment", "payment_type", "", ""),
+    ("account.payment", "account_payment", "journal_id", "account_journal", ""),
+    ("account.payment", "account_payment", "payment_method_line_id", "account_payment_method_line", ""),
+    ("purchase.order", "purchase_order", "state", "", ""),
+    ("stock.picking", "stock_picking", "picking_type_id", "stock_picking_type", ""),
+    ("project.task", "project_task", "stage_id", "project_task_type", ""),
+    ("hr.expense", "hr_expense", "state", "", ""),
+    ("crm.lead", "crm_lead", "stage_id", "crm_stage", ""),
+    ("pos.order", "pos_order", "config_id", "pos_config", ""),
+    ("mrp.production", "mrp_production", "state", "", ""),
+    ("helpdesk.ticket", "helpdesk_ticket", "stage_id", "helpdesk_stage", ""),
+)
+#: The columns whose counts add up to all of a model's rows, so they correct the planner's estimate.
+COUNTING_DIMENSIONS = frozenset({"state", "move_type", "payment_type", "stage_id", "journal_id", "picking_type_id"})
+#: The configuration read whole, as settings: (model, table, its columns besides id and name).
+SETTING_TABLES = (
+    ("account.journal", "account_journal", ("type",)),
+    ("sale.subscription.plan", "sale_subscription_plan", ("billing_period_value", "billing_period_unit")),
+    ("account_followup.followup.line", "account_followup_followup_line", ("delay",)),
+)
 #: Fields every model has, which say nothing about what the customer added.
 BOOKKEEPING_FIELDS = ("id", "create_uid", "create_date", "write_uid", "write_date", "display_name")
 #: What a module name may hold before it is written into a query.
@@ -58,7 +123,7 @@ REPORT_MODEL = "ir.actions.report"
 FALLBACK_LANGUAGE = "en_US"
 
 #: Attributes that move on their own and do not make a fact different.
-UNCOMPARED_ATTRIBUTES = frozenset({"rows"})
+UNCOMPARED_ATTRIBUTES = frozenset({"rows", "usage"})
 #: The kinds a person creates from Odoo's screens, worth a line in the memory when one appears by hand.
 HAND_MADE_KINDS = frozenset(
     {FactKind.FIELD, FactKind.AUTOMATION, FactKind.CRON, FactKind.ACTION, FactKind.GROUP, FactKind.RULE}

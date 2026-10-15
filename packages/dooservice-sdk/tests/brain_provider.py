@@ -22,7 +22,7 @@ ANSWER = {
             "name": "Quote to cash",
             "areas": ["Sales"],
             "summary": "",
-            "steps": [{"title": "Sell", "text": "", "facts": ["module:sale", "module:invented"]}],
+            "steps": [{"title": "Sell", "text": "", "facts": ["model:sale.order", "module:invented"]}],
         }
     ]
 }

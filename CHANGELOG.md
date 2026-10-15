@@ -3,6 +3,28 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.28.0] — 2026-10-15
+
+### Changed
+- **Los procesos describen cómo trabaja la empresa, no Odoo.** Las instrucciones de la IA
+  piden un proceso por flujo real (de la venta al cobro), con las cifras y la configuración
+  propias de la empresa en cada paso, y nunca un módulo instalado sin uso ni un paso sin
+  evidencia (sin albaranes, sin extractos o sin activos no se mencionan).
+- `ProcessEvidence`: un proceso que no se apoya en ningún modelo con registros se descarta.
+- «Redactar de nuevo» (`only_changed=False`) describe todo desde cero: los borradores que ya
+  no salen se quitan, y los procesos revisados conservan su clave.
+
+### Added
+- **Cómo se usa el Odoo, contado** (`UsageQueries`, `UsageFacts`): de las tablas de negocio
+  solo `count(*)` agrupado por una columna de estado, tipo o referencia a configuración
+  (pedidos por estado, plan y equipo; asientos por tipo, diario, documento, estado de pago,
+  moneda y condición; pagos por tipo, diario y método; compras, albaranes, tareas, gastos,
+  CRM, TPV, fabricación y soporte), en `usage` de cada modelo. Nunca una persona, un importe
+  ni una fecha. El conteo exacto corrige la estimación de filas.
+- `FactKind.SETTING`: diarios, planes de suscripción y niveles de seguimiento con su nombre.
+- Pruebas: `test_brain_counts_only.py` (de una tabla de negocio solo se cuenta) y
+  `test_brain_company_processes.py`.
+
 ## [3.27.0] — 2026-10-15
 
 ### Added

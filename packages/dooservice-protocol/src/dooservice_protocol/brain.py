@@ -59,6 +59,8 @@ class FactKind(StrEnum):
     COMPANY = "company"
     INTEGRATION = "integration"
     CODE = "code"
+    #: Configuration that names how this company works: a journal, a plan, a follow-up level.
+    SETTING = "setting"
 
 
 class MemoryKind(StrEnum):

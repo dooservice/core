@@ -2,7 +2,8 @@
 
 A section this Odoo does not have — no automations installed, a payment table under its
 older name — is noted as unavailable and the rest is still read. Nothing here selects a
-business record: only configuration, and how many rows each model holds, approximately.
+business record: only configuration, how many rows each model holds, and how they are
+spread by state, type or configuration, counted.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from . import queries
 from .custom_queries import CustomQueries
 from .errors import ReadOnlyQueryError
 from .psql import ReadOnlyPsql
+from .usage_queries import UsageQueries
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +50,8 @@ class ProductionReading:
         await self.section("actions", custom.actions())
         await self.section("groups", custom.groups())
         await self.section("rules", custom.rules())
+        for name, variants in UsageQueries.dimensions() + UsageQueries.settings():
+            await self.section(name, variants)
         return self
 
     def rows(self, name: str) -> list[dict]:

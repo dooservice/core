@@ -13,7 +13,7 @@ from dooservice_sdk.brain.processes import BrainProcesses
 
 from .brain_provider import KEY, Server
 
-FACTS = {"module:sale": {"kind": "module", "name": "Sales", "origin": "odoo"}}
+FACTS = {"model:sale.order": {"kind": "model", "name": "Sales Order", "rows": 1200}}
 
 
 async def test_the_processes_come_back_drafted_with_what_they_cost(tmp_path: Path) -> None:
@@ -29,7 +29,7 @@ async def test_the_processes_come_back_drafted_with_what_they_cost(tmp_path: Pat
     }
     process = BrainProcesses(server.store).find("quote-to-cash")
     assert process["state"] == "draft"
-    assert process["steps"][0]["facts"] == ["module:sale"], "an id the facts do not have is dropped"
+    assert process["steps"][0]["facts"] == ["model:sale.order"], "an id the facts do not have is dropped"
 
 
 async def test_the_key_is_one_header_and_nothing_else(tmp_path: Path) -> None:
@@ -54,7 +54,7 @@ async def test_the_question_is_the_facts_and_nothing_more(tmp_path: Path) -> Non
     await server.draft()
 
     question = json.loads(server.provider.requests[0].content)["messages"][0]["content"]
-    assert question.splitlines()[1:] == ['module:sale | Sales | {"origin": "odoo"}']
+    assert question.splitlines()[1:] == ['model:sale.order | Sales Order | {"rows": 1200}']
 
 
 async def test_with_nothing_changed_the_model_is_not_asked(tmp_path: Path) -> None:

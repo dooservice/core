@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dooservice_sdk.brain import queries
 from dooservice_sdk.brain.custom_queries import CustomQueries
+from dooservice_sdk.brain.usage_queries import UsageQueries
 
 CONFIGURATION_TABLES = frozenset(
     {
@@ -26,6 +27,34 @@ CONFIGURATION_TABLES = frozenset(
         "ir_model_data",
         "res_groups",
         "ir_rule",
+        "account_journal",
+        "sale_subscription_plan",
+        "crm_team",
+        "l10n_latam_document_type",
+        "account_payment_term",
+        "account_payment_method_line",
+        "stock_picking_type",
+        "project_task_type",
+        "crm_stage",
+        "pos_config",
+        "helpdesk_stage",
+        "account_followup_followup_line",
+    }
+)
+#: Business tables the brain only counts, grouped by a state, a type or a configuration reference.
+COUNTED_TABLES = frozenset(
+    {
+        "sale_order",
+        "account_move",
+        "account_payment",
+        "purchase_order",
+        "stock_picking",
+        "project_task",
+        "hr_expense",
+        "crm_lead",
+        "pos_order",
+        "mrp_production",
+        "helpdesk_ticket",
     }
 )
 SECRET_WORDS = ("password", "smtp_pass", "smtp_user", "api_key", "secret", "token", "domain_force", "filter_domain")
@@ -49,6 +78,7 @@ class QueryText:
             custom.actions(),
             custom.groups(),
             custom.rules(),
+            *(variants for _, variants in UsageQueries.dimensions() + UsageQueries.settings()),
         )
         return [sql for section in sections for sql in section]
 

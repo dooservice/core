@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 
-from dooservice_protocol import BrainDraftArgs
+from dooservice_protocol import BrainDraftArgs, ProcessState
 
 from ..sealing import Sealing
 from .errors import AiReplyError
@@ -38,12 +38,16 @@ class ProcessDrafting:
         client = OpenedAccount.client(args.account, self.sealing, self.transport)
         language = args.language or processes.language()
         prompt = DraftPrompt(facts, language)
-        reply = await client.ask(prompt.system(), prompt.question(pending if processes.all else []))
+        redraft = pending if args.only_changed else [p for p in processes.all if p.get("state") != ProcessState.DRAFT]
+        reply = await client.ask(prompt.system(), prompt.question(redraft, only=args.only_changed))
         usage = OpenedAccount.usage(reply)
         try:
-            drafted = processes.apply_draft(prompt.parse(reply.text), language)
+            parsed = prompt.parse(reply.text)
+            drafted = processes.apply_draft(parsed, language)
         except AiReplyError as error:
             return {"called": True, "drafted": 0, "error": str(error), "usage": usage}
+        if not args.only_changed:
+            processes.forget_drafts_except({process["key"] for process in parsed})
         processes.save()
         BrainIndex(store).write()
         return {"called": True, "drafted": drafted, "usage": usage}

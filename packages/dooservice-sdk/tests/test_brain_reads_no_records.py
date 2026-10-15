@@ -14,13 +14,14 @@ from dooservice_sdk.brain.production import ProductionReading
 from dooservice_sdk.brain.psql import ReadOnlyPsql
 
 from .brain_production import BrainProduction
-from .brain_queries import CONFIGURATION_TABLES, SECRET_WORDS, QueryText
+from .brain_queries import CONFIGURATION_TABLES, COUNTED_TABLES, SECRET_WORDS, QueryText
 
 
-def test_every_query_reads_only_configuration_tables() -> None:
+def test_every_query_reads_only_configuration_tables_or_counts() -> None:
     read = set().union(*(QueryText.tables(sql) for sql in QueryText.all()))
 
-    assert read <= CONFIGURATION_TABLES, f"tables that are not configuration: {read - CONFIGURATION_TABLES}"
+    allowed = CONFIGURATION_TABLES | COUNTED_TABLES
+    assert read <= allowed, f"tables that are neither configuration nor counted: {read - allowed}"
 
 
 def test_the_one_business_table_is_joined_for_the_company_country_only() -> None:

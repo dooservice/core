@@ -75,6 +75,13 @@ class BrainProcesses:
             process.update(drafted_at=now, language=language, needs_draft=False)
         return len(drafted)
 
+    def forget_drafts_except(self, keys: set[str]) -> int:
+        """Drafts a full redraft no longer proposes go; what a consultant reviewed always stays."""
+        kept = [p for p in self.all if p.get("state") != ProcessState.DRAFT or p.get("key") in keys]
+        forgotten = len(self.all) - len(kept)
+        self.document["processes"] = kept
+        return forgotten
+
     def review(self, key: str, reviewer: str, name: str = "", steps: list[dict] | None = None) -> dict:
         process = self.find(key)
         proposal = process.pop("proposal", None)

@@ -12,6 +12,7 @@ from .configuration_facts import ConfigurationFacts
 from .names import OdooName
 from .origin import DiskModule
 from .production import ProductionReading
+from .usage_facts import UsageFacts
 
 
 class FactsBuilder:
@@ -49,6 +50,7 @@ class FactsBuilder:
                 modules=sorted(row.get("modules") or []),
             )
         ConfigurationFacts(self).add_all()
+        UsageFacts(self).add_all()
         for name, summary in self.code.items():
             self.add(f"code:{name}", "code", name, **summary)
         return self.facts
