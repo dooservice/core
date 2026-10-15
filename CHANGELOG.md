@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.28.1] — 2026-10-15
+
+### Fixed
+- La imagen que corre cada entorno se mide en cada heartbeat (`PlatformConvergence.live`,
+  `PlatformReport.live`), no solo en la ronda de la plataforma: un cambio por «Aplicar
+  ahora», un despliegue o una vuelta atrás se ve en el panel en el siguiente heartbeat.
+- `env.renew_image` devuelve `revision`, la imagen con la que quedó el contenedor.
+
 ## [3.28.0] — 2026-10-15
 
 ### Changed

@@ -50,6 +50,16 @@ class PlatformReport:
         report.state = state
         return report
 
+    async def live(self, report: PlatformState) -> PlatformState:
+        """What the containers run now, on every heartbeat: a new image taken between two rounds,
+        by «Apply now» or a rollback, shows at once instead of at the next round."""
+        pending = await self.images.pending()
+        return msgspec.structs.replace(
+            report,
+            environment_revisions=await self.revisions(),
+            environments_pending_image=[str(environment.id) for environment in pending],
+        )
+
     async def revisions(self) -> dict[str, str]:
         """What each live environment runs, by id, as the tag its container was made from."""
         docker, found = self.sdk.docker, {}

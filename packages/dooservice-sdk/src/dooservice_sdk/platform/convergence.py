@@ -88,6 +88,11 @@ class PlatformConvergence:
     def holding(self, environment_id: str):
         return self.consoles.holds.deploying(environment_id) if self.consoles else contextlib.nullcontext()
 
+    async def live(self) -> PlatformState:
+        """The last round's report, with what each environment runs measured again now."""
+        self.state = await PlatformReport(self.sdk, self.images()).live(self.state)
+        return self.state
+
     async def finish(self, state: ConvergenceState) -> PlatformState:
         """Each round, pinned images get their names back and consoles the images they need."""
         for name, reference in self.sdk.pins.document.aliases().items():

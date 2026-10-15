@@ -40,4 +40,6 @@ class EnvRenewImage:
             images.pins.forgive(args.environment_id)
             await ctx.progress("Taking a backup and recreating the container", 10)
             renewed = await images.renew(environment)
-        return {"environment_id": args.environment_id, "renewed": renewed}
+            container = await images.environments.live_container(environment)
+            revision = ctx.sdk.docker.tag_of(await ctx.sdk.docker.image_name_of(container)) if container else ""
+        return {"environment_id": args.environment_id, "renewed": renewed, "revision": revision}
