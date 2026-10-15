@@ -41,6 +41,9 @@ class AgentCapability(StrEnum):
     BRAIN_AUTOMATE = "brain/automate"
     #: Its environments take a link signed by the platform from «Connect» in the panel.
     CONNECT = "connect/1"
+    #: A page for every address its Odoo cannot answer, and a temporary copy that expired
+    #: says so for a while: its address is worth keeping in the zone until then.
+    STATUS_PAGES = "status_pages/1"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
     #: server; said by the machine, so one reinstalled as something else stops claiming it.
     RELAY = "relay"

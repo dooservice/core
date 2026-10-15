@@ -19,6 +19,14 @@ class ImageListing:
             return ""
         return container.attrs.get("Config", {}).get("Image", "")
 
+    async def labels_of(self, container_id: str) -> dict[str, str]:
+        """The labels a container was made with, or none without one."""
+        try:
+            container = await asyncio.to_thread(self.docker.containers.get, container_id)
+        except NotFound:
+            return {}
+        return dict(container.labels)
+
     @staticmethod
     def tag_of(name: str) -> str:
         """`16-20261010` from `ghcr.io/dooservice/dooservice-postgres:16-20261010`; nothing

@@ -20,6 +20,7 @@ from ..platform.pins import ImagePins
 from .pgdog import PgDogService
 from .postgres import SharedPostgresService
 from .service_status import ServiceStatus
+from .status import StatusPageService
 from .traefik import TraefikProxyService
 
 
@@ -48,6 +49,7 @@ class Bootstrap:
         postgres = replace(config.postgres, superuser_password=config.superuser_password())
         self.postgres = SharedPostgresService(docker, postgres, network_name, self.pins)
         self.pgdog = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name, self.pins)
+        self.status_page = StatusPageService(docker, config.status_dir, network_name, self.pins)
         self.proxy = TraefikProxyService(
             docker,
             proxy_config,
@@ -102,6 +104,7 @@ class Bootstrap:
         await self.docker.ensure_network(self.network_name)
         await self.postgres.ensure_running()
         await self.pgdog.ensure_running()
+        await self.status_page.ensure_running()
         await self.proxy.ensure_running()
         await self.forget_capture()
 
@@ -122,12 +125,14 @@ class Bootstrap:
 
     async def stop(self) -> None:
         await self.proxy.stop()
+        await self.status_page.stop()
         await self.pgdog.stop()
         await self.postgres.stop()
 
     async def destroy(self) -> None:
         await self.forget_capture()
         await self.proxy.destroy()
+        await self.status_page.destroy()
         await self.pgdog.destroy()
         await self.postgres.destroy()
 

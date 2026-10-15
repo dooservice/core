@@ -131,7 +131,8 @@ class TestTraefik:
         command = service.build_command()
 
         assert [flag for flag in command if "httpchallenge" in flag]
-        assert "--providers.file.directory=/certs" not in command
+        assert "--providers.file.directory=/certs" in command
+        assert "--entrypoints.websecure.http.middlewares=dooservice-status@file" in command
 
     def test_without_tls_nothing_is_redirected(self, tmp_path: Path) -> None:
         service = TraefikProxyService(

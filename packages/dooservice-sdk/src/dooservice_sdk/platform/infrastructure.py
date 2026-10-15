@@ -17,6 +17,7 @@ from dooservice_models.constants import (
     INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS,
     INFRASTRUCTURE_ORDER,
     POSTGRES_STOP_TIMEOUT_SECONDS,
+    SPEC_LABEL,
 )
 
 from ..bootstrap import Bootstrap
@@ -36,6 +37,8 @@ class InfrastructureUpdate:
                 return self.bootstrap.postgres.build_spec()
             case "pgdog":
                 return self.bootstrap.pgdog.build_spec()
+            case "status":
+                return self.bootstrap.status_page.build_spec()
             case _:
                 return self.bootstrap.proxy.build_spec()
 
@@ -52,14 +55,20 @@ class InfrastructureUpdate:
             wanted = await self.docker.image_id(spec.image)
             health = await self.docker.health_of(spec.name)
             pinned = self.bootstrap.pins.pinned_infrastructure(component)
+            same_image = pinned is None or (bool(running) and running == wanted)
             states[component] = ComponentState(
                 running=running.removeprefix("sha256:")[:12],
-                current=pinned is None or (bool(running) and running == wanted),
+                current=same_image and await self.same_settings(spec),
                 healthy=health in ("healthy", "running"),
                 revision=self.docker.tag_of(await self.docker.image_name_of(spec.name)),
                 pinned=pinned.tag if pinned else "",
             )
         return states
+
+    async def same_settings(self, spec: ContainerSpec) -> bool:
+        """Whether the container was made with the settings this agent would make it with now."""
+        labels = await self.docker.labels_of(spec.name)
+        return not labels or labels.get(SPEC_LABEL, "") == spec.labels.get(SPEC_LABEL, "")
 
     async def outdated(self) -> list[str]:
         """What runs something other than its pin and has a container to replace."""

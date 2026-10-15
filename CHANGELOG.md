@@ -3,6 +3,33 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.30.0] — 2026-10-15
+
+### Added
+- **Páginas de estado** (`dooservice_sdk.status`): mientras un Odoo no puede atender, el
+  navegador ve qué pasa en lugar del «Bad Gateway» de Traefik. El agente escribe una ficha
+  por dirección en `<data_dir>/status/<host>.json` (caso, paso y porcentaje):
+  - `JobStatus`: creándose, actualizando, restaurando o arrancando, con el paso y el
+    porcentaje de cada trabajo mientras dura (`JOB_CASES`).
+  - `StatusRound`: entre trabajos, lo que es cada entorno —detenido, arrancando, sin
+    respuesta, dominio propio en verificación—, cada 15 s y al acabar cada trabajo.
+  - Mantenimiento mientras la plataforma sustituye un contenedor compartido, y
+    «actualizando» mientras renueva la imagen de un entorno en la ventana.
+  - `env.delete` con `expired`: la copia temporal caducada lo dice durante 7 días.
+- `StatusPageService`: el contenedor `dooservice-status` (componente `status` de la
+  plataforma), con las fichas montadas en solo lectura. `StatusPages` lo arranca con el
+  agente.
+- `StatusRouting`: `status.yml` en el directorio que Traefik vigila, con una ruta comodín
+  de prioridad mínima y el middleware de errores 502–504 en el entrypoint. Si la página
+  de estado cae, Traefik vuelve a dar su propio error, como antes.
+- `DockerClient.labels_of`.
+
+### Changed
+- Traefik vigila siempre `/certs` (también con ACME) y lleva `dooservice.spec`: un
+  contenedor compartido con otro valor se sustituye en la ventana como si cambiara su
+  imagen (`InfrastructureUpdate.same_settings`).
+- `INFRASTRUCTURE_ORDER` empieza por `status`.
+
 ## [3.29.0] — 2026-10-15
 
 ### Added

@@ -12,6 +12,7 @@ from dooservice_transport.protocol.server_state import ConvergenceState, Platfor
 from ..console import ConsoleManager
 from ..errors import EnvironmentHeldError, PlatformError
 from ..sdk import DooServiceSDK
+from ..status import EnvironmentAddresses, StatusCard, StatusCase, StatusRound
 from .downloads import PlatformDownloads
 from .environments import EnvironmentImages
 from .infrastructure import InfrastructureUpdate
@@ -59,13 +60,24 @@ class PlatformConvergence:
             if not may_cut:
                 return True
             try:
-                await update.apply(component)
+                await self.in_maintenance(update, component)
             except PlatformError as failure:
                 log.error("%s", failure)
                 self.sdk.pins.fail(component)
                 self.state.failed_step = component
                 return False
         return False
+
+    async def in_maintenance(self, update: InfrastructureUpdate, component: str) -> None:
+        """Every address says the server is in maintenance while a shared container is replaced."""
+        board = self.sdk.status
+        board.maintenance = True
+        try:
+            await StatusRound(self.sdk.docker, board).run()
+            await update.apply(component)
+        finally:
+            board.maintenance = False
+            board.nudge()
 
     async def environments(self, may_cut: bool, urgent: bool) -> bool:
         """Whether an environment still waits for the window: urgent or not, it is never cut outside it."""
@@ -76,8 +88,13 @@ class PlatformConvergence:
         for environment in due:
             try:
                 async with self.holding(str(environment.id)):
-                    if not await images.renew(environment):
-                        self.state.failed_step = f"environment {environment.name}"
+                    addresses = EnvironmentAddresses.of(environment)
+                    self.sdk.status.hold(addresses, StatusCard(StatusCase.UPDATING))
+                    try:
+                        if not await images.renew(environment):
+                            self.state.failed_step = f"environment {environment.name}"
+                    finally:
+                        self.sdk.status.release(addresses)
             except EnvironmentHeldError:
                 log.info("%s has a console open; its new image waits for the next round", environment.name)
         return False

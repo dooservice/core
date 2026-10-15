@@ -1,0 +1,71 @@
+"""What an environment's page says, and how the proxy reaches the page."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import uuid
+
+from dooservice_models import (
+    CustomDomain,
+    CustomDomainStatus,
+    Environment,
+    EnvironmentConfig,
+    EnvironmentMode,
+    LifecycleState,
+    ProxyConfig,
+    ProxyTlsConfig,
+    RuntimeState,
+)
+from dooservice_sdk.status import EnvironmentAddresses, EnvironmentCase, StatusCase, StatusRouting
+
+
+def environment(runtime: RuntimeState, custom: CustomDomain | None = None) -> Environment:
+    return Environment(
+        id=uuid.uuid4(),
+        name="erp",
+        project_id=uuid.uuid4(),
+        mode=EnvironmentMode.PRODUCTION,
+        runtime_state=runtime,
+        config=EnvironmentConfig(primary_domain="erp.acme.dooservice.sh", custom_domain=custom),
+    )
+
+
+class TestEnvironmentCase:
+    def test_what_each_state_says(self) -> None:
+        assert EnvironmentCase.of(environment(RuntimeState.STOPPED), "") == StatusCase.STOPPED
+        assert EnvironmentCase.of(environment(RuntimeState.PROVISIONING), "") == StatusCase.CREATING
+        assert EnvironmentCase.of(environment(RuntimeState.RUNNING), "starting") == StatusCase.STARTING
+        assert EnvironmentCase.of(environment(RuntimeState.RUNNING), "unhealthy") == StatusCase.NOT_RESPONDING
+        assert EnvironmentCase.of(environment(RuntimeState.FAILED), "") == StatusCase.NOT_RESPONDING
+
+    def test_a_deleted_environment_has_no_page(self) -> None:
+        gone = environment(RuntimeState.STOPPED)
+        gone.lifecycle_state = LifecycleState.DELETED
+        assert EnvironmentCase.of(gone, "") is None
+
+
+class TestAddresses:
+    def test_a_custom_domain_waits_for_its_certificate_until_verified(self) -> None:
+        pending = environment(RuntimeState.RUNNING, CustomDomain("ERP.acme.pe"))
+        assert EnvironmentAddresses.of(pending) == ["erp.acme.dooservice.sh", "erp.acme.pe"]
+        assert EnvironmentAddresses.verifying(pending) == "erp.acme.pe"
+        verified = environment(RuntimeState.RUNNING, CustomDomain("erp.acme.pe", CustomDomainStatus.VERIFIED))
+        assert EnvironmentAddresses.verifying(verified) == ""
+
+
+class TestRouting:
+    def test_with_tls_every_address_is_caught_on_websecure(self, tmp_path: Path) -> None:
+        routing = StatusRouting(ProxyConfig(tls=ProxyTlsConfig(enabled=True, acme_email="ops@acme.pe")))
+        routing.write(tmp_path)
+        document = (tmp_path / "status.yml").read_text()
+        assert 'entryPoints: ["websecure"]' in document
+        assert "tls: {}" in document
+        assert 'status: ["502-504"]' in document
+        assert 'url: "http://dooservice-status:8080"' in document
+        assert "--entrypoints.websecure.http.middlewares=dooservice-status@file" in routing.command("/certs")
+
+    def test_without_tls_on_web(self) -> None:
+        routing = StatusRouting(ProxyConfig())
+        assert 'entryPoints: ["web"]' in routing.document()
+        assert "tls" not in routing.document()
+        assert "--entrypoints.web.http.middlewares=dooservice-status@file" in routing.command("/certs")

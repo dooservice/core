@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 import tomlkit
 
 from dooservice_models import DEFAULT_DATA_DIR
-from dooservice_models.constants import PLATFORM_DIR_NAME
+from dooservice_models.constants import PLATFORM_DIR_NAME, STATUS_DIR_NAME
 
 from .superuser_password import SuperuserPassword
 
@@ -255,6 +255,11 @@ class Config:
     def superuser_password(self) -> str:
         """PostgreSQL's superuser password, made and kept here when the configuration names none."""
         return SuperuserPassword(self.data_dir).resolve(self.postgres.superuser_password)
+
+    @property
+    def status_dir(self) -> Path:
+        """Each address's card, which the status page reads from its own container."""
+        return self.data_dir / STATUS_DIR_NAME
 
     @property
     def nats_creds_path(self) -> Path:

@@ -19,6 +19,7 @@ from .platform.environments import EnvironmentImages
 from .platform.pins import ImagePins
 from .projects import ProjectService
 from .proxy import ProxyService
+from .status import StatusBoard
 from .tunnel import TunnelService
 from .usage import UsageCollector
 
@@ -41,6 +42,7 @@ class DooServiceSDK:
         self.pins = ImagePins(config.platform_dir)
         self.open_services: OpenServices | None = None
         self.usage_collector: UsageCollector | None = None
+        self.status_board = StatusBoard(config.status_dir)
 
     @classmethod
     def from_env(cls) -> DooServiceSDK:
@@ -120,6 +122,12 @@ class DooServiceSDK:
         if self.usage_collector is None:
             self.usage_collector = UsageCollector(self.docker)
         return self.usage_collector
+
+    @property
+    def status(self) -> StatusBoard:
+        """Each address's card for the status page. Held, like the collector: the jobs
+        under way hold their addresses in it, and the round must not write over them."""
+        return self.status_board
 
     @property
     def proxy(self) -> ProxyService:

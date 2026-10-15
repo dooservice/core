@@ -7,6 +7,7 @@ import time
 from ..console import ConsoleManager
 from ..environments.rollback import EnvironmentRollback
 from ..sdk import DooServiceSDK
+from ..status import JobStatus
 from .context import JobContext
 from .errors import UnknownJobKindError
 from .journal import JobJournal
@@ -67,7 +68,10 @@ class WorkflowDispatcher:
             await on_failed(job_id, f"No handler for '{kind}'")
             return
 
+        status = JobStatus(self.sdk.status, kind, args)
+
         async def progress(stage: str, pct: int) -> None:
+            await status.progress(stage, pct)
             await on_progress(job_id, stage, pct)
 
         ctx = JobContext(
@@ -84,6 +88,7 @@ class WorkflowDispatcher:
         self.journal.open(job_id, kind)
         self.on_change()
         try:
+            await status.begin()
             result = await handler_class().run(ctx)
             log.info("Job completed: %s (%.1fs)", kind, time.monotonic() - started_at)
             await on_completed(job_id, result)
@@ -91,6 +96,7 @@ class WorkflowDispatcher:
             log.error("Job failed: %s — %s", kind, error)
             await on_failed(job_id, str(error))
         finally:
+            status.end()
             self.running.pop(job_id, None)
             self.on_change()
         self.journal.close(job_id)

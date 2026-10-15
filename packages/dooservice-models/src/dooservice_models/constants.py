@@ -37,6 +37,15 @@ TRAEFIK_HTTPS_PORT = 443
 # stays so it can be removed from the machines that still have it.
 CAPTURE_CONTAINER_NAME = "dooservice-capture"
 
+# The page a browser sees while an Odoo of this server cannot answer it.
+STATUS_IMAGE = "ghcr.io/dooservice/dooservice-status:latest"
+STATUS_CONTAINER_NAME = "dooservice-status"
+STATUS_PORT = 8080
+STATUS_DIR_NAME = "status"
+# A shared container whose settings changed carries another value here, and is replaced
+# by the platform as if its image had changed.
+SPEC_LABEL = "dooservice.spec"
+
 ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"
 ODOO_DATA_DIR = "/var/lib/odoo"
 ODOO_BACKUPS_DIR = "/mnt/backups"
@@ -136,7 +145,7 @@ ENVIRONMENT_HEALTH_TIMEOUT_SECONDS = 300
 HEALTH_POLL_SECONDS = 3
 POSTGRES_STOP_TIMEOUT_SECONDS = 60
 PREVIOUS_CONTAINER_SUFFIX = "-previous"
-INFRASTRUCTURE_ORDER = ("pgdog", "traefik", "postgres")
+INFRASTRUCTURE_ORDER = ("status", "pgdog", "traefik", "postgres")
 
 CASE_READ_ONLY_ROLE_PREFIX = "ro_"
 

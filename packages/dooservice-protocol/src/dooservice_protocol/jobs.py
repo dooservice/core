@@ -132,6 +132,8 @@ class EnvStopArgs(msgspec.Struct):
 
 class EnvDeleteArgs(msgspec.Struct):
     environment_id: str
+    #: A temporary copy whose time is up: its addresses say it expired, for a while.
+    expired: bool = False
 
 
 class BackupOrigin(StrEnum):

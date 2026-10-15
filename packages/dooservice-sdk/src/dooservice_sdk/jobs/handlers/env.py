@@ -300,6 +300,8 @@ class EnvDelete:
         if env.config.custom_domain is not None:
             released.append(env.config.custom_domain.domain)
         await ctx.sdk.environments.delete(env_id)
+        if args.expired:
+            ctx.sdk.status.expire(released)
         return {"deleted": True, "released_domains": released}
 
 

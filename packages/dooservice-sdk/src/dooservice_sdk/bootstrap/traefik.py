@@ -17,9 +17,12 @@ from dooservice_models import (
     ProxyStatus,
     RestartPolicy,
 )
+from dooservice_models.constants import SPEC_LABEL
 
 from ..platform.pins import ImagePins
 from ..proxy.constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, MOUNT as CERTIFICATES_MOUNT
+from ..status.constants import TRAEFIK_SPEC
+from ..status.routing import StatusRouting
 
 
 class TraefikProxyService:
@@ -74,6 +77,7 @@ class TraefikProxyService:
             "--serversTransport.forwardingTimeouts.responseHeaderTimeout=300s",
             "--serversTransport.forwardingTimeouts.idleConnTimeout=90s",
             "--log.level=INFO",
+            *StatusRouting(config).command(CERTIFICATES_MOUNT),
         ]
         tls = config.tls
         if tls.from_file:
@@ -84,8 +88,6 @@ class TraefikProxyService:
                 "--entrypoints.web.http.redirections.entryPoint.to=websecure",
                 "--entrypoints.web.http.redirections.entryPoint.scheme=https",
                 "--entrypoints.web.http.redirections.entryPoint.permanent=true",
-                f"--providers.file.directory={CERTIFICATES_MOUNT}",
-                "--providers.file.watch=true",
             ]
         elif tls.from_acme:
             command += [
@@ -119,7 +121,7 @@ class TraefikProxyService:
 
     def build_labels(self) -> dict[str, str]:
         config = self.proxy_config
-        labels: dict[str, str] = {"traefik.enable": "true"}
+        labels: dict[str, str] = {"traefik.enable": "true", SPEC_LABEL: TRAEFIK_SPEC}
         if config.dashboard_enabled:
             host = config.dashboard_host()
             if host:
@@ -136,6 +138,7 @@ class TraefikProxyService:
 
     def ensure_acme_storage(self) -> None:
         self.certificates_dir.mkdir(parents=True, exist_ok=True)
+        StatusRouting(self.proxy_config).write(self.certificates_dir)
         self.letsencrypt_dir.mkdir(parents=True, exist_ok=True)
         for filename in ("acme.json", "acme-http.json"):
             path = self.letsencrypt_dir / filename
