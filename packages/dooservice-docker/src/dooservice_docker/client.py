@@ -142,9 +142,12 @@ class DockerClient(ContainerImages):
         except NotFound:
             pass
 
-    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+    async def run_command(
+        self, container_id: str, command: list[str], environment: dict[str, str] | None = None
+    ) -> ExecResult:
+        """`environment` reaches the process only: it is not in the container's own settings."""
         container = await self.fetch_container(container_id)
-        result = await asyncio.to_thread(container.exec_run, command)
+        result = await asyncio.to_thread(container.exec_run, command, environment=environment)
         if result.exit_code is None or not isinstance(result.output, bytes):
             raise CommandGaveNoResultError(container_id, command)
         return ExecResult(exit_code=result.exit_code, output=result.output.decode("utf-8", errors="replace"))

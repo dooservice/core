@@ -89,6 +89,21 @@ PROCESS_KEY_MAX_LENGTH = 60
 MEMORY_ENTRIES_SHOWN = 200
 #: How many models the model is shown to read a request back, the biggest first.
 UNDERSTAND_MODELS_SHOWN = 300
+#: The latest memory entries the AI reads to propose improvements.
+PROPOSE_MEMORY_SHOWN = 120
+#: Random bytes behind a proposal's id.
+PROPOSAL_ID_BYTES = 6
+#: What of the memory a proposal can stand on: what people asked, built, decided and changed.
+PROPOSE_MEMORY_KINDS = frozenset(
+    {
+        MemoryKind.UNANSWERED,
+        MemoryKind.REQUEST,
+        MemoryKind.FACT_CHANGED,
+        MemoryKind.DECISION,
+        MemoryKind.INCIDENT,
+        MemoryKind.NOTE,
+    }
+)
 #: What a person may write into the memory by hand.
 NOTE_KINDS = frozenset({MemoryKind.NOTE, MemoryKind.DECISION, MemoryKind.INCIDENT})
 

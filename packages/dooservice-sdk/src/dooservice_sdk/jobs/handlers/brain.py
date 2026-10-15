@@ -6,6 +6,7 @@ import msgspec
 
 from dooservice_protocol import (
     BrainAskArgs,
+    BrainBuildArgs,
     BrainDraftArgs,
     BrainFactsArgs,
     BrainNoteArgs,
@@ -15,6 +16,8 @@ from dooservice_protocol import (
 )
 
 from ...brain import BrainAnswering, BrainService, ProcessDrafting, RequestUnderstanding
+from ...brain.building import BrainBuilder
+from ...errors import ConsolesUnavailableError
 from ...sealing import Sealing
 from ..context import JobContext
 
@@ -64,3 +67,14 @@ class BrainUnderstand:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, BrainUnderstandArgs)
         return await RequestUnderstanding(ctx.sdk.config.projects_dir, Sealing(ctx.sdk.config.data_dir)).run(args)
+
+
+class BrainBuild:
+    """Only on a server with consoles: a build runs in an operator container, as a console does."""
+
+    async def run(self, ctx: JobContext) -> dict:
+        if ctx.consoles is None or not ctx.consoles.serves_operators:
+            raise ConsolesUnavailableError()
+        args = msgspec.convert(ctx.args, BrainBuildArgs)
+        builder = BrainBuilder(ctx.sdk, ctx.consoles, Sealing(ctx.sdk.config.data_dir), ctx.reading())
+        return await builder.run(args)

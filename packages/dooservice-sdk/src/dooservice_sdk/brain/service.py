@@ -7,13 +7,14 @@ from pathlib import Path
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_docker import DockerClient
 from dooservice_models import Environment, EnvironmentMode
-from dooservice_protocol import BrainNoteArgs, BrainPart, BrainReviewArgs, MemoryKind
+from dooservice_protocol import BrainNoteArgs, BrainPart, BrainProposalArgs, BrainReviewArgs, MemoryKind
 
 from .constants import NOTE_KINDS
 from .errors import NoProductionError
 from .index import BrainIndex
 from .memory import BrainMemory
 from .processes import BrainProcesses
+from .proposals import BrainProposals
 from .refresh import BrainRefresh
 from .store import BrainStore
 from .summary import BrainSummary
@@ -49,6 +50,8 @@ class BrainService:
                 return {"entries": BrainMemory(store).entries()}
             case BrainPart.SUMMARY:
                 return BrainSummary(store).build()
+            case BrainPart.PROPOSALS:
+                return {"proposals": BrainProposals(store).all}
 
     def review(self, args: BrainReviewArgs) -> dict:
         store = BrainStore(self.projects_dir, args.project_name)
@@ -62,6 +65,12 @@ class BrainService:
         processes.save()
         BrainIndex(store).write()
         return process
+
+    def proposal(self, args: BrainProposalArgs) -> dict:
+        proposals = BrainProposals(BrainStore(self.projects_dir, args.project_name))
+        decided = proposals.decide(args.proposal_id, args.state, args.author)
+        proposals.save()
+        return decided
 
     def note(self, args: BrainNoteArgs) -> dict:
         kind = args.kind if args.kind in NOTE_KINDS else MemoryKind.NOTE

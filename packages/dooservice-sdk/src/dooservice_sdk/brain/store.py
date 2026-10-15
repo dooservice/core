@@ -36,6 +36,10 @@ class BrainStore:
         return self.root / "memory.jsonl"
 
     @property
+    def proposals(self) -> Path:
+        return self.root / "proposals.json"
+
+    @property
     def index(self) -> Path:
         return self.root / "index.md"
 

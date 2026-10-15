@@ -22,14 +22,23 @@ from pathlib import Path
 
 from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, Environment
 
-from .constants import CONNECTIONS_PER_PROCESS, GEVENT_CONNECTIONS, ODOO_BUILTIN_ADDONS, RESERVED_FOR_MAINTENANCE
+from .constants import (
+    CONNECTIONS_PER_PROCESS,
+    GEVENT_CONNECTIONS,
+    KEPT_OPTIONS,
+    ODOO_BUILTIN_ADDONS,
+    PLATFORM_ADDONS,
+    RESERVED_FOR_MAINTENANCE,
+)
 
 
 class OdooConf:
     """An environment's odoo.conf, written and read back."""
 
     @staticmethod
-    def render(env: Environment, addons_paths: list[str], pool_size: int = 0) -> str:
+    def render(
+        env: Environment, addons_paths: list[str], pool_size: int = 0, kept: dict[str, str] | None = None
+    ) -> str:
         cfg = configparser.ConfigParser(interpolation=None)
         options: dict[str, str] = {
             "db_host": env.config.pg_db_host,
@@ -38,7 +47,7 @@ class OdooConf:
             "db_password": env.config.pg_db_password,
             "db_name": env.config.pg_db_name,
             "list_db": "False",
-            "addons_path": ",".join([ODOO_BUILTIN_ADDONS, *addons_paths]),
+            "addons_path": ",".join([ODOO_BUILTIN_ADDONS, *addons_paths, PLATFORM_ADDONS]),
             "limit_time_cpu": "600",
             "limit_time_real": "600",
             # Written even when it is Odoo's own default: without the line there are two, and
@@ -61,6 +70,7 @@ class OdooConf:
             options["websocket_keep_alive_timeout"] = "3600"
             options["websocket_rate_limit_burst"] = "10"
             options["websocket_rate_limit_delay"] = "0.2"
+        options |= kept or {}
         cfg["options"] = options
         out = StringIO()
         cfg.write(out)
@@ -83,8 +93,17 @@ class OdooConf:
     def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(OdooConf.render(env, addons_paths, pool_size))
+        tmp.write_text(OdooConf.render(env, addons_paths, pool_size, OdooConf.kept(path)))
         tmp.replace(path)
+
+    @staticmethod
+    def kept(path: Path) -> dict[str, str]:
+        """What the platform wrote into this file on its own, carried into the next one."""
+        if not path.exists():
+            return {}
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(path)
+        return {name: cfg.get("options", name) for name in KEPT_OPTIONS if cfg.has_option("options", name)}
 
     @staticmethod
     def read_addons_path(path: Path) -> list[str]:
@@ -95,3 +114,8 @@ class OdooConf:
         raw = cfg.get("options", "addons_path", fallback="")
         items = [p.strip() for p in raw.split(",") if p.strip()]
         return [p for p in items if p != ODOO_BUILTIN_ADDONS]
+
+    @staticmethod
+    def read_project_paths(path: Path) -> list[str]:
+        """The project's own addons paths, without Odoo's and the platform's, as a scan finds them."""
+        return [p for p in OdooConf.read_addons_path(path) if p != PLATFORM_ADDONS]

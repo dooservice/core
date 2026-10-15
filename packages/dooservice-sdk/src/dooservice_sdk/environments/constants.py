@@ -8,6 +8,14 @@ ODOO_CONFIG_DIR = "/etc/odoo"
 ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
 
 ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
+#: The platform's own modules inside the image, last so a customer's module of the same
+#: name wins. Odoo skips a directory that is not there, so an older image is unaffected.
+PLATFORM_ADDONS = "/opt/dooservice/addons"
+#: The assistant's key and the platform's address, read by `dooservice_brain` from odoo.conf.
+ASSISTANT_KEY_OPTION = "dooservice_assistant_key"
+ASSISTANT_URL_OPTION = "dooservice_assistant_url"
+#: Options the platform writes into odoo.conf on its own and every rewrite keeps.
+KEPT_OPTIONS = (ASSISTANT_KEY_OPTION, ASSISTANT_URL_OPTION)
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring
 #: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2

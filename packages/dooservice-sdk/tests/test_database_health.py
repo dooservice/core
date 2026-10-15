@@ -29,7 +29,9 @@ class FakePostgres(OfflineDocker):
         self.fails = fails or set()
         self.asked: list[str] = []
 
-    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+    async def run_command(
+        self, container_id: str, command: list[str], environment: dict[str, str] | None = None
+    ) -> ExecResult:
         sql = command[-1]
         self.asked.append(sql)
         for fragment in self.fails:

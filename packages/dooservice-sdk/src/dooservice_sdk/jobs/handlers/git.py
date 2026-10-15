@@ -159,7 +159,7 @@ class GitPull:
             await ctx.progress("Updating Odoo config", 65)
             env_root = ctx.sdk.config.projects_dir / project.name / env.name
             new_paths = ModuleScan.scan_environment(env_root)
-            old_paths = OdooConf.read_addons_path(env_root / "config" / "odoo.conf")
+            old_paths = OdooConf.read_project_paths(env_root / "config" / "odoo.conf")
             OdooConf.write(env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size)
 
             await ctx.progress("Restarting container", 85)

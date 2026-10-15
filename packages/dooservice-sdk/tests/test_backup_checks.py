@@ -58,7 +58,9 @@ class Ephemeral(OfflineDocker):
         self.command: list[str] = []
         self.steps: list[str] = []
 
-    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+    async def run_command(
+        self, container_id: str, command: list[str], environment: dict[str, str] | None = None
+    ) -> ExecResult:
         self.steps.append(command[-1])
         return ExecResult(exit_code=0, output="ALTER ROLE")
 

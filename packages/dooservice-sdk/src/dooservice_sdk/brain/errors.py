@@ -23,3 +23,8 @@ class UnknownProcessError(BrainError):
 class AiReplyError(BrainError):
     def __init__(self, detail: str) -> None:
         super().__init__(f"the model's answer could not be used: {detail}")
+
+
+class UnknownProposalError(BrainError):
+    def __init__(self, proposal_id: str) -> None:
+        super().__init__(f"there is no proposal {proposal_id}")

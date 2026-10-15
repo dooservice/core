@@ -86,6 +86,12 @@ class JobKind(StrEnum):
     #: before it is sent.
     BRAIN_ASK = "brain.ask"
     BRAIN_UNDERSTAND = "brain.understand"
+    #: A request built as a module in development; the assistant's key written into odoo.conf.
+    BRAIN_BUILD = "brain.build"
+    ASSISTANT_CONFIGURE = "assistant.configure"
+    #: What the AI proposes to improve, and a consultant's decision on one proposal.
+    BRAIN_PROPOSE = "brain.propose"
+    BRAIN_PROPOSAL = "brain.proposal"
 
 
 class EnvProvisionArgs(msgspec.Struct):

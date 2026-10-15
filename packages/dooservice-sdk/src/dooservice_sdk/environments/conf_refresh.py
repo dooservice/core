@@ -55,7 +55,7 @@ class ConfRefresh:
         path = root / "config" / "odoo.conf"
         if not path.exists():
             return False
-        wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size)
+        wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size, OdooConf.kept(path))
         if self.unchanged(path, wanted):
             return False
         OdooConf.write(path, environment, ModuleScan.scan_environment(root), self.pool_size)

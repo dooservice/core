@@ -3,6 +3,63 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.27.0] — 2026-10-15
+
+### Added
+- **La clave del asistente en odoo.conf** (`assistant.configure`, `AssistantConfiguration`):
+  abre la clave del sello y escribe `dooservice_assistant_key` y `dooservice_assistant_url`
+  en el `odoo.conf` de producción; vacía, las quita. Con `apply_now` reinicia producción;
+  si no, la toma el siguiente despliegue. Toda reescritura de odoo.conf las conserva
+  (`OdooConf.kept`), también el refresco al arrancar.
+- **Una solicitud construida como módulo** (`brain.build`, `dooservice_sdk.brain.building`):
+  la copia de trabajo vuelve al commit del entorno; una base de pruebas
+  con su propio rol y los módulos del entorno, sin registros, es lo único que ve la IA;
+  la IA escribe `dooservice_request_<n>` con `dooservice-build` en un operador endurecido,
+  con la clave solo en el entorno del proceso. Comprobaciones: módulo escrito, sin campos
+  `x_`, instala y pasa sus tests en la base de pruebas, instala en la base del entorno
+  (que se reinicia para la vista previa). Se cuentan los registros de los modelos de las
+  vistas nuevas y se hace commit como Dooservice, salvo que la clave aparezca en lo
+  escrito. La base de pruebas, su rol y su entrada de pgdog se borran al terminar.
+- `/opt/dooservice/addons` va al final del `addons_path` de todo entorno: ahí trae la
+  imagen `dooservice_brain`. Odoo salta la carpeta si una imagen anterior no la tiene.
+- `DockerClient.run_command` acepta variables de entorno solo para ese proceso.
+- **Automatizar y adoptar** en `brain.build`: se construyen `view`, `automate` y `adopt`;
+  `build` falla sin llamar al modelo. Cada tipo lleva sus instrucciones
+  (`BuildInstructions`). Para `automate` y `adopt`, la construcción falla si el entorno
+  tiene correo saliente activo, y las tareas programadas y automatizaciones que trae el
+  módulo se desactivan en la base del entorno, por sus XML ids, antes de reiniciarlo
+  (`ModuleQuiet`).
+- **Adoptar lo hecho a mano** (`adopt`, `BrainBuildArgs.facts`): solo cuenta lo que la
+  última lectura vio hecho a mano (campos `manual`, registros sin módulo; automatizaciones
+  y tareas se comprueban en la base del entorno por sus XML ids, `__export__` incluido).
+  La IA recibe la definición completa de cada cosa (`AdoptedDetails`: la fila del campo
+  con sus opciones, la del registro y la acción que ejecuta), porque la sesión no tiene
+  herramientas del cerebro. Los campos adoptados conservan su nombre `x_`, el único caso
+  permitido. Antes y después de instalar se comparan el número de filas y una suma de
+  comprobación de cada valor adoptado (`AdoptedFingerprint`); si cambia algo, no hay
+  commit. Solo sale si coinciden, nunca un valor.
+- **El código hecho a mano nunca llega a la IA**: al adoptar, el código de las acciones y
+  automatizaciones, los dominios y los cálculos escritos a mano se sustituyen por un
+  marcador por registro y columna (`DOOSERVICE_ADOPTED_CODE_…`). La IA deja cada marcador
+  en el XML y la plataforma pone el original en su sitio, escapado con `xml.sax.saxutils`
+  (`AdoptedCodeRestore`); si falta uno, queda fuera del XML o aparece uno que no se dio, la
+  construcción falla sin commit. Sobre lo copiado se buscan señales de secretos (palabras
+  como password o token, direcciones con usuario y contraseña, cadenas largas de aspecto
+  aleatorio) y se devuelven en `BrainBuildResult.secret_hints` por registro y línea, nunca
+  el valor; no detienen la construcción.
+- **Propuestas del cerebro** (`brain.propose`, `brain.proposal`, `BrainProposing`,
+  `BrainProposals`): la IA lee la memoria (sin respuesta, solicitudes, cambios a mano,
+  decisiones, incidentes y notas) y los procesos, y propone revisar un proceso, construir
+  algo (`view` o `automate`) o adoptar lo hecho a mano. Cada propuesta cita las entradas
+  de memoria o los procesos en que se apoya, o se descarta; nunca se repite una con el
+  mismo tipo y título. Se guardan en `brain/proposals.json`, se leen con
+  `brain.read part=proposals` y una consultora las toma o las descarta. Sin nada en la
+  memoria no se llama al modelo.
+
+### Changed
+- `OdooConf.read_project_paths`: las rutas del proyecto sin las de Odoo ni la plataforma,
+  para saber si cambiaron al actualizar código.
+
 ## [3.26.0] — 2026-10-15
 
 ### Added

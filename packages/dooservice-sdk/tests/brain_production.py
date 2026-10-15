@@ -50,7 +50,9 @@ class BrainProduction(OfflineDocker):
         }
         self.commands: list[list[str]] = []
 
-    async def run_command(self, container_id: str, command: list[str]) -> ExecResult:
+    async def run_command(
+        self, container_id: str, command: list[str], environment: dict[str, str] | None = None
+    ) -> ExecResult:
         self.commands.append(command)
         for fragment, rows in self.answers.items():
             if fragment in command[-1]:

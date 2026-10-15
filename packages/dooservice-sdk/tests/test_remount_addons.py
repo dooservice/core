@@ -193,7 +193,7 @@ async def test_the_addons_path_points_at_what_is_on_disk(server: Server) -> None
 
     await server.service(MountingDocker({OLD: {"/var/lib/odoo"}})).remount_addons()
 
-    assert OdooConf.read_addons_path(conf) == [ODOO_ADDONS_DIR]
+    assert OdooConf.read_project_paths(conf) == [ODOO_ADDONS_DIR]
 
 
 async def test_a_container_remade_from_outside_is_found_by_its_name(server: Server) -> None:
