@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.31.0] — 2026-10-15
+
+### Added
+- `PlatformConvergence.shared_now` y `JobKind.PLATFORM_APPLY_SHARED`: los contenedores
+  compartidos se sustituyen cuando se pide, sin esperar la ventana; las imágenes de Odoo
+  de los entornos siguen esperando. `AgentCapability.APPLY_SHARED` (`platform/apply-shared`).
+
+### Fixed
+- `JobQueue`: un agente que arranca mientras NATS aún tiene su cola enganchada a la
+  conexión anterior espera y vuelve a pedirla (cada 5 s, hasta 3 min) en vez de salir; al
+  reinstalar un servidor se reiniciaba en bucle.
+- La clave de Conectar se guarda (`connect.key`) y el `odoo.conf` de un entorno nuevo la
+  lleva desde su primer arranque (`OdooConf.remembered`); antes esperaba a la ronda
+  horaria y a un reinicio.
+
 ## [3.30.0] — 2026-10-15
 
 ### Added

@@ -44,6 +44,8 @@ class AgentCapability(StrEnum):
     #: A page for every address its Odoo cannot answer, and a temporary copy that expired
     #: says so for a while: its address is worth keeping in the zone until then.
     STATUS_PAGES = "status_pages/1"
+    #: Its shared containers can be replaced when asked, without waiting for the window.
+    APPLY_SHARED = "platform/apply-shared"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
     #: server; said by the machine, so one reinstalled as something else stops claiming it.
     RELAY = "relay"

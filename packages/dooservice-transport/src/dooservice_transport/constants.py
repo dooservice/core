@@ -34,3 +34,9 @@ RELEASE_PUBLIC_KEYS = ("xpTjMWnD7WWkNeFds6UNqSKnS7Gvifzzp3/znD/ougg=",)
 JOBS_STREAM = "JOBS"
 RESULTS_STREAM = "RESULTS"
 CONSOLE_EVENTS = "console.*.*.evt"
+
+#: A server reinstalled while NATS still holds its old connection finds its job queue bound
+#: to it for a few seconds more: it waits that long, asking again, instead of exiting.
+QUEUE_BOUND_TEXT = "already bound"
+QUEUE_BOUND_RETRY_SECONDS = 5
+QUEUE_BOUND_WAIT_SECONDS = 180

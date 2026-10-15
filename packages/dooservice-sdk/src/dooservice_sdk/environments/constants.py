@@ -19,6 +19,9 @@ ASSISTANT_URL_OPTION = "dooservice_assistant_url"
 CONNECT_KEY_OPTION = "dooservice_connect_key"
 SERVER_WIDE_OPTION = "server_wide_modules"
 CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
+#: Beside the projects directory: the last key the platform gave, for an odoo.conf written
+#: before the next round reaches it, so a new environment takes Connect from its first start.
+CONNECT_KEY_FILE = "connect.key"
 #: Options the platform writes into odoo.conf on its own and every rewrite keeps.
 KEPT_OPTIONS = (ASSISTANT_KEY_OPTION, ASSISTANT_URL_OPTION, CONNECT_KEY_OPTION, SERVER_WIDE_OPTION)
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring

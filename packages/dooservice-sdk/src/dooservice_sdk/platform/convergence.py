@@ -79,6 +79,11 @@ class PlatformConvergence:
             board.maintenance = False
             board.nudge()
 
+    async def shared_now(self) -> None:
+        """The shared containers onto their pins now, when somebody asked: the environments
+        keep waiting for a deploy or the window, as each one would."""
+        await self.infrastructure(may_cut=True)
+
     async def environments(self, may_cut: bool, urgent: bool) -> bool:
         """Whether an environment still waits for the window: urgent or not, it is never cut outside it."""
         images = self.images()

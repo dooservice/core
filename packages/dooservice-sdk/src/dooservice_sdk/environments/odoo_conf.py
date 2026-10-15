@@ -23,12 +23,16 @@ from pathlib import Path
 from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, Environment
 
 from .constants import (
+    CONNECT_KEY_FILE,
+    CONNECT_KEY_OPTION,
+    CONNECT_SERVER_WIDE,
     CONNECTIONS_PER_PROCESS,
     GEVENT_CONNECTIONS,
     KEPT_OPTIONS,
     ODOO_BUILTIN_ADDONS,
     PLATFORM_ADDONS,
     RESERVED_FOR_MAINTENANCE,
+    SERVER_WIDE_OPTION,
 )
 
 
@@ -99,11 +103,22 @@ class OdooConf:
     @staticmethod
     def kept(path: Path) -> dict[str, str]:
         """What the platform wrote into this file on its own, carried into the next one."""
+        kept = OdooConf.remembered(path)
         if not path.exists():
-            return {}
+            return kept
         cfg = configparser.ConfigParser(interpolation=None)
         cfg.read(path)
-        return {name: cfg.get("options", name) for name in KEPT_OPTIONS if cfg.has_option("options", name)}
+        return kept | {name: cfg.get("options", name) for name in KEPT_OPTIONS if cfg.has_option("options", name)}
+
+    @staticmethod
+    def remembered(path: Path) -> dict[str, str]:
+        """Connect's key, from the file the agent keeps beside the projects directory, so a
+        new environment's first odoo.conf already has it. `<projects>/<project>/<env>/config/odoo.conf`."""
+        if len(path.parents) < 5:
+            return {}
+        stored = path.parents[4] / CONNECT_KEY_FILE
+        key = stored.read_text().strip() if stored.is_file() else ""
+        return {CONNECT_KEY_OPTION: key, SERVER_WIDE_OPTION: CONNECT_SERVER_WIDE} if key else {}
 
     @staticmethod
     def read_addons_path(path: Path) -> list[str]:

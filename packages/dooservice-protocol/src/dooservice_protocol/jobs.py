@@ -69,6 +69,8 @@ class JobKind(StrEnum):
     #: passes it on: the updater runs as its own root service and survives the
     #: agent's restart.
     AGENT_UPDATE = "agent.update"
+    #: The shared containers onto what the platform pins, now rather than in the window.
+    PLATFORM_APPLY_SHARED = "platform.apply_shared"
     #: What the server's owner decided about its updates: for now, whether it gets new
     #: platforms before everybody else. Kept beside the update request, for the updater.
     AGENT_SETTINGS = "agent.settings"

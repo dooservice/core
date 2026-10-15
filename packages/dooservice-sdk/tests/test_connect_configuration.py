@@ -62,3 +62,14 @@ async def test_a_file_that_has_them_is_left_alone(tmp_path: Path, monkeypatch: p
     await server.configuration.write_all(KEY)
 
     assert await server.configuration.write_all(KEY) == 0
+
+
+async def test_a_new_environment_takes_the_key_it_was_given_last(tmp_path: Path) -> None:
+    projects = tmp_path / "projects"
+    ConnectConfiguration(projects).remember(KEY)
+    conf = projects / "acme" / "development-1a2b" / "config" / "odoo.conf"
+
+    OdooConf.write(conf, production(), [])
+
+    assert options(conf)["dooservice_connect_key"] == KEY
+    assert options(conf)["server_wide_modules"] == "base,web,dooservice_connect"

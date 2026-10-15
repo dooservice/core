@@ -17,6 +17,7 @@ from dooservice_transport.subjects import Subjects
 
 from .auth import AuthOptions
 from .inboxes import DurableSubscriber, Subscriber
+from .job_queue import JobQueue
 from .protocol.messages import (
     AgentHeartbeat,
     EnvironmentUsage,
@@ -146,7 +147,7 @@ class AgentTransport:
 
         agent_consumer = f"agent-{self.agent_id}"
 
-        await stream.subscribe(Subjects.job_inbox_agent(self.agent_id), durable=agent_consumer, cb=on_async_job)
+        await JobQueue(stream).bind(Subjects.job_inbox_agent(self.agent_id), agent_consumer, on_async_job)
         await connection.subscribe(Subjects.query_inbox_agent(self.agent_id), cb=on_sync_query)
         log.info("Agent %s ready (region=%s)", self.agent_id, self.region or "-")
 
