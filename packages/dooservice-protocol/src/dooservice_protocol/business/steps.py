@@ -73,12 +73,12 @@ class ExpectedConfig(msgspec.Struct):
     exists: bool = True
 
 
-class ProcessCase(msgspec.Struct):
+class ProcessCase(msgspec.Struct, kw_only=True):
     """A case in business words and, under it, how it is rehearsed: the same steps in
     Odoo's terms. `last_run` is what the platform wrote after the last rehearsal."""
 
-    key: str
     name: str
+    key: str = ""
     given: str = ""
     when: str = ""
     then: str = ""
