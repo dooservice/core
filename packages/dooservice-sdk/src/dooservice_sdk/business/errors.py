@@ -20,7 +20,7 @@ class AiReplyError(BusinessError):
         super().__init__(f"the model's answer could not be used: {detail}")
 
 
-class TestCopyError(BusinessError):
+class CopyNotMadeError(BusinessError):
     def __init__(self, database: str, detail: str) -> None:
         super().__init__(f"the test copy {database} could not be made: {detail}")
 

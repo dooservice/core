@@ -14,7 +14,7 @@ from ..bridge import BridgeMode
 from .bridges import BridgeOpener
 from .case_runner import CaseRunner
 from .config_applier import ConfigApplier
-from .errors import StepBlockedError, TestCopyError
+from .errors import CopyNotMadeError, StepBlockedError
 from .test_copy import TestCopy
 
 
@@ -26,7 +26,7 @@ class CaseRehearsal:
     async def run(self, args: RunArgs, environment: Environment, project_name: str) -> RunResult:
         try:
             copy_at = await self.copy.ensure(environment, args.refresh_copy)
-        except TestCopyError as error:
+        except CopyNotMadeError as error:
             return RunResult(error=str(error))
         database = TestCopy.name(environment)
         result = RunResult(copy_at=copy_at)

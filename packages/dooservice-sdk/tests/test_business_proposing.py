@@ -52,6 +52,7 @@ async def test_the_core_forms_add_up_to_the_activity_and_get_codes(tmp_path: Pat
         ("Returns", False, "SAL-04"),
     ]
     assert result.dropped == ["Payroll"], "a form whose documents nobody fills describes Odoo, not the company"
+    assert result.shares == {"SAL-01": 38, "SAL-02": 33, "SAL-03": 9, "SAL-04": 4}
     assert result.usage == {"model": "claude-haiku-5-5", "input_tokens": 900, "output_tokens": 300}
 
 

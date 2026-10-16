@@ -9,7 +9,7 @@ import pytest
 
 from dooservice_models import POSTGRES_CONTAINER_NAME, ExecResult
 from dooservice_sdk.bootstrap.postgres import PostgresProvisioning
-from dooservice_sdk.business.errors import TestCopyError
+from dooservice_sdk.business.errors import CopyNotMadeError
 from dooservice_sdk.business.store import BusinessStore
 from dooservice_sdk.business.test_copy import TestCopy
 
@@ -108,7 +108,7 @@ async def test_a_copy_a_plan_was_applied_to_is_forgotten(tmp_path: Path) -> None
 async def test_a_dump_that_fails_leaves_no_copy(tmp_path: Path) -> None:
     server = Server(tmp_path, dump_exit=1)
 
-    with pytest.raises(TestCopyError, match="acme_test could not be made: pg_dump: error"):
+    with pytest.raises(CopyNotMadeError, match="acme_test could not be made: pg_dump: error"):
         await server.copy.ensure(server.environment)
 
     assert server.postgres.statements[-1] == "DROP acme_test"

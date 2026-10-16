@@ -14,6 +14,8 @@ class ProposeResult(msgspec.Struct):
     forms: list[ProcessFormData] = msgspec.field(default_factory=list)
     #: Processes the Cartographer wrote that cite no model holding records, by name.
     dropped: list[str] = msgspec.field(default_factory=list)
+    #: The share of the company's activity each form carries, by its code, in percent.
+    shares: dict[str, int] = msgspec.field(default_factory=dict)
     usage: Usage = msgspec.field(default_factory=dict)
 
 

@@ -17,7 +17,7 @@ from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, Envir
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
 from .constants import NEUTRALISE_STATEMENTS, TEST_COPY_MAX_AGE_SECONDS, TEST_COPY_SUFFIX
-from .errors import TestCopyError
+from .errors import CopyNotMadeError
 from .store import BusinessStore
 
 
@@ -64,7 +64,7 @@ class TestCopy:
         result = await self.docker.run_command(POSTGRES_CONTAINER_NAME, ["sh", "-c", pipeline])
         if result.exit_code != 0:
             await self.postgres.drop_database(copy)
-            raise TestCopyError(copy, result.output.strip()[-500:])
+            raise CopyNotMadeError(copy, result.output.strip()[-500:])
         for statement in NEUTRALISE_STATEMENTS:
             await self.psql(copy, statement)
         await self.pgdog.add_database(copy, environment.config.pg_db_user, environment.config.pg_db_password)

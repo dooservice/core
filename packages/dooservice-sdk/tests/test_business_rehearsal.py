@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dooservice_models import Environment
 from dooservice_protocol import ConfigStep, RunArgs
-from dooservice_sdk.business.errors import TestCopyError
+from dooservice_sdk.business.errors import CopyNotMadeError
 from dooservice_sdk.business.rehearsal import CaseRehearsal
 from dooservice_sdk.business.test_copy import TestCopy
 
@@ -23,7 +23,7 @@ class ScriptedCopy(TestCopy):
 
     async def ensure(self, environment: Environment, refresh: bool = False) -> str:
         if self.failing:
-            raise TestCopyError("acme_test", "no room")
+            raise CopyNotMadeError("acme_test", "no room")
         self.ensured.append(refresh)
         return "2026-10-16T11:02:00+00:00"
 

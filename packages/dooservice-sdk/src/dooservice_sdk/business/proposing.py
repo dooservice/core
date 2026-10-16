@@ -76,4 +76,5 @@ class Proposing:
         dropped = [item.form.identity.name for item in draft.forms if not evidence.stands(item.form)]
         forms = CoreMarking.mark(standing)
         FormCodes.assign(forms)
-        return ProposeResult(forms=forms, dropped=dropped, usage=reply.usage)
+        shares = {form.identity.code: share for share, form in standing}
+        return ProposeResult(forms=forms, dropped=dropped, shares=shares, usage=reply.usage)
