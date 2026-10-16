@@ -3,6 +3,57 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.34.0] — 2026-10-16
+
+### Added
+- **Capa de negocio** (`dooservice_protocol.business`, `dooservice_sdk.business`, capacidad
+  `business/1`): sustituye al cerebro y al asistente. El protocolo fija los conjuntos
+  cerrados (áreas, tipos de configuración y de documento, estados de ticket y de cambio,
+  roles de los agentes), la ficha de proceso de 11 secciones (`ProcessFormData`), los pasos
+  de caso y de configuración (`CaseStep`, `ConfigStep` con su inverso), el contexto de un
+  ticket y los argumentos y resultados de cada trabajo `business.*`.
+  - `business.read`: lee producción sin IA y la devuelve por área: uso en viñetas contadas y
+    configuración con tipo, nombre, valor, origen (módulo, Studio o a mano) y cuántos
+    registros apuntan a ella; aparte, lo hecho fuera de un módulo.
+  - `business.propose`, `business.cases`: el Cartógrafo redacta las fichas desde la lectura,
+    marca como principales las que suman el 80 % de la actividad, descarta una ficha cuyos
+    documentos nadie usa, y propone casos que el bridge puede ensayar.
+  - `business.classify`, `business.understand`, `business.answer`: Recepción clasifica y
+    devuelve lo entendido; Soporte responde solo desde la ficha revisada, lee la forma del
+    registro por el bridge en modo lectura (estados, vínculos y banderas, nunca valores) y
+    no resuelve una consulta sin un paso que citar.
+  - `business.plan`: el Funcional escribe los pasos con su inverso y comprueba cada nombre
+    en producción antes de devolverlos: una coincidencia exacta o el paso queda bloqueado
+    con su motivo.
+  - `business.run`: copia de prueba `<db>_test` hecha dentro de Postgres y neutralizada
+    (sin correo, sin tareas, sin pasarelas), reutilizada hasta 6 h; aplica el plan en la
+    copia y ensaya los casos en modo test, cada uno deshecho, con la causa de cada fallo:
+    interpretación, resultado o error.
+  - `business.apply`, `business.undo`: comprueba que producción sigue como en el ensayo,
+    hace una copia de la base por el servicio de copias, aplica por el bridge en modo
+    apply, verifica paso a paso y relee producción; nada se aplica si producción cambió,
+    si un paso está bloqueado o sin la copia previa. Deshacer aplica los inversos.
+  - `business.configure`: la clave del asistente a odoo.conf, con reinicio ahora o marcado
+    para la ventana, donde la ronda nocturna lo reinicia antes de leer.
+  - Una respuesta de la IA que no es el JSON pedido se pide una vez más y después es un
+    error claro.
+- `business.interview`, `business.template`, `business.compare`: la entrevista guiada, la
+  plantilla con marcadores en lugar de nombres propios, y la comparación de una plantilla
+  con la lectura de un cliente nuevo.
+
+### Changed
+- El rol de lectura conserva su nombre `dooservice_brain_reader` y el módulo de Odoo su
+  nombre técnico `dooservice_brain`, para no volver a crearlos en cada servidor.
+- La consola de desarrollo monta la lectura del proyecto en `/opt/dooservice/business`
+  (`DOOSERVICE_BUSINESS`) en lugar de `/opt/dooservice/brain`.
+
+### Removed
+- `dooservice_sdk.brain`, `dooservice_sdk.assistant`, `dooservice_protocol.brain`, los
+  trabajos `brain.*` y `assistant.configure`, y las capacidades `brain/ask`,
+  `assistant/config`, `brain/build` y `brain/automate`. Con ellos se van los procesos
+  redactados en texto, la memoria, las propuestas, las piezas de respuesta y el
+  constructor de módulos.
+
 ## [3.33.1] — 2026-10-16
 
 ### Changed
