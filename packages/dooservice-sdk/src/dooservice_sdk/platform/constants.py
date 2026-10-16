@@ -25,3 +25,7 @@ REQUESTED_MAX_BYTES = 64
 
 SCHEDULE_FILE = "update/schedule.json"
 SCHEDULE_MAX_BYTES = 4096
+
+#: The platform's own modules in every Odoo image: a new image may bring a new version of
+#: one, and its database is updated to it as the environment takes the image.
+PLATFORM_MODULES = ("dooservice_brain",)

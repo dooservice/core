@@ -15,6 +15,7 @@ from .handlers.brain import (
 )
 from .handlers.brain_proposals import BrainProposal, BrainPropose
 from .handlers.code import CodePublish
+from .handlers.collector import CollectorRun
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
@@ -70,6 +71,7 @@ JOBS: dict[str, type] = {
     "submodule.sync": SubmoduleSync,
     "code.publish": CodePublish,
     "gitd.free_space": GitdFreeSpace,
+    "collector.run": CollectorRun,
     "repo.branches": RepoBranches,
     "git.pull": GitPull,
     "domain.set": DomainSet,

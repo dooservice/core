@@ -46,6 +46,8 @@ class AgentCapability(StrEnum):
     STATUS_PAGES = "status_pages/1"
     #: Its shared containers can be replaced when asked, without waiting for the window.
     APPLY_SHARED = "platform/apply-shared"
+    #: It takes away what no environment owns any more when the orchestrator asks it to.
+    COLLECTOR = "collector/1"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
     #: server; said by the machine, so one reinstalled as something else stops claiming it.
     RELAY = "relay"

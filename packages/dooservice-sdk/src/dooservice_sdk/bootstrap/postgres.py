@@ -133,6 +133,36 @@ class PostgresProvisioning:
     async def drop_role(self, role: str) -> None:
         await self.sql(f"DROP ROLE IF EXISTS {role}")
 
+    async def drop_database(self, database: str) -> None:
+        await self.sql(
+            f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            f"WHERE datname = '{database}' AND pid <> pg_backend_pid()"
+        )
+        await self.sql(f"DROP DATABASE IF EXISTS {database}")
+
+    async def rows(self, query: str, database: str = "postgres") -> list[list[str]]:
+        """A query's rows, each a list of its columns as text."""
+        result = await self.docker.run_command(
+            POSTGRES_CONTAINER_NAME,
+            [
+                "psql",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                POSTGRES_SUPERUSER,
+                "-d",
+                database,
+                "-At",
+                "-F",
+                "|",
+                "-c",
+                query,
+            ],
+        )
+        if result.exit_code != 0:
+            raise RuntimeError(f"psql error in {POSTGRES_CONTAINER_NAME}: {result.output.strip()}")
+        return [line.split("|") for line in result.output.splitlines() if line]
+
     async def set_superuser_password(self, password: str) -> None:
         """Make the superuser's own password the configured one.
 

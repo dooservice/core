@@ -32,6 +32,7 @@ from .brain import (
     SecretSign,
 )
 from .capabilities import OPERATOR_CAPABILITY_PREFIX, AgentCapability
+from .collector import CollectorReport, CollectorTrigger, CollectorWanted, LeftoverKind, Removed
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .constants import (
     AGENT_RESTARTED,
@@ -130,6 +131,9 @@ __all__ = [
     "BrainUnderstandArgs",
     "ChartKind",
     "CodePublishArgs",
+    "CollectorReport",
+    "CollectorTrigger",
+    "CollectorWanted",
     "ConsoleAiMode",
     "ConsoleAllowChangesArgs",
     "ConsoleCloseArgs",
@@ -156,6 +160,7 @@ __all__ = [
     "GitPullArgs",
     "GitdFreeSpaceArgs",
     "JobKind",
+    "LeftoverKind",
     "MemoryKind",
     "MultipartPart",
     "NatsCredentialsSetArgs",
@@ -171,6 +176,7 @@ __all__ = [
     "QueryBackupsArgs",
     "QueryDeploymentsArgs",
     "QueryEnvironmentsArgs",
+    "Removed",
     "RepoBranchesArgs",
     "SealedAiAccount",
     "SecretSign",

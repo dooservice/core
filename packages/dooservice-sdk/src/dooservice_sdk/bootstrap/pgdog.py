@@ -194,6 +194,9 @@ class PgDogConfig:
         self.save(self.pgdog_toml, config)
         await self.reload()
 
+    def database_names(self) -> list[str]:
+        return [str(item.get("name", "")) for item in self.aot(self.load(self.pgdog_toml), "databases")]
+
     async def remove_database(self, database: str, user: str) -> None:
         config = self.load(self.pgdog_toml)
         kept_dbs = [item for item in self.aot(config, "databases") if item.get("name") != database]

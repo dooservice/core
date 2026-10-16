@@ -58,6 +58,10 @@ class JobJournal:
         except (OSError, msgspec.DecodeError):
             return None
 
+    def open_jobs(self) -> list[str]:
+        """The jobs running right now, by id."""
+        return [path.stem for path in self.folder.glob("*.json")] if self.folder.exists() else []
+
     def cut_off(self) -> list[JournalEntry]:
         """The jobs a previous run of the agent started and never ended. An entry that
         cannot be read is dropped: there is nothing it could still tell."""

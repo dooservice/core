@@ -23,6 +23,7 @@ from ..environments import EnvironmentService
 from .constants import SECONDS_PER_DAY
 from .health import ContainerHealth
 from .pins import ImagePins
+from .platform_modules import PlatformModules
 from .recreate import ContainerRecreation
 
 log = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ class EnvironmentImages:
         health = ContainerHealth(self.docker)
         if await health.wait(environment.container(), ENVIRONMENT_HEALTH_TIMEOUT_SECONDS):
             log.info("%s now runs %s", environment.name, self.pins.odoo(environment.odoo_version))
+            await PlatformModules(self.docker, self.environments.pg).update(environment)
             return True
         log.warning("%s did not come up on its new image; putting back the one it had", environment.name)
         self.pins.reject(str(environment.id), self.pinned_digest(environment))

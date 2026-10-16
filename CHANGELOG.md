@@ -3,6 +3,37 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.33.0] — 2026-10-16
+
+### Added
+- **Recolector** (`dooservice_sdk.collector`, trabajo `collector.run`, capacidad
+  `collector/1`): cada servidor quita lo que ya no es de ningún entorno.
+  - Qué limpia:
+    - contenedores `odoo_<id>` y sus volúmenes;
+    - bridges de consola de sesiones cerradas;
+    - bases `db_`, roles `usr_`/`ro_` y sus entradas en pgdog;
+    - bases `verify_` cortadas a medias;
+    - carpetas de proyectos y entornos, e historial de consola;
+    - imágenes sobrantes (el inventario de siempre);
+    - filas de despliegues de entornos borrados;
+    - certificados de `acme.json` de nombres sin entorno.
+  - Las dos fuentes deciden: lo que el orquestador sigue teniendo (`CollectorWanted`) y lo
+    que guarda el `agent.db`. Solo se va lo que ninguna conoce.
+  - Salvaguardas:
+    - edad mínima de una hora;
+    - nunca con otro trabajo en marcha;
+    - se detiene si fuera a quitar más de la mitad de los entornos del servidor.
+  - Ritmo: pasada completa cada 6 h, o al pedirla. Los certificados, una vez al día en la
+    ventana: Traefik se para un segundo y solo si hay algo que quitar.
+  - Responde `CollectorReport` con todo lo quitado.
+- `PlatformModules`: al tomar un entorno su imagen nueva, `dooservice_brain` (y los módulos
+  de la plataforma que vengan) se actualiza si la imagen trae otra versión, y el Odoo se
+  reinicia. Antes un módulo con campos nuevos dejaba el chat en blanco hasta actualizarlo
+  a mano.
+
+### Fixed
+- Borrar un proyecto quita también las copias programadas de sus entornos.
+
 ## [3.32.1] — 2026-10-16
 
 ### Fixed

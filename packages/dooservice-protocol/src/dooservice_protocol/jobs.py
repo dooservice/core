@@ -36,6 +36,8 @@ class JobKind(StrEnum):
     REPO_BRANCHES = "repo.branches"
     #: Frees the disk gitd's copies of repositories no environment uses take.
     GITD_FREE_SPACE = "gitd.free_space"
+    #: Takes away what no environment of this server owns any more: see `CollectorWanted`.
+    COLLECTOR_RUN = "collector.run"
     ENV_UPDATE_WORKERS = "env.update_workers"
     ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD = "env.rebuild"

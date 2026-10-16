@@ -90,3 +90,14 @@ class DeploymentRepository:
             revision__gt=revision,
         ).update(status=DeploymentStatus.DROPPED.value)
         return backup_ids
+
+    @staticmethod
+    async def forget_all_but(environment_ids: set[UUID]) -> list[UUID]:
+        """The deployments of environments this server no longer has, gone: which ones."""
+        rows = await EnvironmentDeploymentModel.exclude(environment_id__in=list(environment_ids)).values_list(
+            "environment_id", flat=True
+        )
+        gone = sorted({UUID(str(environment_id)) for environment_id in rows})
+        if gone:
+            await EnvironmentDeploymentModel.filter(environment_id__in=gone).delete()
+        return gone

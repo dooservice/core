@@ -7,10 +7,11 @@ import asyncio
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
 
+from .leftovers import LeftoverListing
 from .listing import ImageListing
 
 
-class ContainerImages(ImageListing):
+class ContainerImages(ImageListing, LeftoverListing):
     """Mixed into the client: the questions a platform update asks of the daemon."""
 
     docker: docker.DockerClient

@@ -50,6 +50,7 @@ class WorkflowDispatcher:
             progress=NoProgress.noop_progress,
             scheduler=self.scheduler,
             consoles=self.consoles,
+            journal=self.journal,
         )
         return await handler_class().run(ctx)
 
