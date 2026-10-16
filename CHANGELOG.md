@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.34.2] — 2026-10-16
+
+### Fixed
+- **Las respuestas del modelo se ajustan a la forma pedida antes de leerlas** (`LenientShape`, guiado por la definición de cada struct). Un texto donde va una lista pasa a lista de uno, una lista donde va un texto se une con comas, un número donde va un texto pasa a texto, un `null` deja el valor por defecto y un texto obligatorio que falta queda vacío. Antes «Proponer procesos» fallaba con `Expected array, got str` en `steps[0].uses_config`. Lo que no se puede ajustar sigue fallando con el sitio exacto.
+
 ## [3.34.1] — 2026-10-16
 
 ### Fixed

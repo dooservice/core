@@ -12,6 +12,7 @@ import msgspec
 
 from .constants import REPLY_RETRIES
 from .errors import AiReplyError
+from .lenient_shape import LenientShape
 from .model_client import AiReply, ModelClient
 from .platform_owned import PlatformOwned
 
@@ -39,7 +40,8 @@ class StructuredReply[T]:
 
     def parse(self, text: str) -> T:
         try:
-            return msgspec.convert(PlatformOwned.dropped(ReplyJson.document(text)), self.shape, strict=False)
+            document = LenientShape.of(PlatformOwned.dropped(ReplyJson.document(text)), self.shape)
+            return msgspec.convert(document, self.shape, strict=False)
         except msgspec.ValidationError as error:
             raise AiReplyError(str(error)) from error
 

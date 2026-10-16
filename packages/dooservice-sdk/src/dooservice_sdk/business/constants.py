@@ -241,6 +241,8 @@ MAX_OUTPUT_TOKENS = 16000
 PROVIDER_ERROR_SHOWN = 300
 #: A reply that is not the JSON asked for is asked for once more, then given up on.
 REPLY_RETRIES = 1
+#: How a list a model wrote where one text was asked for is joined into that text.
+JOINED_TEXT_SEPARATOR = ", "
 #: Keys of a model's answer that belong to the platform, by the object they sit in: whatever
 #: the model writes there is dropped before the answer is read, never trusted nor a reason to fail.
 PLATFORM_OWNED_KEYS = {
