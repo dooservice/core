@@ -53,7 +53,7 @@ JOB_CASES: dict[str, StatusCase] = {
     JobKind.ENV_RENEW_IMAGE: StatusCase.UPDATING,
     JobKind.GIT_PULL: StatusCase.UPDATING,
     JobKind.SUBMODULE_SYNC: StatusCase.UPDATING,
-    JobKind.ASSISTANT_CONFIGURE: StatusCase.UPDATING,
+    JobKind.BUSINESS_CONFIGURE: StatusCase.UPDATING,
     JobKind.ENV_UPDATE_WORKERS: StatusCase.UPDATING,
     JobKind.BACKUP_RESTORE: StatusCase.RESTORING,
     JobKind.ENV_ROLLBACK: StatusCase.RESTORING,

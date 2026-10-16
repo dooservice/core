@@ -14,7 +14,7 @@ import pytest
 from dooservice_sdk.connect import ConnectConfiguration, configuration as configuration_module
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
-from .test_assistant_configure import options, production
+from .test_business_configure import options, production
 
 KEY = "q3Vx0n7cZK2pX9tY8wLbV1mR4sJfH6dG0aEuCiOkNlU="
 

@@ -11,7 +11,7 @@ ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
 #: The platform's own modules inside the image, last so a customer's module of the same
 #: name wins. Odoo skips a directory that is not there, so an older image is unaffected.
 PLATFORM_ADDONS = "/opt/dooservice/addons"
-#: The assistant's key and the platform's address, read by `dooservice_brain` from odoo.conf.
+#: The assistant's key and the platform's address, read by the `dooservice_brain` module from odoo.conf.
 ASSISTANT_KEY_OPTION = "dooservice_assistant_key"
 ASSISTANT_URL_OPTION = "dooservice_assistant_url"
 #: The platform's public key that Connect checks a link from the panel with, and the

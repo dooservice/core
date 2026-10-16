@@ -1,19 +1,7 @@
 from __future__ import annotations
 
-from .handlers.assistant import AssistantConfigure
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_verify import BackupVerify
-from .handlers.brain import (
-    BrainAsk,
-    BrainBuild,
-    BrainDraft,
-    BrainFacts,
-    BrainNote,
-    BrainRead,
-    BrainReview,
-    BrainUnderstand,
-)
-from .handlers.brain_proposals import BrainProposal, BrainPropose
 from .handlers.code import CodePublish
 from .handlers.collector import CollectorRun
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
@@ -88,17 +76,6 @@ JOBS: dict[str, type] = {
     "proxy.certificate_request": ProxyCertificateRequest,
     "proxy.certificate": ProxyCertificate,
     "console.open": ConsoleOpen,
-    "brain.facts": BrainFacts,
-    "brain.read": BrainRead,
-    "brain.draft": BrainDraft,
-    "brain.ask": BrainAsk,
-    "brain.understand": BrainUnderstand,
-    "brain.build": BrainBuild,
-    "brain.propose": BrainPropose,
-    "brain.proposal": BrainProposal,
-    "brain.review": BrainReview,
-    "brain.note": BrainNote,
-    "assistant.configure": AssistantConfigure,
     "console.close": ConsoleClose,
     "console.allow_changes": ConsoleAllowChanges,
     "tunnel.key": TunnelKey,

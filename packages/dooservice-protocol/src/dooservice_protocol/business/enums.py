@@ -80,6 +80,8 @@ class ConfigKind(StrEnum):
     UOM = "uom"
     USER_GROUP = "user_group"
     COMPANY_SETTING = "company_setting"
+    #: A field made by hand or with Studio, listed in the reading as made outside a module.
+    FIELD = "field"
 
 
 class DocumentKind(StrEnum):

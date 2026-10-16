@@ -45,4 +45,7 @@ class ReadingResult(msgspec.Struct):
     modules_total: int = 0
     users: dict[str, int] = msgspec.field(default_factory=dict)
     changes: dict[str, int] = msgspec.field(default_factory=dict)
+    #: Every counted model and how many records it holds, so a process can be checked
+    #: against what the company really uses.
+    models: dict[str, int] = msgspec.field(default_factory=dict)
     elapsed_seconds: float = 0
