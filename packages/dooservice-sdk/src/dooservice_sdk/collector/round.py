@@ -1,9 +1,9 @@
 """One round of the collector: what is due, whether the server is free, and what goes.
 
-A whole round every six hours, or when somebody asks; certificates once a day in the
-maintenance window. A server running any other job waits for the next round, so nothing
-being made or moved is taken for a leftover. A round that would take away too much of the
-server stops before taking anything.
+One round a day, in the server's maintenance window, or when somebody asks. Certificates
+go only in the window, since the proxy restarts for them. A server running any other job
+waits for the next round, so nothing being made or moved is taken for a leftover. A round
+that would take away too much of the server stops before taking anything.
 """
 
 from __future__ import annotations
@@ -47,11 +47,9 @@ class Collector:
     async def run(self, wanted: CollectorWanted) -> CollectorReport:
         config, now = self.sdk.config, time.time()
         state = CollectorState.read(config.data_dir)
-        whole = wanted.now or state.round_due(now)
-        certificates = UpdateClock(ScheduleFile(config.data_dir).read()).in_maintenance() and state.certificates_due(
-            now
-        )
-        if not (whole or certificates):
+        daily = UpdateClock(ScheduleFile(config.data_dir).read()).in_maintenance() and state.round_due(now)
+        whole, certificates = wanted.now or daily, daily
+        if not whole:
             return CollectorReport()
         if self.busy():
             return CollectorReport(halted=HALT_BUSY)
@@ -75,10 +73,9 @@ class Collector:
                 Removed(kind=LeftoverKind.RECORD, name=f"deployments {gone}")
                 for gone in await DeploymentRepository.forget_all_but(kept)
             ]
-            state.round_at = now
         if certificates:
             store = CertificateLeftovers(self.sdk.docker, config.letsencrypt_dir, proxy.container_name)
             removed += await store.collect(owners)
-            state.certificates_at = now
+            state.round_at = now
         state.write(config.data_dir)
         return CollectorReport(ran=True, removed=removed, environment_ids=sorted(owners.local_ids))

@@ -2,10 +2,8 @@
 
 #: Nothing made less than this long ago is taken: it may still be being made.
 MINIMUM_AGE_SECONDS = 60 * 60
-#: A whole round, every this often; asked sooner, the round does nothing.
-ROUND_SECONDS = 6 * 60 * 60
-#: Certificates are let go once a day, in the maintenance window, since the proxy restarts.
-CERTIFICATES_ROUND_SECONDS = 20 * 60 * 60
+#: One round a day, in the server's maintenance window: asked again within it, it does nothing.
+ROUND_SECONDS = 20 * 60 * 60
 #: A round that would take away more than this share of the server's environments stops:
 #: that many leftovers at once is a mistake in what was asked, not what was left.
 HALT_SHARE = 0.5

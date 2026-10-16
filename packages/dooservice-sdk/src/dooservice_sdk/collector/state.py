@@ -6,12 +6,11 @@ from pathlib import Path
 
 import msgspec
 
-from .constants import CERTIFICATES_ROUND_SECONDS, ROUND_SECONDS, STATE_FILE
+from .constants import ROUND_SECONDS, STATE_FILE
 
 
 class CollectorState(msgspec.Struct):
     round_at: float = 0.0
-    certificates_at: float = 0.0
 
     @classmethod
     def read(cls, data_dir: Path) -> CollectorState:
@@ -29,6 +28,3 @@ class CollectorState(msgspec.Struct):
 
     def round_due(self, now: float) -> bool:
         return now - self.round_at >= ROUND_SECONDS
-
-    def certificates_due(self, now: float) -> bool:
-        return now - self.certificates_at >= CERTIFICATES_ROUND_SECONDS

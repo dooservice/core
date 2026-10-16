@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.33.1] — 2026-10-16
+
+### Changed
+- El recolector hace su pasada una vez al día, dentro de la ventana de mantenimiento del
+  servidor, con los certificados incluidos. «Limpiar ahora» sigue funcionando a cualquier
+  hora, pero fuera de la ventana no toca los certificados.
+
 ## [3.33.0] — 2026-10-16
 
 ### Added
