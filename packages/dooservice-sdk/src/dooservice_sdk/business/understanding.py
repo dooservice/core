@@ -6,9 +6,9 @@ import httpx
 import msgspec
 
 from dooservice_protocol import UnderstandArgs, UnderstandResult
+from dooservice_protocol.constants import MONEY_KINDS, PLAN_STEPS_WITHOUT_APPROVAL
 
 from ..sealing import Sealing
-from .constants import MONEY_KINDS, PLAN_STEPS_WITHOUT_APPROVAL
 from .opened_account import OpenedAccount
 from .reply import StructuredReply
 from .texts import FormText

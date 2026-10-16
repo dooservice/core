@@ -248,9 +248,6 @@ KEY_CHARACTERS = frozenset(ascii_lowercase + digits + "-")
 KEY_MAX_LENGTH = 40
 #: The methods a case may call, the same list the bridge enforces.
 CALLABLE_METHODS = frozenset(BRIDGE_CALLABLE_METHODS)
-#: A plan that touches money or has more than this many steps is approved as a plan first.
-PLAN_STEPS_WITHOUT_APPROVAL = 5
-MONEY_KINDS = frozenset({ConfigKind.TAX, ConfigKind.ACCOUNT, ConfigKind.JOURNAL, ConfigKind.FISCAL_POSITION})
 
 #: What the test copy of a production database is called.
 TEST_COPY_SUFFIX = "_test"
