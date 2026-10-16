@@ -79,23 +79,24 @@ class JobKind(StrEnum):
     #: Recreates an environment's container on the Odoo image the platform pins now, with
     #: a backup first and the old image back if it does not come up.
     ENV_RENEW_IMAGE = "env.renew_image"
-    #: A project's brain, kept on its server: its facts read from production, what is
-    #: read of it, the processes the AI drafts from them, their review, and its notes.
-    BRAIN_FACTS = "brain.facts"
-    BRAIN_READ = "brain.read"
-    BRAIN_DRAFT = "brain.draft"
-    BRAIN_REVIEW = "brain.review"
-    BRAIN_NOTE = "brain.note"
-    #: A customer's question answered from the reviewed processes, and a request read back
-    #: before it is sent.
-    BRAIN_ASK = "brain.ask"
-    BRAIN_UNDERSTAND = "brain.understand"
-    #: A request built as a module in development; the assistant's key written into odoo.conf.
-    BRAIN_BUILD = "brain.build"
-    ASSISTANT_CONFIGURE = "assistant.configure"
-    #: What the AI proposes to improve, and a consultant's decision on one proposal.
-    BRAIN_PROPOSE = "brain.propose"
-    BRAIN_PROPOSAL = "brain.proposal"
+    #: The business layer of a project, on its server: production read without AI; the
+    #: Cartographer, Reception, Support and Functional agents asked with a sealed account;
+    #: cases rehearsed on a test copy and approved changes applied to production.
+    BUSINESS_READ = "business.read"
+    BUSINESS_PROPOSE = "business.propose"
+    BUSINESS_CASES = "business.cases"
+    BUSINESS_RUN = "business.run"
+    BUSINESS_CLASSIFY = "business.classify"
+    BUSINESS_ANSWER = "business.answer"
+    BUSINESS_UNDERSTAND = "business.understand"
+    BUSINESS_PLAN = "business.plan"
+    BUSINESS_APPLY = "business.apply"
+    BUSINESS_UNDO = "business.undo"
+    BUSINESS_INTERVIEW = "business.interview"
+    BUSINESS_TEMPLATE = "business.template"
+    BUSINESS_COMPARE = "business.compare"
+    #: The assistant's key written into production's odoo.conf.
+    BUSINESS_CONFIGURE = "business.configure"
 
 
 class EnvProvisionArgs(msgspec.Struct):

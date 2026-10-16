@@ -31,14 +31,8 @@ class AgentCapability(StrEnum):
     BACKUP_ORIGIN = "backup/origin"
     #: A clone can be made from a full backup of the source instead of the source as it is.
     CLONE_FROM_BACKUP = "clone/from-backup"
-    #: A customer's question answered, and a request read back, from the reviewed processes.
-    BRAIN_ASK = "brain/ask"
-    #: The assistant's key written into production's odoo.conf, and its module on the addons path.
-    ASSISTANT_CONFIG = "assistant/config"
-    #: A request built as a module in a development environment.
-    BRAIN_BUILD = "brain/build"
-    #: Requests that automate or adopt what was made by hand, and proposals from the memory.
-    BRAIN_AUTOMATE = "brain/automate"
+    #: The business layer: reading, the agents, the test copy and applied changes.
+    BUSINESS = "business/1"
     #: Its environments take a link signed by the platform from «Connect» in the panel.
     CONNECT = "connect/1"
     #: A page for every address its Odoo cannot answer, and a temporary copy that expired
