@@ -241,6 +241,13 @@ MAX_OUTPUT_TOKENS = 16000
 PROVIDER_ERROR_SHOWN = 300
 #: A reply that is not the JSON asked for is asked for once more, then given up on.
 REPLY_RETRIES = 1
+#: Keys of a model's answer that belong to the platform, by the object they sit in: whatever
+#: the model writes there is dropped before the answer is read, never trusted nor a reason to fail.
+PLATFORM_OWNED_KEYS = {
+    "identity": frozenset({"code", "is_core", "state", "version"}),
+    "cases": frozenset({"last_run"}),
+    "rules": frozenset({"since"}),
+}
 #: The share of activity the core processes must add up to.
 CORE_ACTIVITY_SHARE = 80
 #: The characters of a process code or a case key.

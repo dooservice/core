@@ -84,3 +84,17 @@ async def test_two_bad_answers_are_a_clear_error(tmp_path: Path) -> None:
 
     with pytest.raises(AiReplyError, match="after 2 attempts"):
         await propose(tmp_path, provider)
+
+
+async def test_what_the_platform_decides_is_ignored_whatever_the_model_writes_there(tmp_path: Path) -> None:
+    written = proposal("Wholesale", 100)
+    written["form"]["identity"].update({"version": "1.0", "state": "done", "is_core": "yes", "code": "X"})
+    written["form"]["cases"] = [{"name": "A sale", "then": "Paid", "last_run": {"passed": "maybe"}}]
+    written["form"]["rules"] = [{"rule": "Never cancel", "since": "always"}]
+
+    result, _ = await propose(tmp_path, Provider({"forms": [written]}))
+
+    form = result.forms[0]
+    assert (form.identity.version, form.identity.state, form.identity.code) == (1, "draft", "SAL-01")
+    assert (form.cases[0].name, form.cases[0].last_run) == ("A sale", "")
+    assert (form.rules[0].rule, form.rules[0].since) == ("Never cancel", "")

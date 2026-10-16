@@ -13,6 +13,7 @@ import msgspec
 from .constants import REPLY_RETRIES
 from .errors import AiReplyError
 from .model_client import AiReply, ModelClient
+from .platform_owned import PlatformOwned
 
 
 class ReplyJson:
@@ -38,7 +39,7 @@ class StructuredReply[T]:
 
     def parse(self, text: str) -> T:
         try:
-            return msgspec.convert(ReplyJson.document(text), self.shape, strict=False)
+            return msgspec.convert(PlatformOwned.dropped(ReplyJson.document(text)), self.shape, strict=False)
         except msgspec.ValidationError as error:
             raise AiReplyError(str(error)) from error
 

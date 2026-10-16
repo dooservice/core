@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.34.1] — 2026-10-16
+
+### Fixed
+- **Lo que decide la plataforma ya no hace fallar una respuesta del modelo.** Si el modelo escribe en una ficha la versión («1.0»), el estado, el código, `is_core`, el `last_run` de un caso o el `since` de una regla, se descarta antes de leer la respuesta (`PlatformOwned`). Antes, «Proponer procesos» fallaba con `Expected int, got str` en `identity.version`.
+
 ## [3.34.0] — 2026-10-16
 
 ### Added
