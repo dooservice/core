@@ -2,6 +2,19 @@ from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_verify import BackupVerify
+from .handlers.business_ai import (
+    BusinessAnswer,
+    BusinessCases,
+    BusinessClassify,
+    BusinessCompare,
+    BusinessInterview,
+    BusinessPlan,
+    BusinessPropose,
+    BusinessTemplate,
+    BusinessUnderstand,
+)
+from .handlers.business_platform import BusinessApply, BusinessConfigure, BusinessRun, BusinessUndo
+from .handlers.business_reading import BusinessRead
 from .handlers.code import CodePublish
 from .handlers.collector import CollectorRun
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
@@ -76,6 +89,20 @@ JOBS: dict[str, type] = {
     "proxy.certificate_request": ProxyCertificateRequest,
     "proxy.certificate": ProxyCertificate,
     "console.open": ConsoleOpen,
+    "business.read": BusinessRead,
+    "business.propose": BusinessPropose,
+    "business.cases": BusinessCases,
+    "business.run": BusinessRun,
+    "business.classify": BusinessClassify,
+    "business.answer": BusinessAnswer,
+    "business.understand": BusinessUnderstand,
+    "business.plan": BusinessPlan,
+    "business.apply": BusinessApply,
+    "business.undo": BusinessUndo,
+    "business.interview": BusinessInterview,
+    "business.template": BusinessTemplate,
+    "business.compare": BusinessCompare,
+    "business.configure": BusinessConfigure,
     "console.close": ConsoleClose,
     "console.allow_changes": ConsoleAllowChanges,
     "tunnel.key": TunnelKey,
