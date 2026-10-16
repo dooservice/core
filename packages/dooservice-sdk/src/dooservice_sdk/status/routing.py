@@ -12,12 +12,15 @@ errors middleware for an environment that is routed and answers 502 to 504.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from dooservice_models import ProxyConfig
 from dooservice_models.constants import STATUS_CONTAINER_NAME, STATUS_PORT
 
-from .constants import ERROR_QUERY, ERROR_STATUSES, MIDDLEWARE, ROUTING_FILE
+from .constants import ERROR_QUERY, ERROR_STATUSES, MIDDLEWARE, ROUTING_FILE, TRAEFIK_SPEC, TRAEFIK_SPEC_PLAIN
+
+log = logging.getLogger(__name__)
 
 
 class StatusRouting:
@@ -52,19 +55,32 @@ class StatusRouting:
             f"{tls}"
         )
 
-    def write(self, directory: Path) -> None:
-        directory.mkdir(parents=True, exist_ok=True)
+    def write(self, directory: Path) -> bool:
+        """Whether the file is there: a directory this agent may not write in leaves the proxy without it."""
         path = directory / ROUTING_FILE
-        if path.exists() and path.read_text() == self.document():
-            return
-        staged = path.with_suffix(".tmp")
-        staged.write_text(self.document())
-        staged.replace(path)
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            if path.exists() and path.read_text() == self.document():
+                return True
+            staged = path.with_suffix(".tmp")
+            staged.write_text(self.document())
+            staged.replace(path)
+        except OSError:
+            log.warning("the proxy's status file could not be written in %s", directory, exc_info=True)
+            return False
+        return True
 
-    def command(self, mount: str) -> list[str]:
-        """What the proxy needs on its command line to read the file and use the middleware."""
-        return [
-            f"--providers.file.directory={mount}",
-            "--providers.file.watch=true",
-            f"--entrypoints.{self.entrypoint}.http.middlewares={MIDDLEWARE}@file",
-        ]
+    @staticmethod
+    def written(directory: Path) -> bool:
+        return (directory / ROUTING_FILE).is_file()
+
+    def spec(self, directory: Path) -> str:
+        """The proxy's settings, by whether the file is there: when that changes, the proxy is replaced."""
+        return TRAEFIK_SPEC if self.written(directory) else TRAEFIK_SPEC_PLAIN
+
+    def command(self, mount: str, directory: Path) -> list[str]:
+        """What the proxy needs to read the file, and the middleware only when the file defines it."""
+        command = [f"--providers.file.directory={mount}", "--providers.file.watch=true"]
+        if self.written(directory):
+            command.append(f"--entrypoints.{self.entrypoint}.http.middlewares={MIDDLEWARE}@file")
+        return command

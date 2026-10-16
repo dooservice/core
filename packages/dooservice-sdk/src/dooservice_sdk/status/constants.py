@@ -35,6 +35,9 @@ ERROR_QUERY = "/_dooservice/status/{status}"
 #: Another value replaces the proxy on every server in its next window: its command
 #: changed, and Traefik only reads its command when it is created.
 TRAEFIK_SPEC = "status-pages"
+#: The proxy's settings when the routing file could not be written: no middleware on the
+#: entrypoint, since one that does not exist turns every router of it off.
+TRAEFIK_SPEC_PLAIN = "no-status-pages"
 
 #: How often every card is looked at again; a job that ends asks for it sooner.
 SYNC_SECONDS = 15

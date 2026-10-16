@@ -62,10 +62,27 @@ class TestRouting:
         assert "tls: {}" in document
         assert 'status: ["502-504"]' in document
         assert 'url: "http://dooservice-status:8080"' in document
-        assert "--entrypoints.websecure.http.middlewares=dooservice-status@file" in routing.command("/certs")
+        assert "--entrypoints.websecure.http.middlewares=dooservice-status@file" in routing.command("/certs", tmp_path)
 
-    def test_without_tls_on_web(self) -> None:
+    def test_without_tls_on_web(self, tmp_path: Path) -> None:
         routing = StatusRouting(ProxyConfig())
+        routing.write(tmp_path)
         assert 'entryPoints: ["web"]' in routing.document()
         assert "tls" not in routing.document()
-        assert "--entrypoints.web.http.middlewares=dooservice-status@file" in routing.command("/certs")
+        assert "--entrypoints.web.http.middlewares=dooservice-status@file" in routing.command("/certs", tmp_path)
+
+    def test_a_file_that_cannot_be_written_leaves_the_entrypoint_alone(self, tmp_path: Path) -> None:
+        """A middleware that does not exist turns every router of its entrypoint off: 404 everywhere."""
+        locked = tmp_path / "certs"
+        locked.mkdir()
+        locked.chmod(0o555)
+        routing = StatusRouting(ProxyConfig(tls=ProxyTlsConfig(enabled=True, acme_email="ops@acme.pe")))
+
+        written = routing.write(locked)
+
+        assert not written
+        assert not [flag for flag in routing.command("/certs", locked) if "middlewares" in flag]
+        assert routing.spec(locked) == "no-status-pages"
+        locked.chmod(0o755)
+        routing.write(locked)
+        assert routing.spec(locked) == "status-pages"

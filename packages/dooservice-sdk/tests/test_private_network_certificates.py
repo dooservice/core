@@ -127,6 +127,7 @@ class TestTraefik:
 
     def test_a_reachable_server_still_answers_http_01(self, tmp_path: Path) -> None:
         service = TraefikProxyService(OfflineDocker(), proxy(TlsMode.ACME_HTTP), tmp_path / "le", tmp_path / "certs")
+        service.ensure_acme_storage()
 
         command = service.build_command()
 

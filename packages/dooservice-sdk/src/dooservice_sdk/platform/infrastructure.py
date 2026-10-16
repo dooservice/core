@@ -40,6 +40,7 @@ class InfrastructureUpdate:
             case "status":
                 return self.bootstrap.status_page.build_spec()
             case _:
+                self.bootstrap.proxy.ensure_acme_storage()
                 return self.bootstrap.proxy.build_spec()
 
     def port_of(self, component: str) -> int:

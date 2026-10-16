@@ -3,6 +3,18 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.32.1] — 2026-10-16
+
+### Fixed
+- **Un servidor entero respondía 404.** Al sustituir el proxy, Docker creaba `certs/` como
+  root; el agente no podía escribir `status.yml` y Traefik arrancaba igualmente con el
+  middleware `dooservice-status@file` en el entrypoint, lo que apaga todos sus routers.
+  Ahora el directorio y el fichero se preparan antes de sustituir el proxy
+  (`InfrastructureUpdate.spec_of`), un fallo al escribir se anota y no se propaga
+  (`StatusRouting.write`), y el proxy solo lleva el middleware cuando el fichero existe.
+  Su etiqueta de settings lo dice (`status-pages` / `no-status-pages`), así que un proxy
+  que lo lleva sin fichero se sustituye por uno sin él en la ventana del servidor.
+
 ## [3.32.0] — 2026-10-15
 
 ### Added

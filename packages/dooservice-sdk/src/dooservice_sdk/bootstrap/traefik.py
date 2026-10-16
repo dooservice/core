@@ -21,7 +21,6 @@ from dooservice_models.constants import SPEC_LABEL
 
 from ..platform.pins import ImagePins
 from ..proxy.constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, MOUNT as CERTIFICATES_MOUNT
-from ..status.constants import TRAEFIK_SPEC
 from ..status.routing import StatusRouting
 
 
@@ -77,7 +76,7 @@ class TraefikProxyService:
             "--serversTransport.forwardingTimeouts.responseHeaderTimeout=300s",
             "--serversTransport.forwardingTimeouts.idleConnTimeout=90s",
             "--log.level=INFO",
-            *StatusRouting(config).command(CERTIFICATES_MOUNT),
+            *StatusRouting(config).command(CERTIFICATES_MOUNT, self.certificates_dir),
         ]
         tls = config.tls
         if tls.from_file:
@@ -121,7 +120,8 @@ class TraefikProxyService:
 
     def build_labels(self) -> dict[str, str]:
         config = self.proxy_config
-        labels: dict[str, str] = {"traefik.enable": "true", SPEC_LABEL: TRAEFIK_SPEC}
+        spec = StatusRouting(config).spec(self.certificates_dir)
+        labels: dict[str, str] = {"traefik.enable": "true", SPEC_LABEL: spec}
         if config.dashboard_enabled:
             host = config.dashboard_host()
             if host:
