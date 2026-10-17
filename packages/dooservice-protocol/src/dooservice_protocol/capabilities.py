@@ -31,8 +31,6 @@ class AgentCapability(StrEnum):
     BACKUP_ORIGIN = "backup/origin"
     #: A clone can be made from a full backup of the source instead of the source as it is.
     CLONE_FROM_BACKUP = "clone/from-backup"
-    #: The business layer: reading, the agents, the test copy and applied changes.
-    BUSINESS = "business/1"
     #: Its environments take a link signed by the platform from «Connect» in the panel.
     CONNECT = "connect/1"
     #: A page for every address its Odoo cannot answer, and a temporary copy that expired

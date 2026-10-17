@@ -25,7 +25,6 @@ from dooservice_docker import DockerClient
 from dooservice_models.constants import (
     ODOO_ADDONS_DIR,
     ODOO_DATA_DIR,
-    OPERATOR_BUSINESS,
     OPERATOR_CONTROL_DIR,
     OPERATOR_CONTROL_SOCKET,
     OPERATOR_HISTORY,
@@ -78,7 +77,6 @@ class OperatorWorkspace(msgspec.Struct):
     resume: bool = True
     image: str = ""
     ai_mode: ConsoleAiMode = ConsoleAiMode.CODE
-    business_dir: str | None = None
 
     @property
     def has_repository(self) -> bool:
@@ -128,13 +126,7 @@ class OperatorSidecar:
             **self.read_only(workspace),
             **self.author(workspace),
             **self.history(workspace),
-            **self.business(workspace),
         }
-
-    @staticmethod
-    def business(workspace: OperatorWorkspace) -> dict[str, str]:
-        """Where the project's reading is, when this console has it."""
-        return {} if workspace.business_dir is None else {"DOOSERVICE_BUSINESS": OPERATOR_BUSINESS}
 
     @staticmethod
     def history(workspace: OperatorWorkspace) -> dict[str, str]:
@@ -186,8 +178,6 @@ class OperatorSidecar:
                 volumes[str(pools)] = {"bind": str(pools), "mode": "ro"}
         if workspace.history_dir is not None:
             volumes[workspace.history_dir] = {"bind": OPERATOR_HISTORY, "mode": "rw"}
-        if workspace.business_dir is not None:
-            volumes[workspace.business_dir] = {"bind": OPERATOR_BUSINESS, "mode": "ro"}
         return volumes
 
     def labels(self, workspace: OperatorWorkspace, remote_url: str | None) -> dict[str, str]:

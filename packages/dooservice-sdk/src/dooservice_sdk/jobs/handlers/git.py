@@ -23,8 +23,6 @@ from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.pre_deploy import PreDeployBackup
-from ...business import BusinessService
-from ...business.after_deploy import DeployedCode
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -88,7 +86,6 @@ class SubmoduleSync:
         await ctx.progress("Restarting container", 85)
         if env.container_id:
             await ctx.sdk.docker.restart_container(env.container_id)
-        await DeployedCode(BusinessService(ctx.sdk.docker, ctx.sdk.config.projects_dir)).catch_up(project.name, env)
         return {
             "pending_submodules": pending,
             "submodules": await backend.submodules.describe(project.name, env.name),
@@ -172,7 +169,6 @@ class GitPull:
                 commit_after=new_commit,
             )
             await DeploymentRepository.drop_previous(env_id, revision)
-            await DeployedCode(BusinessService(ctx.sdk.docker, ctx.sdk.config.projects_dir)).catch_up(project.name, env)
             return {
                 "commit": new_commit,
                 "addons_changed": new_paths != old_paths,

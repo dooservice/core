@@ -17,7 +17,6 @@ import msgspec
 from dooservice_models import Environment, EnvironmentMode, RuntimeState
 from dooservice_protocol import ConsoleAllowChangesArgs, ConsoleCloseArgs, ConsoleOpenArgs
 
-from ...business.store import BusinessStore
 from ...code import CodePublisher
 from ...console import OperatorWorkspace
 from ...console.control import Publish
@@ -134,17 +133,8 @@ class ConsoleOpen:
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),
             image=ctx.sdk.pins.operator(environment.odoo_version),
-            business_dir=self.business_dir(ctx, project.name, environment),
         )
         return workspace, remote_url
-
-    @staticmethod
-    def business_dir(ctx: JobContext, project_name: str, environment: Environment) -> str | None:
-        """The project's reading, for a development console; production reads the real thing."""
-        if environment.mode == EnvironmentMode.PRODUCTION:
-            return None
-        root = BusinessStore(ctx.sdk.config.projects_dir, project_name).root
-        return str(root) if root.is_dir() else None
 
 
 class ConsoleClose:

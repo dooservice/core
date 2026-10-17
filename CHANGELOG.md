@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.35.0] — 2026-10-17
+
+### Removed
+- **La Capa de negocio sale de la plataforma.** Se borran `dooservice_sdk.business` y `dooservice_protocol.business`, los catorce trabajos `business.*` con sus manejadores, la capacidad `business/1`, el puente de Odoo (`dooservice_sdk.bridge`) que solo ella usaba, el montaje de la lectura en la consola de desarrollo (`/opt/dooservice/business`), el aviso a la capa tras cada despliegue y `PlatformModules`, que mantenía al día el módulo `dooservice_brain`.
+- `odoo.conf` deja de conservar `dooservice_assistant_key` y `dooservice_assistant_url`: desaparecen en la siguiente reescritura del fichero.
+
+### Added
+- **`RetiredBusinessLayer`**: cuando un entorno toma una imagen nueva, se desinstala `dooservice_brain` si está instalado (con `odoo shell` y el botón de desinstalar de Odoo) y se reinicia Odoo; se quitan los permisos del rol `dooservice_brain_reader` y el rol cuando ya no queda ninguno; se borra la copia de prueba `<base>_test` y las carpetas `business` y `brain` junto al proyecto. Lo que ya no está se salta, así que repetirlo no cambia nada.
+
 ## [3.34.2] — 2026-10-16
 
 ### Fixed

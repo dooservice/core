@@ -6,17 +6,36 @@ left alone where it is already: Odoo reads it at its next start, nothing is rest
 
 from __future__ import annotations
 
+import configparser
 from pathlib import Path
 from types import SimpleNamespace
+import uuid
 
 import pytest
 
+from dooservice_models.environment import Environment, EnvironmentConfig, EnvironmentMode
 from dooservice_sdk.connect import ConnectConfiguration, configuration as configuration_module
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
-from .test_business_configure import options, production
-
 KEY = "q3Vx0n7cZK2pX9tY8wLbV1mR4sJfH6dG0aEuCiOkNlU="
+
+
+def production() -> Environment:
+    config = EnvironmentConfig(pg_db_name="acme", pg_db_user="acme", pg_db_password="secret")
+    return Environment(
+        id=uuid.uuid4(),
+        name="production",
+        project_id=uuid.uuid4(),
+        mode=EnvironmentMode.PRODUCTION,
+        odoo_version="19.0",
+        config=config,
+    )
+
+
+def options(path: Path) -> dict[str, str]:
+    parsed = configparser.ConfigParser(interpolation=None)
+    parsed.read(path)
+    return dict(parsed["options"])
 
 
 class Server:

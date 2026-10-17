@@ -26,6 +26,15 @@ REQUESTED_MAX_BYTES = 64
 SCHEDULE_FILE = "update/schedule.json"
 SCHEDULE_MAX_BYTES = 4096
 
-#: The platform's own modules in every Odoo image: a new image may bring a new version of
-#: one, and its database is updated to it as the environment takes the image.
-PLATFORM_MODULES = ("dooservice_brain",)
+#: What the retired business layer left in an environment, cleared as it takes a new image:
+#: the Odoo module it installed, the role it read production with, the suffix of its test
+#: copies and the folders it kept beside each project.
+RETIRED_MODULE = "dooservice_brain"
+RETIRED_READER_ROLE = "dooservice_brain_reader"
+RETIRED_TEST_COPY_SUFFIX = "_test"
+RETIRED_FOLDERS = ("business", "brain")
+#: Fed to `odoo shell`: the retired module uninstalled the way Odoo's own button does it.
+RETIRED_UNINSTALL = (
+    "env['ir.module.module'].search([('name', '=', 'dooservice_brain'), ('state', '=', 'installed')])"
+    ".button_immediate_uninstall(); env.cr.commit()"
+)

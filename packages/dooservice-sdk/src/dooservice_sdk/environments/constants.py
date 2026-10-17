@@ -11,9 +11,6 @@ ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
 #: The platform's own modules inside the image, last so a customer's module of the same
 #: name wins. Odoo skips a directory that is not there, so an older image is unaffected.
 PLATFORM_ADDONS = "/opt/dooservice/addons"
-#: The assistant's key and the platform's address, read by the `dooservice_brain` module from odoo.conf.
-ASSISTANT_KEY_OPTION = "dooservice_assistant_key"
-ASSISTANT_URL_OPTION = "dooservice_assistant_url"
 #: The platform's public key that Connect checks a link from the panel with, and the
 #: server-wide module that serves it: loaded from odoo.conf, never installed in a database.
 CONNECT_KEY_OPTION = "dooservice_connect_key"
@@ -23,7 +20,7 @@ CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
 #: before the next round reaches it, so a new environment takes Connect from its first start.
 CONNECT_KEY_FILE = "connect.key"
 #: Options the platform writes into odoo.conf on its own and every rewrite keeps.
-KEPT_OPTIONS = (ASSISTANT_KEY_OPTION, ASSISTANT_URL_OPTION, CONNECT_KEY_OPTION, SERVER_WIDE_OPTION)
+KEPT_OPTIONS = (CONNECT_KEY_OPTION, SERVER_WIDE_OPTION)
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring
 #: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2

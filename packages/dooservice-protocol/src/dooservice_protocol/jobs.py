@@ -79,24 +79,6 @@ class JobKind(StrEnum):
     #: Recreates an environment's container on the Odoo image the platform pins now, with
     #: a backup first and the old image back if it does not come up.
     ENV_RENEW_IMAGE = "env.renew_image"
-    #: The business layer of a project, on its server: production read without AI; the
-    #: Cartographer, Reception, Support and Functional agents asked with a sealed account;
-    #: cases rehearsed on a test copy and approved changes applied to production.
-    BUSINESS_READ = "business.read"
-    BUSINESS_PROPOSE = "business.propose"
-    BUSINESS_CASES = "business.cases"
-    BUSINESS_RUN = "business.run"
-    BUSINESS_CLASSIFY = "business.classify"
-    BUSINESS_ANSWER = "business.answer"
-    BUSINESS_UNDERSTAND = "business.understand"
-    BUSINESS_PLAN = "business.plan"
-    BUSINESS_APPLY = "business.apply"
-    BUSINESS_UNDO = "business.undo"
-    BUSINESS_INTERVIEW = "business.interview"
-    BUSINESS_TEMPLATE = "business.template"
-    BUSINESS_COMPARE = "business.compare"
-    #: The assistant's key written into production's odoo.conf.
-    BUSINESS_CONFIGURE = "business.configure"
 
 
 class EnvProvisionArgs(msgspec.Struct):

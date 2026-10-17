@@ -102,43 +102,6 @@ class OperatorImageMissingError(ConsoleError):
         super().__init__(f"the console image for Odoo {odoo_version} is not on this server yet; try again shortly")
 
 
-class BridgeError(CoreError):
-    """Base for everything that can go wrong with a bridge to an Odoo environment."""
-
-
-class BridgeStartFailedError(BridgeError):
-    def __init__(self, database: str, detail: str) -> None:
-        self.database = database
-        self.detail = detail
-        super().__init__(f"the bridge to {database} did not start: {detail}")
-
-
-class BridgeClosedError(BridgeError):
-    def __init__(self, database: str, detail: str = "") -> None:
-        closed = f"the bridge to {database} is closed"
-        super().__init__(f"{closed}: {detail}" if detail else closed)
-
-
-class BridgeTimeoutError(BridgeError):
-    def __init__(self, verb: str, seconds: int) -> None:
-        self.verb = verb
-        super().__init__(f"{verb} did not answer within {seconds}s")
-
-
-class BridgeVerbFailedError(BridgeError):
-    def __init__(self, verb: str, kind: str, message: str) -> None:
-        self.verb = verb
-        self.kind = kind
-        super().__init__(f"{verb} failed ({kind}): {message}")
-
-
-class BridgeVerbNotAvailableError(BridgeError):
-    def __init__(self, verb: str, mode: str) -> None:
-        self.verb = verb
-        self.mode = mode
-        super().__init__(f"{verb} is not a verb of a bridge opened in {mode} mode")
-
-
 class SdkNotOpenError(CoreError):
     def __init__(self) -> None:
         super().__init__(
