@@ -85,6 +85,7 @@ class OdooContainer:
         addons_dir: Path | None = None,
         config_dir: Path | None = None,
         image: str = "",
+        failure_page: bool = False,
     ) -> ContainerSpec:
         labels = {
             LABEL_MANAGED: "true",
@@ -99,6 +100,7 @@ class OdooContainer:
                 proxy_network,
                 tls_enabled=tls_enabled,
                 certificates_from_file=certificates_from_file,
+                failure_page=failure_page,
             ).build()
         )
 

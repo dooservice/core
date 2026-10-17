@@ -15,6 +15,11 @@ Routing modes — switched by `tls_enabled`:
     domains → ACME_HTTP_RESOLVER (HTTP-01 only — wildcard certs
     cannot cover arbitrary third-party domains).
 
+A production router also names the status page's middleware for 500, when the proxy's
+file defines it (`failure_page`): naming one that does not exist would turn the router
+off. Its Odoo failing — no database, modules that do not load — shows that page instead
+of a bare error.
+
 On a server the internet cannot reach, `certificates_from_file=True`: the
 certificate was issued elsewhere and Traefik reads it from the watched
 directory, so the routers ask for TLS and name no resolver at all.
@@ -22,8 +27,9 @@ directory, so the routers ask for TLS and name no resolver at all.
 
 from __future__ import annotations
 
-from dooservice_models import CustomDomainStatus, Environment
+from dooservice_models import CustomDomainStatus, Environment, EnvironmentMode
 
+from ..status.constants import FAILURE_MIDDLEWARE
 from .constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, COMPRESSION_EXCLUDED_MIME
 
 
@@ -37,6 +43,7 @@ class OdooRoutingLabels:
         *,
         tls_enabled: bool = False,
         certificates_from_file: bool = False,
+        failure_page: bool = False,
     ) -> None:
         self.environment = environment
         self.proxy_network = proxy_network
@@ -47,6 +54,8 @@ class OdooRoutingLabels:
         self.main_service = f"{self.name}-svc"
         self.longpolling_service = f"{self.name}-lp-svc" if self.multi_worker else None
         self.main_middlewares = f"{self.name}-headers,{self.name}-buffer,{self.name}-compress"
+        if failure_page and environment.mode == EnvironmentMode.PRODUCTION:
+            self.main_middlewares += f",{FAILURE_MIDDLEWARE}@file"
         self.static_middlewares = f"{self.name}-compress"
 
     def build(self) -> dict[str, str]:

@@ -25,6 +25,7 @@ from dooservice_db_agent.repositories import BackupRepository, EnvironmentReposi
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, RuntimeState, StorageType
 from dooservice_models.constants import ODOO_DATA_DIR
 
+from .answers import OdooAnswers
 from .constants import MEASUREMENT_TTL_SECONDS
 
 if TYPE_CHECKING:
@@ -77,10 +78,12 @@ class UsageCollector:
     def __init__(self, docker: DockerClient, ttl_seconds: int = MEASUREMENT_TTL_SECONDS) -> None:
         self.docker = docker
         self.gauge = SlowGauge(ttl_seconds)
+        self.answers = OdooAnswers(docker)
 
     async def collect(self) -> list[EnvironmentUsage]:
         environments = await EnvironmentRepository.list_all()
         self.gauge.forget({str(environment.id) for environment in environments})
+        self.answers.forget({str(environment.id) for environment in environments})
 
         usage: list[EnvironmentUsage] = []
         for environment in environments:
@@ -114,6 +117,7 @@ class UsageCollector:
             backup_local_bytes=backups.get(StorageType.LOCAL.value, 0),
             backup_remote_bytes=backups.get(StorageType.S3.value, 0),
             measured_at=self.gauge.measured_at(f"{key}:db"),
+            failing=await self.answers.failing(environment),
         )
 
     async def database_bytes(self, environment: Environment) -> int:

@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.36.0] — 2026-10-17
+
+### Added
+- **El agente comprueba que cada Odoo de producción responde.** El healthcheck del contenedor pide `/web/health`, que sigue en verde aunque Odoo no pueda abrir su base o cargar sus módulos. Ahora, en cada latido (cada 30 s), el agente pide `/web/login` dentro del contenedor de cada producción en marcha. Seis fallos seguidos (5xx o sin respuesta), o el contenedor marcado `unhealthy`, durante tres minutos, se informan como `failing` en el uso del entorno. Un reinicio o un despliegue no cuentan: mientras el contenedor arranca no se pregunta. Una comprobación que no se puede ejecutar no cuenta como fallo.
+- **Página de estado también para el 500 en producción.** El fichero de Traefik define un segundo middleware de errores, `dooservice-status-failed`, para el 500. Solo lo nombran los routers de producción, y solo si el fichero existe, porque nombrar uno inexistente apagaría el router. En desarrollo se sigue viendo la página de error de Odoo con su traceback. Se aplica cuando el contenedor se vuelve a crear (despliegue o imagen nueva).
+
 ## [3.35.1] — 2026-10-17
 
 ### Fixed

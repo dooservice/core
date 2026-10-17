@@ -5,9 +5,10 @@ it: a router naming a middleware that does not exist stops serving, and labels v
 with their container. The file stays, so a status page that is down only means the
 proxy's own error, as before there was one.
 
-Two ways in: a router of the lowest priority for every address no environment is
-routed at — stopped, being made, deleted, never there — and, on the entrypoint, the
-errors middleware for an environment that is routed and answers 502 to 504.
+Three ways in: a router of the lowest priority for every address no environment is
+routed at — stopped, being made, deleted, never there —, on the entrypoint, the errors
+middleware for an environment that is routed and answers 502 to 504, and a second one
+for 500 that only production routers name.
 """
 
 from __future__ import annotations
@@ -18,7 +19,16 @@ from pathlib import Path
 from dooservice_models import ProxyConfig
 from dooservice_models.constants import STATUS_CONTAINER_NAME, STATUS_PORT
 
-from .constants import ERROR_QUERY, ERROR_STATUSES, MIDDLEWARE, ROUTING_FILE, TRAEFIK_SPEC, TRAEFIK_SPEC_PLAIN
+from .constants import (
+    ERROR_QUERY,
+    ERROR_STATUSES,
+    FAILURE_MIDDLEWARE,
+    FAILURE_STATUSES,
+    MIDDLEWARE,
+    ROUTING_FILE,
+    TRAEFIK_SPEC,
+    TRAEFIK_SPEC_PLAIN,
+)
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +54,11 @@ class StatusRouting:
             f"    {MIDDLEWARE}:\n"
             "      errors:\n"
             f'        status: ["{ERROR_STATUSES}"]\n'
+            f"        service: {MIDDLEWARE}\n"
+            f'        query: "{ERROR_QUERY}"\n'
+            f"    {FAILURE_MIDDLEWARE}:\n"
+            "      errors:\n"
+            f'        status: ["{FAILURE_STATUSES}"]\n'
             f"        service: {MIDDLEWARE}\n"
             f'        query: "{ERROR_QUERY}"\n'
             "  routers:\n"

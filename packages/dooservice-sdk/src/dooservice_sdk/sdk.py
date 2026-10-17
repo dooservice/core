@@ -90,6 +90,7 @@ class DooServiceSDK:
             self.services.pg,
             self.agent_config.projects_dir,
             self.pins,
+            self.agent_config.certificates_dir,
         )
 
     @property

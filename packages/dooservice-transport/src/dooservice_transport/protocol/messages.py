@@ -66,6 +66,9 @@ class EnvironmentUsage(msgspec.Struct):
     backup_local_bytes: int = 0
     backup_remote_bytes: int = 0
     measured_at: str = ""
+    #: A production Odoo that has answered nothing but errors for three minutes while its
+    #: container runs: its database unreachable, or its modules failing to load.
+    failing: bool = False
 
 
 class AgentHeartbeat(msgspec.Struct):

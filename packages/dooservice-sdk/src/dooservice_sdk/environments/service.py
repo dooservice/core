@@ -42,6 +42,7 @@ from ..errors import CloneFailedError, DatabaseInitializationFailedError, Neutra
 from ..paths import SafePaths
 from ..platform.constants import BYTES_PER_GB
 from ..platform.pins import ImagePins
+from ..status.routing import StatusRouting
 from . import odoo
 
 log = logging.getLogger(__name__)
@@ -68,12 +69,14 @@ class EnvironmentService:
         pg: PostgresProvisioning,
         projects_dir: Path | None = None,
         pins: ImagePins | None = None,
+        proxy_files_dir: Path | None = None,
     ) -> None:
         self.docker = docker
         self.pgdog = pgdog
         self.pg = pg
         self.projects_dir = projects_dir
         self.pins = pins or ImagePins()
+        self.proxy_files_dir = proxy_files_dir
 
     @staticmethod
     def build_environment(
@@ -243,6 +246,7 @@ class EnvironmentService:
             addons_dir=addons_dir,
             config_dir=config_dir,
             image=image or self.pins.odoo(environment.odoo_version),
+            failure_page=self.proxy_files_dir is not None and StatusRouting.written(self.proxy_files_dir),
         )
         environment.container_id = await self.docker.create_container(spec)
         return environment

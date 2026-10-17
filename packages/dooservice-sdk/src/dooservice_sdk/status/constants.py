@@ -31,6 +31,10 @@ ROUTING_FILE = "status.yml"
 MIDDLEWARE = "dooservice-status"
 ERROR_STATUSES = "502-504"
 ERROR_QUERY = "/_dooservice/status/{status}"
+#: Only a production router takes it: Odoo's own error page is what somebody debugging a
+#: development copy wants to see.
+FAILURE_MIDDLEWARE = "dooservice-status-failed"
+FAILURE_STATUSES = "500"
 
 #: Another value replaces the proxy on every server in its next window: its command
 #: changed, and Traefik only reads its command when it is created.
