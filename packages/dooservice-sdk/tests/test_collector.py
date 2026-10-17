@@ -52,27 +52,54 @@ class TestCertificates:
         assert len(store["letsencrypt"]["Certificates"]) == 2
 
 
+def environment(path: Path) -> Path:
+    aged(path)
+    (path / "config").mkdir()
+    (path / "config" / "odoo.conf").write_text("[options]")
+    os.utime(path, (OLD, OLD))
+    return path
+
+
 class TestFolders:
-    async def test_a_deleted_environment_and_project_go_the_rest_stays(self, tmp_path: Path) -> None:
+    async def test_only_an_environment_of_nobody_goes(self, tmp_path: Path) -> None:
         projects, history = tmp_path / "projects", tmp_path / "console-history"
-        aged(projects / "contoso" / "contoso")
-        aged(projects / "contoso" / "contoso-development-1c68")
-        aged(projects / "contoso" / "contoso-development-4cc0")
-        aged(projects / "contoso" / "contoso-development-2ee8")
-        aged(projects / "polleria")
+        environment(projects / "contoso" / "contoso")
+        environment(projects / "contoso" / "contoso-development-1c68")
+        environment(projects / "contoso" / "contoso-development-4cc0")
+        environment(projects / "contoso" / "contoso-development-2ee8")
+        environment(projects / "polleria" / "polleria-development-2ee8")
         aged(history / "2ee880c0-dd0b-4c3a-9a1b-2c3d4e5f6a7b")
-        (projects / "contoso" / "contoso-development-9999").mkdir()
+        (projects / "contoso" / "contoso-development-9999" / "config").mkdir(parents=True)
+        (projects / "contoso" / "contoso-development-9999" / "config" / "odoo.conf").write_text("")
 
         removed = await FolderLeftovers(projects, history).collect(owners())
 
-        names = sorted(item.name for item in removed)
-        assert names == [
+        assert sorted(item.name for item in removed) == [
             "console-history/2ee880c0-dd0b-4c3a-9a1b-2c3d4e5f6a7b",
             "projects/contoso/contoso-development-2ee8",
-            "projects/polleria",
+            "projects/polleria/polleria-development-2ee8",
         ]
         assert (projects / "contoso" / "contoso-development-9999").exists()
-        assert all(item.freed_bytes == 10 for item in removed)
+        assert (projects / "polleria").exists()
+
+    async def test_keys_and_whatever_somebody_keeps_in_a_project_stay(self, tmp_path: Path) -> None:
+        projects, history = tmp_path / "projects", tmp_path / "console-history"
+        kept = [
+            projects / "contoso" / "deploy_key",
+            projects / "contoso" / "submodule_keys",
+            projects / "contoso" / "docs",
+            projects / "contoso" / "odoo-base",
+            projects / "contoso" / ".claude",
+            projects / "odoo-zkteco" / "manuales",
+            history / "notas",
+        ]
+        for folder in kept:
+            aged(folder)
+
+        removed = await FolderLeftovers(projects, history).collect(owners())
+
+        assert removed == []
+        assert all(folder.exists() for folder in kept)
 
 
 class FakePostgres:
@@ -86,9 +113,10 @@ class FakePostgres:
                 [f"db_{GONE[:8]}", str(int(OLD)), "200"],
                 [f"db_{GONE[:7]}9", str(int(time.time())), "300"],
                 ["verify_abc", str(int(OLD)), "5"],
+                ["db_clientes", str(int(OLD)), "7"],
             ]
         if "pg_roles" in query and "datdba" not in query:
-            return [[f"usr_{LIVE[:8]}"], [f"ro_{GONE[:8]}"]]
+            return [[f"usr_{LIVE[:8]}"], [f"ro_{GONE[:8]}"], ["usr_contable"]]
         return []
 
     async def deprovision_environment(self, database: str, role: str) -> None:

@@ -11,6 +11,10 @@ HALT_SHARE = 0.5
 #: that lost one is not a mistake.
 HALT_MINIMUM = 3
 
+#: What makes a folder inside a project an environment the platform made: nothing without
+#: it is ever taken, so a project's keys and whatever somebody keeps there stay.
+ENVIRONMENT_MARKER = "config/odoo.conf"
+
 #: Where the collector remembers when it last ran, under the data directory.
 STATE_FILE = "collector/state.json"
 
@@ -21,6 +25,8 @@ FORMER_ROLE_PREFIX = "ro_"
 VERIFY_PREFIX = "verify_"
 VOLUME_PREFIX = "odoo_data_"
 SHORT_ID_LENGTH = 8
+#: The characters an environment id's short is written with.
+HEX_DIGITS = frozenset("0123456789abcdef")
 
 #: Why a round stopped before taking anything.
 HALT_BUSY = "busy"

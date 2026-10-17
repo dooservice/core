@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.35.1] — 2026-10-17
+
+### Fixed
+- **El recolector ya no borra carpetas que no son entornos.** La ronda del 16 oct borró en todos los proyectos `deploy_key` y `submodule_keys` (todos los despliegues fallaron con «could not read Username») y carpetas que la gente guardaba junto al proyecto. Ahora solo quita una carpeta con forma de entorno (con `config/odoo.conf`) que no es de nadie; nunca la carpeta del proyecto ni nada más dentro de ella. El historial de la consola solo se borra si su nombre es un UUID de un entorno que ya no existe.
+- **Bases y roles, solo con nuestro sufijo exacto.** `db_`, `usr_`, `ro_` y `verify_` se borran solo si lo que sigue son los 8 caracteres hexadecimales que pone la plataforma; `db_clientes` o `usr_contable` se quedan.
+
 ## [3.35.0] — 2026-10-17
 
 ### Removed

@@ -1,4 +1,9 @@
-"""Folders of projects and environments nobody owns, and the console history of environments gone."""
+"""Folders of environments nobody owns, and the console history of environments gone.
+
+Only a folder that is an environment the platform made goes: one with its `odoo.conf`
+where every environment keeps it. A project's own folder, its deploy keys, the keys of its
+submodules and anything somebody put beside them are never taken, whatever their name.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +14,7 @@ import time
 
 from dooservice_protocol import LeftoverKind, Removed
 
-from .constants import MINIMUM_AGE_SECONDS
+from .constants import ENVIRONMENT_MARKER, MINIMUM_AGE_SECONDS
 from .owners import Owners
 
 
@@ -21,17 +26,21 @@ class FolderLeftovers:
     async def collect(self, owners: Owners) -> list[Removed]:
         removed: list[Removed] = []
         for project in self.children(self.projects_dir):
-            if project.name not in owners.project_names:
-                if self.settled(project):
-                    removed.append(self.remove(project, f"projects/{project.name}"))
-                continue
             for environment in self.children(project):
-                if not owners.owns_folder(project.name, environment.name) and self.settled(environment):
+                if self.leftover(owners, project.name, environment):
                     removed.append(self.remove(environment, f"projects/{project.name}/{environment.name}"))
         for history in self.children(self.history_dir):
-            if owners.hex_of(history.name) not in owners.environment_ids and self.settled(history):
+            owner = owners.hex_of(history.name)
+            if owner and owner not in owners.environment_ids and self.settled(history):
                 removed.append(self.remove(history, f"console-history/{history.name}"))
         return removed
+
+    def leftover(self, owners: Owners, project: str, folder: Path) -> bool:
+        return (
+            (folder / ENVIRONMENT_MARKER).is_file()
+            and not owners.owns_folder(project, folder.name)
+            and self.settled(folder)
+        )
 
     @staticmethod
     def children(folder: Path) -> list[Path]:
