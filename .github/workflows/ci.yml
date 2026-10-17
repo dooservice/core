@@ -1,9 +1,14 @@
 name: CI
 
+# Only pull requests and by hand: a push to main is checked again by the release of its
+# tag, so running it on every push paid for the same tests two or three times per version.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:

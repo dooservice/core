@@ -34,7 +34,7 @@ agent-migration: ## A migration for a change to the agent's models: make agent-m
 	cd packages/dooservice-db-agent && $(UV) run tortoise --config-file tortoise.json makemigrations --name $(NAME)
 
 test: ## Run tests across all packages
-	$(UV) run pytest -q
+	$(UV) run pytest -q -n auto
 
 lint: ## Run ruff linter
 	$(UV) run $(RUFF) check packages/
