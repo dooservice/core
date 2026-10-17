@@ -1,0 +1,32 @@
+name: Audit
+
+# Known vulnerabilities in the dependencies this ships, once a week and by hand. It stands
+# in for GitHub's automatic dependency submission, which ran on every push and every tag
+# and cost a minute each time. A failed run is what sends the mail.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Known vulnerabilities in the dependencies
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "latest"
+
+      # Development tools stay out: they never reach a server. Git dependencies are left to
+      # their own repository's audit.
+      - name: Audit
+        run: |
+          uv export --frozen --no-hashes --no-emit-workspace --all-packages --no-dev --format requirements-txt \
+            | grep -v -e " @ git+" -e "^ *#" -e "^-e" > requirements.txt
+          uvx pip-audit@2.9.0 --requirement requirements.txt --no-deps --disable-pip --progress-spinner off
