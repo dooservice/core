@@ -255,6 +255,24 @@ class OdooContainer:
         return cmd
 
     @staticmethod
+    def build_connected_neutralize_cmd(environment: Environment, addons_paths: list[str]) -> list[str]:
+        """Neutralize a database told where it is, for one that has no `odoo.conf` yet:
+        a clone neutralizes the built-in modules as soon as its data is in."""
+        config = environment.config
+        cmd = ["odoo"]
+        if addons_paths:
+            cmd.append(OdooContainer.build_addons_path_option(addons_paths))
+        cmd += [
+            "neutralize",
+            *OdooContainer.where_the_database_is(environment),
+            f"--db_user={config.pg_db_user}",
+            f"--db_password={config.pg_db_password}",
+            "-d",
+            config.pg_db_name,
+        ]
+        return cmd
+
+    @staticmethod
     def build_db_init_command(environment: Environment) -> list[str]:
         config = environment.config
         return [

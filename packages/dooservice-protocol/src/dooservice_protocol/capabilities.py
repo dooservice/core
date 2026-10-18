@@ -29,6 +29,8 @@ class AgentCapability(StrEnum):
     BACKUP_VERIFY = "backup/verify"
     #: A restore can be told where to take its file from, and the list says where each one is.
     BACKUP_ORIGIN = "backup/origin"
+    #: Backups are a dump and a list of filestore files, and a download is put together on request.
+    BACKUP_EXPORT = "backup/export"
     #: A clone can be made from a full backup of the source instead of the source as it is.
     CLONE_FROM_BACKUP = "clone/from-backup"
     #: Its environments take a link signed by the platform from «Connect» in the panel.

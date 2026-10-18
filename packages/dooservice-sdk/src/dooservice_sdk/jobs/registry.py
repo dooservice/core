@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
+from .handlers.backup_export import BackupExport
 from .handlers.backup_verify import BackupVerify
 from .handlers.code import CodePublish
 from .handlers.collector import CollectorRun
@@ -69,6 +70,7 @@ JOBS: dict[str, type] = {
     "backup.restore": BackupRestore,
     "backup.retention": BackupRetention,
     "backup.verify": BackupVerify,
+    "backup.export": BackupExport,
     "backup.multipart.complete": BackupMultipartComplete,
     "query.deployments": QueryDeployments,
     "nats_credentials.set": NatsCredentialsSet,

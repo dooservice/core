@@ -10,7 +10,7 @@ from tortoise import Tortoise
 from dooservice_db_agent import AgentDatabase
 from dooservice_models import MODELS_MODULE
 
-APPLIED = [("0001_initial",), ("0002_backups_keep_their_checksum",)]
+APPLIED = [("0001_initial",), ("0002_backups_keep_their_checksum",), ("0003_filestore_blobs",)]
 STORED_BACKUP = (
     "INSERT INTO \"backups\" VALUES ('b1', 'e1', 'shop', 'shop', 'full', 'local', 'f.zip', 1, '', "
     "'completed', 'scheduled', '2026-10-10 00:00:00')"

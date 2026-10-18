@@ -29,6 +29,9 @@ ACCEPTED_AFTER = 3
 UPLOAD_RETRY_WINDOW = timedelta(hours=24)
 
 ROOM_NEEDED = 3
+#: A custom-format dump is compressed to about a quarter of the SQL it holds, so the room
+#: a test needs is counted from it four times over.
+DUMP_ROOM_NEEDED = ROOM_NEEDED * 4
 WORK_DIR = "/work"
 #: The one error every dump made by the pg_dump of the Odoo images (18) gives on the
 #: platform's PostgreSQL (16): a `SET` of a setting 16 does not have. Odoo's own restore
@@ -46,3 +49,23 @@ SCRIPT = (
     "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
     "dropdb --if-exists {name}"
 )
+
+#: Parts of one upload in flight at once: each is read into memory, fifty megabytes apiece.
+PARTS_IN_FLIGHT = 4
+#: The same check for a backup made of a dump and a file list: `pg_restore` instead of
+#: `psql`, and its errors counted the same way.
+DUMP_SCRIPT = (
+    "dropdb --if-exists {name} && createdb {name} && "
+    "pg_restore --no-owner -d {name} /work/base.dump 2> /work/errors.txt; "
+    "grep -F 'error:' /work/errors.txt | grep -vF 'errors ignored on restore' > /work/failed.txt; "
+    "echo errors=$(wc -l < /work/failed.txt); "
+    "head -n {shown} /work/failed.txt | sed 's/^/error: /'; "
+    "psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
+    "where table_schema = 'public'\"; "
+    "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
+    "dropdb --if-exists {name}"
+)
+
+#: The backups of an environment that was deleted are kept this long after its last one,
+#: in case it was deleted by mistake; then they and its filestore files leave storage.
+LEFTOVERS_KEPT = timedelta(days=30)

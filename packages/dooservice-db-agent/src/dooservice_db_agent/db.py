@@ -14,7 +14,14 @@ from tortoise.migrations.api.migrate import migrate
 
 from dooservice_models import MODELS_MODULE
 
-from .constants import APP_LABEL, BASELINE_MIGRATION, MIGRATIONS_MODULE, MIGRATIONS_TABLE, SENTINEL_TABLE
+from .constants import (
+    APP_LABEL,
+    BASELINE_MIGRATION,
+    BLOB_MODELS_MODULE,
+    MIGRATIONS_MODULE,
+    MIGRATIONS_TABLE,
+    SENTINEL_TABLE,
+)
 
 
 class AgentSchema:
@@ -24,7 +31,7 @@ class AgentSchema:
             "connections": {"default": db_url},
             "apps": {
                 APP_LABEL: {
-                    "models": [MODELS_MODULE],
+                    "models": [MODELS_MODULE, BLOB_MODELS_MODULE],
                     "default_connection": "default",
                     "migrations": MIGRATIONS_MODULE,
                 },

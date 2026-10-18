@@ -16,6 +16,7 @@ from dooservice_models import (
     EnvironmentMode,
     StorageType,
 )
+from dooservice_sdk.backup.downloaded import Downloaded
 from dooservice_sdk.backup.orchestrated import OrchestratorStorage
 from dooservice_sdk.backup.service import BackupService
 
@@ -43,20 +44,21 @@ class FakeStorage(OrchestratorStorage):
         filename: str,
         file_size: int,
         sha256: str = "",
+        vault: str = "",
     ) -> list[dict]:
         return [{"destination": "b2", "object_key": f"org/shop/shop/2026-10/{backup_id}.zip"}]
 
-    async def upload(self, local_path: Path, plan: dict) -> bool:
+    async def upload(self, local_path: Path, plan: dict, confirm: str = "/uploads/complete") -> bool:
         return self.uploads
 
     async def forget(self, backup_id: str) -> bool:
         return self.forgets
 
-    async def download(self, backup_id: str, local_path: Path, origin: str = "") -> bool:
+    async def download(self, backup_id: str, local_path: Path, origin: str = "") -> Downloaded | None:
         self.downloaded.append(backup_id)
         self.origins.append(origin)
         local_path.write_bytes(b"the night's zip")
-        return True
+        return Downloaded()
 
 
 def service(tmp_path: Path, storage: FakeStorage) -> BackupService:

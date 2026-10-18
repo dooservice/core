@@ -43,3 +43,4 @@ class Backup(msgspec.Struct):
     source: BackupSource = BackupSource.MANUAL
     created_at: str = ""
     sha256: str = ""
+    steps: dict[str, float] = msgspec.field(default_factory=dict)

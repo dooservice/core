@@ -16,6 +16,7 @@ class JobKind(StrEnum):
     ENV_CLONE = "env.clone"
     BACKUP_CREATE = "backup.create"
     BACKUP_RESTORE = "backup.restore"
+    BACKUP_EXPORT = "backup.export"
     PROJECT_CREATE = "project.create"
     PROJECT_DELETE = "project.delete"
     QUERY_PROJECTS = "query.projects"

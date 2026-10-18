@@ -32,6 +32,7 @@ class BackupCreate:
             "filename": backup.filename,
             "size_bytes": backup.size_bytes,
             "storage_type": backup.storage_type.value,
+            "steps": backup.steps,
         }
 
 

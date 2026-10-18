@@ -12,7 +12,6 @@ same way — with the identity this orchestrator signed for this agent.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import logging
 from pathlib import Path
@@ -21,9 +20,12 @@ from dooservice_transport.credentials import CredentialsFile
 from dooservice_transport.sealed_backup import BackupOpener
 import httpx
 
-from .constants import DOWNLOAD_TIMEOUT_SECONDS, PART_ATTEMPTS, PART_TIMEOUT_SECONDS, PLAN_TIMEOUT_SECONDS
+from dooservice_protocol import VaultCopy
+
+from .constants import DOWNLOAD_TIMEOUT_SECONDS, PART_TIMEOUT_SECONDS, PLAN_TIMEOUT_SECONDS
+from .downloaded import Downloaded
 from .failure import Failure
-from .sealing import PartSealer
+from .parts import PartUpload
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +78,7 @@ class OrchestratorStorage:
         filename: str,
         file_size: int,
         sha256: str = "",
+        vault: VaultCopy = VaultCopy.WITH,
     ) -> list[dict]:
         """Where this backup should go. An empty list means: keep it here.
 
@@ -103,6 +106,7 @@ class OrchestratorStorage:
                     "filename": filename,
                     "file_size": file_size,
                     "sha256": sha256,
+                    "vault": str(vault),
                 },
                 PLAN_TIMEOUT_SECONDS,
             )
@@ -117,11 +121,11 @@ class OrchestratorStorage:
             log.info("Backup %s stays on this server: the orchestrator offered no destinations", backup_id)
         return uploads
 
-    async def upload(self, local_path: Path, plan: dict) -> bool:
+    async def upload(self, local_path: Path, plan: dict, confirm: str = "/uploads/complete") -> bool:
         """Push one file to one destination, part by part. True if it landed.
 
-        The parts are read one at a time rather than held in memory: a backup is
-        measured in gigabytes and this runs on a server that is also serving Odoo.
+        Only the few parts in flight are held in memory: a backup is measured in
+        gigabytes and this runs on a server that is also serving Odoo.
 
         Each part is retried on its own. A six-gigabyte backup is a hundred and twenty
         parts, and the upload used to be thrown away whole when any one of them met a
@@ -133,28 +137,17 @@ class OrchestratorStorage:
         the bucket as storage nobody can see, and the orchestrator forgets the copy it
         was told to expect.
         """
-        part_size = plan["part_size"]
-        sealer = PartSealer(plan["seal_key"], part_size, len(plan["part_urls"])) if plan.get("seal_key") else None
-        parts: list[dict] = []
-        sent = 0
         try:
             async with httpx.AsyncClient(timeout=PART_TIMEOUT_SECONDS) as client:
-                with local_path.open("rb") as handle:
-                    for number, url in enumerate(plan["part_urls"], start=1):
-                        chunk = handle.read(part_size)
-                        if not chunk:
-                            break
-                        body = sealer.part(number, chunk) if sealer else chunk
-                        parts.append({"PartNumber": number, "ETag": await self.put_part(client, url, body)})
-                        sent += len(body)
+                parts, sent = await PartUpload(local_path, plan, client).sent()
         except Exception as error:
-            log.error("Upload to %s failed after %d parts: %s", plan["destination"], len(parts), Failure(error))
+            log.error("Upload to %s failed: %s", plan["destination"], Failure(error))
             await self.abort(plan)
             return False
 
         try:
             await self.post(
-                "/agents/backup-storage/uploads/complete",
+                f"/agents/backup-storage{confirm}",
                 {
                     "credential": self.credential(),
                     "backup_id": plan["backup_id"],
@@ -169,27 +162,6 @@ class OrchestratorStorage:
             log.error("Uploaded to %s but could not confirm it: %s", plan["destination"], error)
             return False
         return True
-
-    @staticmethod
-    async def put_part(client: httpx.AsyncClient, url: str, chunk: bytes) -> str:
-        """Send one part, trying again after a pause that grows, and return its ETag.
-
-        A part URL is signed for twelve hours, so waiting costs nothing but time; giving
-        up costs the whole upload.
-        """
-        for attempt in range(1, PART_ATTEMPTS):
-            try:
-                return await OrchestratorStorage.sent(client, url, chunk)
-            except (httpx.TransportError, httpx.HTTPStatusError) as error:
-                log.warning("Part upload failed (attempt %d of %d): %s", attempt, PART_ATTEMPTS, Failure(error))
-                await asyncio.sleep(2**attempt)
-        return await OrchestratorStorage.sent(client, url, chunk)
-
-    @staticmethod
-    async def sent(client: httpx.AsyncClient, url: str, chunk: bytes) -> str:
-        response = await client.put(url, content=chunk)
-        response.raise_for_status()
-        return response.headers["ETag"]
 
     async def abort(self, plan: dict) -> None:
         """Tell the orchestrator this upload is not coming. Never fatal."""
@@ -207,11 +179,15 @@ class OrchestratorStorage:
         except Exception as error:
             log.error("Could not abort the upload to %s: %s", plan["destination"], error)
 
-    async def download(self, backup_id: str, local_path: Path, origin: str = "") -> bool:
+    async def download(self, backup_id: str, local_path: Path, origin: str = "") -> Downloaded | None:
         """Pull a backup back, for a restore. `origin` names the kind of place it comes
-        from, `primary` or `vault`; empty lets the orchestrator take the first that has it."""
+        from, `primary` or `vault`; empty lets the orchestrator take the first that has it.
+
+        Says which copy came: the vault keeps a backup as a zip even when the others
+        keep it as a dump and a file list, and each copy has its own fingerprint.
+        """
         if not self.configured:
-            return False
+            return None
         try:
             reply = await self.post(
                 "/agents/backup-storage/downloads",
@@ -231,8 +207,8 @@ class OrchestratorStorage:
                         handle.write(opener.finish())
         except Exception as error:
             log.error("Could not fetch backup %s: %s", backup_id, Failure(error))
-            return False
-        return True
+            return None
+        return Downloaded(object_key=reply.get("object_key", ""), sha256=reply.get("sha256", ""))
 
     async def forget(self, backup_id: str) -> bool:
         """Ask for every copy to be removed. True only when the orchestrator says they are.

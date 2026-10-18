@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 from dooservice_transport.protocol.messages import EnvironmentUsage
 
-from dooservice_db_agent.repositories import BackupRepository, EnvironmentRepository
+from dooservice_db_agent.repositories import BackupRepository, EnvironmentRepository, FilestoreBlobRepository
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, RuntimeState, StorageType
 from dooservice_models.constants import ODOO_DATA_DIR
 
@@ -100,6 +100,7 @@ class UsageCollector:
             self.gauge.put(f"{key}:fs", await self.filestore_bytes(environment))
 
         backups = await BackupRepository.bytes_by_storage(environment.id)
+        kept_files = await FilestoreBlobRepository.weight(environment.id)
 
         return EnvironmentUsage(
             environment_id=key,
@@ -115,7 +116,7 @@ class UsageCollector:
             db_bytes=self.gauge.get(f"{key}:db"),
             filestore_bytes=self.gauge.get(f"{key}:fs"),
             backup_local_bytes=backups.get(StorageType.LOCAL.value, 0),
-            backup_remote_bytes=backups.get(StorageType.S3.value, 0),
+            backup_remote_bytes=backups.get(StorageType.S3.value, 0) + kept_files,
             measured_at=self.gauge.measured_at(f"{key}:db"),
             failing=await self.answers.failing(environment),
         )

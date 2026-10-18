@@ -3,7 +3,12 @@ from .collector import CollectorReport, CollectorTrigger, CollectorWanted, Lefto
 from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
 from .constants import (
     AGENT_RESTARTED,
+    ARCHIVE_SUFFIX,
+    EXPORT_SUFFIX,
+    FILES_PER_REQUEST,
+    FILESTORE_FOLDER,
     JUDGED_FROM_BYTES,
+    ODOO_ZIP_SUFFIX,
     SUSPICIOUS_RATIO,
 )
 from .jobs import (
@@ -53,15 +58,22 @@ from .jobs import (
     WorkersUpdateArgs,
 )
 from .platform import AgentSettingsArgs, EnvRenewImageArgs
+from .storage import BackupExportArgs, VaultCopy
 
 __all__ = [
     "AGENT_RESTARTED",
+    "ARCHIVE_SUFFIX",
+    "EXPORT_SUFFIX",
+    "FILESTORE_FOLDER",
+    "FILES_PER_REQUEST",
     "JUDGED_FROM_BYTES",
+    "ODOO_ZIP_SUFFIX",
     "OPERATOR_CAPABILITY_PREFIX",
     "SUSPICIOUS_RATIO",
     "AgentCapability",
     "AgentSettingsArgs",
     "BackupCreateArgs",
+    "BackupExportArgs",
     "BackupMultipartCompleteArgs",
     "BackupOrigin",
     "BackupPolicyUpdateArgs",
@@ -114,5 +126,6 @@ __all__ = [
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",
     "TunnelConnectArgs",
+    "VaultCopy",
     "WorkersUpdateArgs",
 ]

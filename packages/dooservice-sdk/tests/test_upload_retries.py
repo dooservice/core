@@ -15,7 +15,7 @@ from unittest import mock
 import httpx
 import pytest
 
-from dooservice_sdk.backup import orchestrated
+from dooservice_sdk.backup import orchestrated, parts
 from dooservice_sdk.backup.orchestrated import OrchestratorStorage
 
 
@@ -54,7 +54,7 @@ def storage(tmp_path: Path) -> OrchestratorStorage:
 
 @pytest.fixture
 def no_waiting():
-    with mock.patch.object(orchestrated.asyncio, "sleep", new=mock.AsyncMock()):
+    with mock.patch.object(parts.asyncio, "sleep", new=mock.AsyncMock()):
         yield
 
 
@@ -90,7 +90,7 @@ async def test_a_part_that_fails_is_tried_again_and_the_upload_lands(
         landed = await storage.upload(backup, a_plan(5))
 
     assert landed, "two dropped connections on one part are not a failed backup"
-    assert bucket.received == [1, 2, 3, 4, 5]
+    assert sorted(bucket.received) == [1, 2, 3, 4, 5]
     assert told == ["/agents/backup-storage/uploads/complete"]
 
 
@@ -117,4 +117,4 @@ async def test_a_part_that_keeps_failing_aborts_the_upload(
 
     assert not landed, "so the file stays on the server, which is its only copy"
     assert told == ["/agents/backup-storage/uploads/abort"]
-    assert bucket.received == [1], "nothing after the part that would not go"
+    assert 2 not in bucket.received, "the part that would not go never landed"

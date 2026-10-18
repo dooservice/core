@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 import logging
 from pathlib import Path
+import tarfile
 import uuid
 from uuid import UUID
 import zipfile
@@ -28,7 +29,7 @@ from dooservice_models import (
     EnvironmentMode,
     StorageType,
 )
-from dooservice_protocol import BackupOrigin
+from dooservice_protocol import ODOO_ZIP_SUFFIX, BackupOrigin, VaultCopy
 
 from ..environments.odoo import OdooContainer
 from ..errors import (
@@ -38,6 +39,18 @@ from ..errors import (
 )
 from ..platform.pins import ImagePins
 from .checksum import Fingerprint
+from .clock import StepClock
+from .incremental.archive import BackupArchive
+from .incremental.collection import BlobCollection
+from .incremental.creation import IncrementalBackup
+from .incremental.database import PostgresTools
+from .incremental.errors import IncrementalUnavailableError
+from .incremental.filestore import FilestoreTools
+from .incremental.place import BackupPlace
+from .incremental.restoring import ArchiveLoad
+from .incremental.tools import ContainerTools
+from .incremental.vault_zip import VaultZip
+from .incremental.work_files import WorkFiles
 from .local_copies import LocalCopies
 from .orchestrated import OrchestratorStorage
 from .retention import Retention
@@ -81,8 +94,7 @@ class BackupService:
         host_dir.mkdir(parents=True, exist_ok=True)
 
         ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        filename = f"{ts}-{source.value}-{backup_type.value}.zip"
-        container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
+        filename = f"{ts}-{source.value}-{backup_type.value}{ODOO_ZIP_SUFFIX}"
         backup = Backup(
             id=uuid.uuid4(),
             environment_id=environment.id,
@@ -98,29 +110,18 @@ class BackupService:
         )
         await BackupRepository.save(backup)
 
+        clock = StepClock()
         try:
-            result = await self.docker.run_ephemeral(
-                image=self.pins.odoo(environment.odoo_version),
-                command=OdooContainer.build_dump_cmd(
-                    environment,
-                    container_path,
-                    with_filestore=(backup_type == BackupType.FULL),
-                ),
-                network=DOOSERVICE_NETWORK_NAME,
-                volumes={
-                    f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR,
-                    str(host_dir): ODOO_BACKUPS_DIR,
-                },
-            )
-            if result.exit_code != 0:
-                raise BackupFailedError(result.output.strip())
-
-            size = (host_dir / filename).stat().st_size
-            backup.sha256 = await Fingerprint.taken(host_dir / filename)
+            path, vault_due = await self.made(backup, environment, host_dir, clock, offsite)
+            size = path.stat().st_size
             backup.size_bytes = size
-            stored_filename, storage_type = filename, StorageType.LOCAL
+            stored_filename, storage_type = path.name, StorageType.LOCAL
             if offsite:
-                stored_filename, storage_type = await self.store(backup, environment, host_dir, filename, size)
+                with clock.step("upload"):
+                    stored_filename, storage_type = await self.store(backup, environment, host_dir, path.name, size)
+            if vault_due and storage_type == StorageType.S3:
+                with clock.step("vault"):
+                    await VaultZip(self).send(backup, environment, host_dir)
 
             await BackupRepository.update_status(
                 backup.id,
@@ -132,17 +133,64 @@ class BackupService:
             )
             backup.filename = stored_filename
             backup.storage_type = storage_type
-            backup.size_bytes = size
             backup.status = BackupStatus.COMPLETED
         except Exception as exc:
-            (host_dir / filename).unlink(missing_ok=True)
+            work = WorkFiles.of(host_dir, filename)
+            work.odoo_zip.unlink(missing_ok=True)
+            work.archive.unlink(missing_ok=True)
             await BackupRepository.update_status(backup.id, BackupStatus.FAILED)
             backup.status = BackupStatus.FAILED
             if not isinstance(exc, BackupFailedError):
                 raise BackupFailedError(str(exc)) from exc
             raise
+        finally:
+            backup.steps = clock.steps
+            log.info("Backup %s of %s: %s", backup.id, environment.name, clock.summary())
 
         return backup
+
+    async def made(
+        self, backup: Backup, environment: Environment, host_dir: Path, clock: StepClock, offsite: bool
+    ) -> tuple[Path, bool]:
+        """The file of the backup, and whether the vault wants its zip.
+
+        A dump and a file list when it leaves the server and the destinations take
+        filestore files; the zip Odoo makes otherwise, and whenever the other way fails.
+        """
+        if offsite and self.storage is not None and self.storage.configured:
+            try:
+                return await IncrementalBackup(self.postgres_tools, self.filestore_tools(host_dir), self.storage).make(
+                    backup, environment, host_dir, clock
+                )
+            except IncrementalUnavailableError as why:
+                log.warning("Backup %s is made as a zip: %s", backup.id, why)
+        with clock.step("dump"):
+            await self.dump_zip(
+                environment, host_dir, backup.filename, with_filestore=backup.backup_type == BackupType.FULL
+            )
+        with clock.step("checksum"):
+            backup.sha256 = await Fingerprint.taken(host_dir / backup.filename)
+        return host_dir / backup.filename, False
+
+    async def dump_zip(self, environment: Environment, host_dir: Path, filename: str, *, with_filestore: bool) -> None:
+        """The zip Odoo makes of the environment, in the backups folder."""
+        result = await self.docker.run_ephemeral(
+            image=self.pins.odoo(environment.odoo_version),
+            command=OdooContainer.build_dump_cmd(
+                environment, f"{ODOO_BACKUPS_DIR}/{filename}", with_filestore=with_filestore
+            ),
+            network=DOOSERVICE_NETWORK_NAME,
+            volumes={f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR, str(host_dir): ODOO_BACKUPS_DIR},
+        )
+        if result.exit_code != 0:
+            raise BackupFailedError(result.output.strip())
+
+    @property
+    def postgres_tools(self) -> PostgresTools:
+        return PostgresTools(self.docker, self.pins)
+
+    def filestore_tools(self, host_dir: Path) -> FilestoreTools:
+        return FilestoreTools(self.docker, self.pins, ContainerTools(host_dir))
 
     async def store(
         self, backup: Backup, environment: Environment, host_dir: Path, filename: str, size: int
@@ -161,8 +209,16 @@ class BackupService:
         if self.storage is None:
             return filename, StorageType.LOCAL
 
+        vault = VaultCopy.APART if BackupArchive.holds(filename) else VaultCopy.WITH
         plans = await self.storage.plan_upload(
-            str(backup.id), str(environment.id), backup.project_name, environment.name, filename, size, backup.sha256
+            str(backup.id),
+            str(environment.id),
+            backup.project_name,
+            environment.name,
+            filename,
+            size,
+            backup.sha256,
+            vault,
         )
         if not plans:
             return filename, StorageType.LOCAL
@@ -247,25 +303,46 @@ class BackupService:
         fetched = stored and (asked_elsewhere or not path.is_file())
         if fetched and origin == BackupOrigin.SERVER:
             raise RestoreFailedError("this server keeps no copy of that backup")
+        expected = backup.sha256
         if fetched:
             if path.is_file():
                 path = path.with_name(f"fetched-{path.name}")
             if self.storage is None:
                 raise RestoreFailedError("this server has nowhere to fetch stored backups from")
-            if not await self.storage.download(str(backup.id), path, origin):
+            came = await self.storage.download(str(backup.id), path, origin)
+            if came is None:
                 path.unlink(missing_ok=True)
                 raise RestoreFailedError("could not fetch that backup from where it is stored")
-        if path.is_file() and not await Fingerprint.matches(path, backup.sha256):
+            expected = came.sha256 or expected
+            path = self.named_as(path, came.object_key)
+        if path.is_file() and not await Fingerprint.matches(path, expected):
             if fetched:
                 path.unlink(missing_ok=True)
             raise RestoreFailedError("the backup file does not match the fingerprint taken when it was made")
         return path, fetched
 
     @staticmethod
+    def named_as(path: Path, object_key: str) -> Path:
+        """The downloaded file under the name of the copy that came, which says its kind."""
+        name = object_key.rsplit("/", 1)[-1]
+        if not name:
+            return path
+        renamed = path.with_name(f"fetched-{name}" if path.name.startswith("fetched-") else name)
+        return path.rename(renamed) if renamed != path else path
+
+    @staticmethod
     def ensure_whole(path: Path) -> None:
-        """The file is there, is a zip whose every member reads back, and holds a dump."""
+        """The file is there, reads back whole, and holds a dump."""
         if not path.is_file():
             raise RestoreFailedError("the backup file is not on this server")
+        if BackupArchive.holds(path.name):
+            try:
+                whole = BackupArchive(path).whole()
+            except tarfile.TarError as error:
+                raise RestoreFailedError("the backup file is damaged") from error
+            if not whole:
+                raise RestoreFailedError("the backup file holds no database dump")
+            return
         if not zipfile.is_zipfile(path):
             raise RestoreFailedError("the backup file is not a zip")
         with zipfile.ZipFile(path) as archive:
@@ -275,6 +352,17 @@ class BackupService:
                 raise RestoreFailedError("the backup file holds no database dump")
 
     async def load(self, backup: Backup, environment: Environment, host_dir: Path, filename: str) -> None:
+        if BackupArchive.holds(filename):
+            await self.docker.stop_container(environment.container())
+            try:
+                same = backup.environment_id == environment.id
+                owner = environment if same else await EnvironmentRepository.get(backup.environment_id)
+                await ArchiveLoad(self.postgres_tools, self.filestore_tools(host_dir), self.storage).into(
+                    environment, host_dir / filename, owner, backup.project_name
+                )
+            finally:
+                await self.docker.start_container(environment.container())
+            return
         container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
         command = OdooContainer.build_load_cmd(environment, container_path)
         if backup.backup_type == BackupType.DATABASE:
@@ -340,6 +428,12 @@ class BackupService:
                     retired.append(backup)
             except Exception:
                 log.exception("could not retire backup %s", backup.id)
+        try:
+            environment = await EnvironmentRepository.get(environment_id)
+            kept = await BackupRepository.list_for_environment(environment_id)
+            await BlobCollection(self.storage).collect(BackupPlace.of(environment, project_name), kept)
+        except Exception:
+            log.exception("could not remove the unused filestore files of %s", environment_id)
         return retired
 
     @staticmethod

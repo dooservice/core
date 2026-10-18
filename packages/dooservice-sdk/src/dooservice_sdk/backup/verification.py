@@ -13,7 +13,6 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 import uuid
-import zipfile
 
 import msgspec
 
@@ -26,7 +25,8 @@ from dooservice_models import (
 )
 
 from ..bootstrap.postgres import PostgresProvisioning
-from .constants import HARMLESS, ROOM_NEEDED, SCRIPT, SHOWN_ERRORS, WORK_DIR
+from .constants import HARMLESS, SCRIPT, SHOWN_ERRORS, WORK_DIR
+from .restore_test_dump import RestoreTestDump
 from .service import BackupService
 
 
@@ -51,21 +51,18 @@ class BackupVerification:
         work = path.parent / f"verify-{backup.id.hex[:12]}"
         try:
             self.backups.ensure_whole(path)
-            with zipfile.ZipFile(path) as archive:
-                unpacked = archive.getinfo("dump.sql").file_size
-                if shutil.disk_usage(path.parent).free < unpacked * ROOM_NEEDED:
-                    verdict.skipped = f"needs {unpacked * ROOM_NEEDED // 1024**3 + 1} GB free"
-                    return verdict
-                work.mkdir(exist_ok=True)
-                archive.extract("dump.sql", work)
-            await self.load(work, verdict)
+            script, skipped = await RestoreTestDump.taken(path, work)
+            if skipped:
+                verdict.skipped = skipped
+                return verdict
+            await self.load(work, verdict, script)
         finally:
             shutil.rmtree(work, ignore_errors=True)
             if fetched:
                 path.unlink(missing_ok=True)
         return verdict
 
-    async def load(self, work: Path, verdict: Verdict) -> None:
+    async def load(self, work: Path, verdict: Verdict, script: str = SCRIPT) -> None:
         """Restore the dump into a database of its own, signed in over the network.
 
         The one connection on the platform that uses the superuser's password, so the
@@ -76,7 +73,7 @@ class BackupVerification:
         await PostgresProvisioning(self.backups.docker).set_superuser_password(self.superuser_password)
         result = await self.backups.docker.run_ephemeral(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
-            command=["sh", "-c", SCRIPT.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],
+            command=["sh", "-c", script.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],
             env={
                 "PGHOST": POSTGRES_CONTAINER_NAME,
                 "PGUSER": POSTGRES_SUPERUSER,

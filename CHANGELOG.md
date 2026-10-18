@@ -3,6 +3,24 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.37.0] — 2026-10-18
+
+### Added
+- **Respaldos como volcado + lista de archivos** (`dooservice_sdk.backup.incremental`). Un respaldo que sale del servidor es un `.tar` con `base.dump` (`pg_dump -Fc --compress=zstd:3` de la imagen `dooservice-postgres:16`) y `manifest.json`, la lista de los archivos del filestore que había esa noche. Cada archivo del filestore va una sola vez al bucket, en `<org>/<proyecto>/<entorno>/filestore/<ab>/<huella>`; cada noche solo se suben los nuevos. Para un filestore de 8,2 GB: de 7,4 GB por noche a unos 100 MB.
+- **Restaurar deja el filestore exactamente como estaba esa noche**: se quedan los archivos que la copia nombra, se bajan los que faltan y se quitan los posteriores. La base se carga con `pg_restore -j` (hasta 4 conexiones, nunca más que los workers del entorno). Restaurar en el mismo entorno ya no cambia el uuid de la base; un clon sí recibe uno nuevo.
+- **Clonar sin zip**, desde una copia o desde el entorno tal como está: el volcado se restaura en la base nueva y el filestore se copia de volumen a volumen. Si la copia directa falla, se repite con el zip de siempre.
+- **«Descargar» arma el zip de Odoo bajo pedido** (trabajo `backup.export`, capacidad `backup/export`): `dump.sql` y los archivos de esa copia, subido junto a ella; el orquestador lo borra al día.
+- **La bóveda sigue recibiendo el zip completo** del primer respaldo nocturno de la semana (`VaultCopy`): caduca por antigüedad y no puede compartir archivos.
+- **Limpieza de archivos sin uso**: tras la retención, se borran del bucket los archivos que ninguna copia guardada usa, con 48 h de margen. Un agente que perdió su registro lo reconstruye desde el bucket antes de subir.
+- **Entornos eliminados**: un mes después de su último respaldo se borran sus copias y su carpeta `filestore/` (`LeftoverBackups`, en la ronda horaria).
+- Cada paso del respaldo se mide (`Backup.steps`) y va en el resultado del trabajo y en el log.
+- Migración del agente `0003_filestore_blobs`: qué archivos tiene cada destino de cada entorno.
+
+### Changed
+- Las partes de una subida van de 4 en 4 en paralelo; la primera que falla del todo cancela las demás.
+- La prueba de restauración de los domingos también lee el formato nuevo (`pg_restore` en una base aparte).
+- El zip de siempre se sigue haciendo cuando la copia no sale del servidor, cuando el destino sella lo que recibe (`seal_key`) o cuando algo del formato nuevo falla.
+
 ## [3.36.1] — 2026-10-18
 
 ### Added
