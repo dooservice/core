@@ -79,3 +79,18 @@ class InfoRequest(Message):
 
 class RetireRequest(Message):
     unused_for_seconds: int = 0
+
+
+class PublishSettings(Message):
+    """The rules gitd checks commit by commit before it pushes a repository under `url_prefix`."""
+
+    url_prefix: str = ""
+    preset: str = ""
+    protected_paths: list[str] = msgspec.field(default_factory=list)
+    kept_paths: list[str] = msgspec.field(default_factory=list)
+    max_changed_files: int | None = None
+    branch_prefix: str = ""
+
+
+class SetSettingsRequest(Message):
+    settings: PublishSettings

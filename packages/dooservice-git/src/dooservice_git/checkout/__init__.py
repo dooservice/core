@@ -24,6 +24,7 @@ from .layout import Layout
 from .through_gitd.credentials import GitdCredentials, Reading
 from .through_gitd.fetch import Fetched, GitdFetch
 from .through_gitd.probe import GitdProbe
+from .through_gitd.rules import PublishingRules
 from .through_gitd.submodules import GitdSubmodules
 from .through_gitd.workspaces import GitdWorkspaces
 
@@ -67,9 +68,11 @@ class Git:
     async def publish(self, project_name: str, env_name: str, branch: str, token: str) -> PublishResponse:
         """Push what was committed in an environment's copy to a new branch.
 
-        gitd pushes from its pool with the token and never from the copy a console wrote.
+        gitd pushes from its pool with the token and never from the copy a console wrote,
+        after checking every commit against the platform's rules.
         """
         await self.ready()
+        await PublishingRules(self.client).apply()
         return await self.workspaces.publish(
             self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token)
         )

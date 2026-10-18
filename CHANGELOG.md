@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.36.1] — 2026-10-18
+
+### Added
+- **Reglas al publicar desde la consola** (`PublishingRules`, gitd ≥ 0.8). Antes de cada `Publish`, el agente fija en gitd: el preset `recommended` de gitd (protege workflows, `CODEOWNERS` y `.gitmodules`; conserva los tests), además `.github/**` protegido, `**/migrations/**` conservado (se puede cambiar, no borrar), 50 archivos como máximo y ramas que empiezan por `dooservice/`; y para `https://github.com/OCA/` y `https://github.com/odoo/`, ningún cambio. gitd revisa cada commit en su pool y rechaza con `POLICY_REFUSED` antes de subir nada; la consola muestra el motivo. Se fijan en cada publicación, así que viajan con el agente.
+
 ## [3.36.0] — 2026-10-17
 
 ### Added
