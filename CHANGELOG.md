@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [Unreleased]
+
+### Removed
+- El modo de la IA de la consola (`ConsoleAiMode`, `ConsoleOpenArgs.ai_mode`, `DOOSERVICE_AI_MODE_CHOSEN`): hay una sola sesión, con el repositorio montado con escritura cuando el proyecto lo tiene. Un orquestador anterior que todavía mande `ai_mode` no rompe nada: el campo se ignora.
+
 ## [3.37.0] — 2026-10-18
 
 ### Added

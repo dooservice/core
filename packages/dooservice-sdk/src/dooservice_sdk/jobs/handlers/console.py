@@ -80,7 +80,6 @@ class ConsoleOpen:
         history = ConversationHistory(ctx.sdk.config.data_dir).of_person(args.environment_id, args.user_id)
         workspace.history_dir = str(history) if history else None
         workspace.resume = args.resume
-        workspace.ai_mode = args.ai_mode
         publisher = None if production else self.publisher(ctx, args, environment)
         access = ProductionAccess(ConsoleReadRole(ctx.sdk.services.pg, ctx.sdk.pgdog), args.session_id, workspace)
         target = ctx.consoles.operator_target(args, workspace, remote_url, publisher, access if production else None)
