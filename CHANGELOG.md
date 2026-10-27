@@ -3,7 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [Unreleased]
+## [3.38.0] — 2026-10-27
+
+### Fixed
+- **Borrar un proyecto o un entorno ya no se queda a medias.** Antes de tocar la base se arrancan Postgres y pgdog si estaban parados; el entorno se marca como borrado al empezar, para que ningún respaldo lo tome aunque algo falle; y cada paso (contenedor, volumen, pgdog, base y roles, registro, archivos, proyecto) se intenta aunque falle el anterior. Si alguno falla, el trabajo termina en error nombrando cuáles (`RemovalIncompleteError`). Antes, un `exec` contra pgdog o Postgres parados (409) cortaba el borrado y el servidor seguía respaldando cada noche un proyecto que ya no existía.
+- `PgDogConfig.reload` solo manda la señal a un pgdog en marcha (`DockerClient.container_running`); uno parado lee su configuración al arrancar.
+- El latido informa la última copia **terminada** (`BackupRepository.get_latest_finished`, en lugar de `get_latest`): una copia en curso ya no cuenta como fallida.
 
 ### Removed
 - El modo de la IA de la consola (`ConsoleAiMode`, `ConsoleOpenArgs.ai_mode`, `DOOSERVICE_AI_MODE_CHOSEN`): hay una sola sesión, con el repositorio montado con escritura cuando el proyecto lo tiene. Un orquestador anterior que todavía mande `ai_mode` no rompe nada: el campo se ignora.
