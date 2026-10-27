@@ -20,6 +20,7 @@ from dooservice_protocol import (
 from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
+from ...environments import RemovalSteps
 from ...environments.rollback import EnvironmentRollback
 from ...errors import RepositoryNotLinkedError
 from ..context import JobContext
@@ -282,9 +283,12 @@ class EnvDelete:
         released = [name for name in (env.config.primary_domain,) if name]
         if env.config.custom_domain is not None:
             released.append(env.config.custom_domain.domain)
-        await ctx.sdk.environments.delete(env_id)
+        steps = RemovalSteps(f"environment {env.name}")
+        await steps.run("start postgres and pgdog", ctx.sdk.bootstrap.ensure_databases())
+        await ctx.sdk.environments.delete(env_id, steps)
         if args.expired:
             ctx.sdk.status.expire(released)
+        steps.conclude()
         return {"deleted": True, "released_domains": released}
 
 

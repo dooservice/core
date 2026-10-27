@@ -7,6 +7,7 @@ import msgspec
 from dooservice_protocol import ProjectCreateArgs, ProjectDeleteArgs, QueryBackupsArgs, QueryEnvironmentsArgs
 
 from ...backup.listing import BackupListing
+from ...environments import RemovalSteps
 from ..context import JobContext
 
 
@@ -42,12 +43,15 @@ class ProjectDelete:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, ProjectDeleteArgs)
         environments = await ctx.sdk.environments.list(args.name)
+        steps = RemovalSteps(f"project {args.name}")
+        await steps.run("start postgres and pgdog", ctx.sdk.bootstrap.ensure_databases())
         for env in environments:
             if ctx.scheduler is not None:
                 ctx.scheduler.unregister(env.id)
             async with ctx.changing_code(str(env.id)):
-                await ctx.sdk.environments.delete(env.id)
-        await ctx.sdk.projects.delete(args.name)
+                await ctx.sdk.environments.delete(env.id, steps)
+        await steps.run("delete the project", ctx.sdk.projects.delete(args.name))
+        steps.conclude()
         return {"deleted": True, "name": args.name}
 
 

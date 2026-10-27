@@ -37,13 +37,13 @@ from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ..bootstrap.pgdog import PgDogConfig
 from ..bootstrap.postgres import PostgresProvisioning
-from ..console.history import ConversationHistory
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError, NotEnoughDiskError
-from ..paths import SafePaths
 from ..platform.constants import BYTES_PER_GB
 from ..platform.pins import ImagePins
 from ..status.routing import StatusRouting
 from . import odoo
+from .removal import EnvironmentRemoval
+from .removal_steps import RemovalSteps
 
 log = logging.getLogger(__name__)
 
@@ -590,19 +590,9 @@ class EnvironmentService:
         project = await ProjectRepository.get_by_name(project_name)
         return await EnvironmentRepository.list_for_project(project.id)
 
-    async def delete(self, environment_id: UUID) -> None:
-        env = await self.get(environment_id)
-        # The records are the orchestrator's to remove — it owns the zone credentials.
-        if env.container_id:
-            await self.docker.remove_container(env.container(), force=True)
-        await self.docker.remove_volume(f"odoo_data_{env.id.hex}")
-        await self.pgdog.remove_database(env.config.pg_db_name, env.config.pg_db_user)
-        await self.pg.deprovision_environment(env.config.pg_db_name, env.config.pg_db_user)
-        await self.pg.drop_role(self.former_case_role(env.config.pg_db_user))
-        await EnvironmentRepository.delete(env.id)
-        if self.projects_dir is not None:
-            project = await ProjectRepository.get_by_id(env.project_id)
-            env_dir = SafePaths.folder_within(self.projects_dir, project.name, env.name)
-            if env_dir.exists():
-                shutil.rmtree(env_dir)
-            ConversationHistory(self.projects_dir.parent).forget_environment(env.id)
+    async def delete(self, environment_id: UUID, steps: RemovalSteps) -> None:
+        """Every part of the environment that can go goes; `steps` keeps what could not.
+
+        The DNS records are the orchestrator's to remove: it owns the zone credentials.
+        """
+        await EnvironmentRemoval(self, await self.get(environment_id), steps).remove()

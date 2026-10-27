@@ -10,6 +10,7 @@ from dooservice_models import (
     EnvironmentAlreadyExistsError,
     EnvironmentConfig,
     EnvironmentNotFoundError,
+    LifecycleState,
     RuntimeState,
 )
 
@@ -83,6 +84,10 @@ class EnvironmentRepository:
         if commit is not None:
             updates["commit"] = commit
         await EnvironmentModel.filter(id=environment_id).update(**updates)
+
+    @staticmethod
+    async def update_lifecycle_state(environment_id: UUID, state: LifecycleState) -> None:
+        await EnvironmentModel.filter(id=environment_id).update(lifecycle_state=state, updated_at=datetime.now(UTC))
 
     @staticmethod
     async def delete(environment_id: UUID) -> None:

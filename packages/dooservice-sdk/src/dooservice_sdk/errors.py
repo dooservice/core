@@ -159,3 +159,11 @@ class UnknownTimezoneError(CoreError):
 
     def __init__(self, timezone: str) -> None:
         super().__init__(f"unknown time zone {timezone!r}")
+
+
+class RemovalIncompleteError(CoreError):
+    """Something was removed only in part: every step ran, and these are the ones that failed."""
+
+    def __init__(self, subject: str, failures: list[str]) -> None:
+        self.failures = failures
+        super().__init__(f"{subject} was removed only in part; these steps failed: {'; '.join(failures)}")
