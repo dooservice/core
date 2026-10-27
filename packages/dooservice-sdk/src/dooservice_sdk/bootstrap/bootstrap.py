@@ -101,12 +101,16 @@ class Bootstrap:
         return proxy_config
 
     async def ensure_running(self) -> None:
-        await self.docker.ensure_network(self.network_name)
-        await self.postgres.ensure_running()
-        await self.pgdog.ensure_running()
+        await self.ensure_databases()
         await self.status_page.ensure_running()
         await self.proxy.ensure_running()
         await self.forget_capture()
+
+    async def ensure_databases(self) -> None:
+        """PostgreSQL and the pooler in front of it up, for work that runs commands inside them."""
+        await self.docker.ensure_network(self.network_name)
+        await self.postgres.ensure_running()
+        await self.pgdog.ensure_running()
 
     async def forget_capture(self) -> None:
         """Takes the screenshot service off a machine that still carries it.
