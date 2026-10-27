@@ -83,8 +83,10 @@ class BackupRepository:
         await BackupModel.filter(id=backup_id).update(status=BackupStatus.DROPPED.value)
 
     @staticmethod
-    async def get_latest() -> Backup | None:
-        row = await BackupModel.all().order_by("-created_at").first()
+    async def get_latest_finished() -> Backup | None:
+        """The newest backup that ended, well or not: one still running has not failed."""
+        finished = (BackupStatus.COMPLETED.value, BackupStatus.FAILED.value)
+        row = await BackupModel.filter(status__in=finished).order_by("-created_at").first()
         return row.to_struct() if row else None
 
     @staticmethod
