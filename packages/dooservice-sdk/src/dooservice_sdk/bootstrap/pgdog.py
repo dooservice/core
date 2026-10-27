@@ -258,7 +258,6 @@ class PgDogConfig:
         return doc[key]
 
     async def reload(self) -> None:
-        try:
+        """Tells a running pooler to read its files again; a stopped one reads them when it starts."""
+        if await self.docker.container_running(PGDOG_CONTAINER_NAME):
             await self.docker.run_command(PGDOG_CONTAINER_NAME, ["kill", "-HUP", "1"])
-        except NotFound:
-            return

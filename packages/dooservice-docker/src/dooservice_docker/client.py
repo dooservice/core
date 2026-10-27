@@ -119,6 +119,14 @@ class DockerClient(ContainerImages):
             return False
         return True
 
+    async def container_running(self, container_id: str) -> bool:
+        """Whether this container exists and runs, which is what a command run inside it needs."""
+        try:
+            container = await self.fetch_container(container_id)
+        except NotFound:
+            return False
+        return container.status == ContainerState.RUNNING
+
     async def mounts_of(self, container_id: str) -> set[str]:
         """Where this container has things mounted, as paths inside it.
 
