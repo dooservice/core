@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.39.0] — 2026-10-28
+
+### Security
+- **La contraseña maestra de Odoo ya no es `admin`.** Sin `admin_passwd`, Odoo acepta `admin`, lo primero que prueba cualquier escáner. Cada `odoo.conf` lleva ahora el hash `pbkdf2-sha512` de un secreto aleatorio que se descarta (`MasterPassword.sealed`): nadie la conoce, no está en texto plano y no hace falta, porque el gestor de bases de datos sigue apagado (`list_db = False`). Se conserva en cada reescritura (`KEPT_OPTIONS`). Desarrollo la toma al arrancar el agente; producción en su siguiente despliegue o renovación de imagen.
+
 ## [3.38.0] — 2026-10-27
 
 ### Fixed
