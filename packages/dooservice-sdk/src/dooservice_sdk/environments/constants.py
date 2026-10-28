@@ -19,8 +19,10 @@ CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
 #: Beside the projects directory: the last key the platform gave, for an odoo.conf written
 #: before the next round reaches it, so a new environment takes Connect from its first start.
 CONNECT_KEY_FILE = "connect.key"
+#: Odoo's master password; once written, every rewrite keeps the one this environment has.
+MASTER_OPTION = "admin_passwd"
 #: Options the platform writes into odoo.conf on its own and every rewrite keeps.
-KEPT_OPTIONS = (CONNECT_KEY_OPTION, SERVER_WIDE_OPTION)
+KEPT_OPTIONS = (CONNECT_KEY_OPTION, SERVER_WIDE_OPTION, MASTER_OPTION)
 #: What is left to the pooler for what is not this Odoo: dumping the database, restoring
 #: it, creating it. Short tasks, but if none fits they do not happen at all.
 RESERVED_FOR_MAINTENANCE = 2
@@ -31,3 +33,8 @@ GEVENT_CONNECTIONS = 6
 #: processes there are — the workers, the cron and the master — so setting it above what
 #: the pooler gives achieves nothing and hides the sizing.
 CONNECTIONS_PER_PROCESS = 8
+#: The hash Odoo's passlib context verifies the master password with.
+MASTER_HASH_SCHEME = "pbkdf2-sha512"
+#: passlib's own default: the secret is random and thrown away, so the rounds guard nothing.
+MASTER_HASH_ROUNDS = 25000
+MASTER_SALT_BYTES = 16

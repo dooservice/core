@@ -57,6 +57,7 @@ def test_only_options_odoo_knows_are_written() -> None:
         "proxy_mode",
         "unaccent",
         "data_dir",
+        "admin_passwd",
         "db_maxconn",
         "workers",
         "gevent_port",
@@ -69,6 +70,17 @@ def test_only_options_odoo_knows_are_written() -> None:
     }
 
     assert set(options(base_workers=2)) <= known
+
+
+def test_the_master_password_is_a_hash_nobody_knows_and_a_rewrite_keeps_it(tmp_path) -> None:
+    """Without it Odoo answers to `admin`, the first word every scanner tries."""
+    path = tmp_path / "odoo.conf"
+    OdooConf.write(path, environment(), ["/mnt/extra-addons"])
+    sealed = OdooConf.kept(path)["admin_passwd"]
+    OdooConf.write(path, environment(), ["/mnt/extra-addons"])
+
+    assert sealed.startswith("$pbkdf2-sha512$")
+    assert OdooConf.kept(path)["admin_passwd"] == sealed
 
 
 def test_a_single_worker_environment_leaves_out_the_evented_port() -> None:

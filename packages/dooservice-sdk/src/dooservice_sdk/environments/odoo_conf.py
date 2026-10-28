@@ -29,11 +29,13 @@ from .constants import (
     CONNECTIONS_PER_PROCESS,
     GEVENT_CONNECTIONS,
     KEPT_OPTIONS,
+    MASTER_OPTION,
     ODOO_BUILTIN_ADDONS,
     PLATFORM_ADDONS,
     RESERVED_FOR_MAINTENANCE,
     SERVER_WIDE_OPTION,
 )
+from .master_password import MasterPassword
 
 
 class OdooConf:
@@ -62,6 +64,7 @@ class OdooConf:
             "proxy_mode": "True",
             "unaccent": "True",
             "data_dir": ODOO_DATA_DIR,
+            MASTER_OPTION: MasterPassword.sealed(),
         }
         total_workers = env.config.base_workers + env.config.extra_workers
         options["db_maxconn"] = str(OdooConf.how_many_connections(total_workers, pool_size))
