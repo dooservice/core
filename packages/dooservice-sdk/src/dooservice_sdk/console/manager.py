@@ -19,8 +19,9 @@ import msgspec
 
 from dooservice_docker import DockerClient
 from dooservice_models.constants import CONSOLE_MAX_SESSIONS, OPERATOR_CONTROL_SOCKET
-from dooservice_protocol import AgentCapability, ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
+from dooservice_protocol import AgentCapability, ConsoleEvent, ConsoleEventType, ConsoleOpenArgs, PublishedPullRequest
 
+from ..code import PublishResult
 from ..errors import ConsoleLimitReachedError, ConsolesUnavailableError
 from .bus import ConsoleBus
 from .constants import LABEL_CONSOLE_ADDONS, LABEL_CONSOLE_REMOTE, LABEL_CONSOLE_SESSION
@@ -113,6 +114,16 @@ class ConsoleManager:
             await self.nc.publish(Subjects.console_evt(self.agent_id, session_id), msgspec.json.encode(event))
 
         return record
+
+    async def announce(self, session_id: str, published: PublishResult) -> None:
+        """What a session published, for the orchestrator to list on the environment."""
+        pulls = [
+            PublishedPullRequest(repository=pull.repository, url=pull.url, number=pull.number, updated=pull.updated)
+            for pull in published.pull_requests
+            if not pull.failure
+        ]
+        event = ConsoleEvent(type=ConsoleEventType.PUBLISHED, branch=published.branch, pull_requests=pulls)
+        await self.nc.publish(Subjects.console_evt(self.agent_id, session_id), msgspec.json.encode(event))
 
     async def open(self, args: ConsoleOpenArgs, target: OperatorTarget) -> dict:
         """Accept a session and start it in the background.

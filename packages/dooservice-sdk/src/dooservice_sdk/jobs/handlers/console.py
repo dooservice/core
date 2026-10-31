@@ -17,9 +17,9 @@ import msgspec
 from dooservice_models import Environment, EnvironmentMode, RuntimeState
 from dooservice_protocol import ConsoleAllowChangesArgs, ConsoleCloseArgs, ConsoleOpenArgs
 
-from ...code import CodePublisher
+from ...code import CodePublisher, PublishInput, PublishResult
 from ...console import OperatorWorkspace
-from ...console.control import Publish
+from ...console.control import Publish, PublishRequest
 from ...console.history import ConversationHistory
 from ...console.production_access import ProductionAccess
 from ...console.read_role import ConsoleReadRole
@@ -94,12 +94,24 @@ class ConsoleOpen:
         if not args.sealed_token:
             return None
         sealed = args.sealed_token
+        consoles = ctx.consoles
 
-        async def publish(title: str, body: str) -> dict:
+        async def publish(request: PublishRequest) -> PublishResult:
             project = await ctx.sdk.projects.get_by_id(environment.project_id)
             token = Sealing(ctx.sdk.config.data_dir).open(sealed)
-            publisher = CodePublisher(ctx.sdk.git)
-            return await publisher.publish(project, environment, token, title, body, args.language)
+            asked = PublishInput(
+                title=request.title,
+                body=request.body,
+                session=args.session_id,
+                draft=request.draft,
+                tests=request.tests,
+                requested_by=args.author_name,
+                language=args.language,
+            )
+            published = await CodePublisher(ctx.sdk.git).publish(project, environment, token, asked)
+            if consoles is not None:
+                await consoles.announce(args.session_id, published)
+            return published
 
         return publish
 

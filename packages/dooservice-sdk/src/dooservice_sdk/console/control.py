@@ -30,7 +30,8 @@ import msgspec
 from dooservice_docker import DockerClient
 from dooservice_models.constants import OPERATOR_GID, OPERATOR_LOGS_DEFAULT_LINES
 
-from ..errors import CoreError, PublishNeedsTokenError
+from ..code import PublishResult, TestRun
+from ..errors import CoreError, PublishIncompleteError, PublishNeedsTokenError
 from .constants import MAX_LOG_LINES, RECORDED_CHARACTERS, REQUEST_LIMIT_BYTES
 from .holds import EnvironmentHolds
 from .sidecar import OperatorWorkspace
@@ -60,11 +61,16 @@ class ControlRequest(msgspec.Struct):
 
 
 class PublishRequest(msgspec.Struct):
+    """`dooservice publish`: the pull request's title and description, whether it opens as a
+    draft, and the session's test runs."""
+
     title: str = ""
     body: str = ""
+    draft: bool = False
+    tests: list[TestRun] = msgspec.field(default_factory=list)
 
 
-Publish = Callable[[str, str], Awaitable[dict]]
+Publish = Callable[[PublishRequest], Awaitable[PublishResult]]
 
 
 class RecordRequest(msgspec.Struct):
@@ -202,10 +208,11 @@ class ControlServer:
                     raise PublishNeedsTokenError()
                 request = msgspec.convert(args, PublishRequest)
                 yield "Publishing what was committed…"
-                published = await self.publish(request.title, request.body)
-                yield f"Branch {published['branch']}"
-                for pull in published["pull_requests"]:
-                    yield f"{pull['repository']}: {pull['url']}"
+                published = await self.publish(request)
+                for line in published.lines():
+                    yield line
+                if published.failed:
+                    raise PublishIncompleteError(len(published.failed))
 
     async def status(self) -> str:
         info = await self.docker.inspect_container(self.workspace.environment_container)
