@@ -21,6 +21,7 @@ from dooservice_transport.subjects import Subjects
 import msgspec
 from nats.aio.client import Client
 from nats.aio.msg import Msg
+from nats.js.api import ConsumerConfig
 
 SEED = "SUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
@@ -85,7 +86,9 @@ class CallbackClient:
     def __init__(self) -> None:
         self.callbacks: dict[str, MessageHandler] = {}
 
-    async def subscribe(self, subject: str, *, cb: MessageHandler, durable: str = "") -> None:
+    async def subscribe(
+        self, subject: str, *, cb: MessageHandler, durable: str = "", config: ConsumerConfig | None = None
+    ) -> None:
         self.callbacks[subject] = cb
 
 

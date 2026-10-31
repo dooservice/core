@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dooservice_transport.inboxes import MessageHandler
 from dooservice_transport.job_queue import JobQueue
+from nats.js.api import ConsumerConfig
 import nats.js.errors
 import pytest
 
@@ -15,7 +16,9 @@ class HeldQueue:
         self.message = message
         self.asked = 0
 
-    async def subscribe(self, subject: str, *, durable: str, cb: MessageHandler) -> object:
+    async def subscribe(
+        self, subject: str, *, durable: str, cb: MessageHandler, config: ConsumerConfig | None = None
+    ) -> object:
         self.asked += 1
         if self.asked <= self.refusals:
             raise nats.js.errors.Error(self.message)

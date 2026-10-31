@@ -14,6 +14,7 @@ from __future__ import annotations
 from dooservice_transport.agent import AgentTransport
 from dooservice_transport.inboxes import MessageHandler
 from dooservice_transport.protocol.messages import JobSubmit
+from nats.js.api import ConsumerConfig
 
 
 class RecordingClient:
@@ -22,8 +23,11 @@ class RecordingClient:
     def __init__(self) -> None:
         self.subscriptions: list[tuple[str, dict[str, str]]] = []
 
-    async def subscribe(self, subject: str, *, cb: MessageHandler, durable: str = "") -> None:
+    async def subscribe(
+        self, subject: str, *, cb: MessageHandler, durable: str = "", config: ConsumerConfig | None = None
+    ) -> None:
         self.subscriptions.append((subject, {"durable": durable} if durable else {}))
+        self.config = config
 
     @property
     def subjects(self) -> list[str]:
@@ -67,3 +71,13 @@ async def test_an_agent_keeps_its_own_durable_consumer() -> None:
     _, js = await subscriptions_of()
 
     assert dict(js.subscriptions)["jobs.agent.agent-7"]["durable"] == "agent-agent-7"
+
+
+async def test_its_queue_is_created_by_name_so_the_filter_travels_in_the_subject() -> None:
+    """The server checks a filter in the subject against the one asked for; the orchestrator
+    grants creating only `...CREATE.JOBS.agent-<id>.jobs.agent.<id>`, and nats-py puts the
+    filter there only for a consumer created by name."""
+    _, js = await subscriptions_of()
+
+    assert js.config is not None
+    assert js.config.name == js.config.durable_name == "agent-agent-7"
