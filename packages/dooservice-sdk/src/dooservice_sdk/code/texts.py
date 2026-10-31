@@ -1,6 +1,6 @@
 """The description a pull request goes out with: what its author wrote, then who asked for
 it, the tests run in the console and where it was published from, signed as Dooservice's,
-in the language of whoever published."""
+in English."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from .models import TestRun
 
 
 class PullTexts:
-    def __init__(self, language: str, environment: str) -> None:
-        self.words = WORDS.get(language[:2].lower(), WORDS["en"])
+    def __init__(self, environment: str) -> None:
+        self.words = WORDS
         self.environment = environment
 
     def body(self, written: str, requested_by: str, tests: list[TestRun]) -> str:

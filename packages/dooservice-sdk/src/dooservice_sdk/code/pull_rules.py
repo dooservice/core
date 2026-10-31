@@ -1,8 +1,8 @@
 """The shape every pull request written in a console must have, checked before anything is pushed.
 
 Both are required. The title is Odoo's commit header, `[TAG] module: summary`, with no
-final period; the description has the same sections in the same order, headed in the
-language of whoever publishes, and no signature: the platform adds its own. A pull request
+final period; the description has the same sections in the same order, in English
+whatever the language of whoever publishes, and no signature: the platform adds its own. A pull request
 that breaks them is refused with what is wrong and the template to follow, so the AI agent
 that wrote it can fix it and publish again. Nothing reaches GitHub until it passes.
 """
@@ -22,10 +22,9 @@ from .constants import (
 
 
 class PullRules:
-    def __init__(self, language: str) -> None:
-        self.language = language[:2].lower() if language[:2].lower() in SECTIONS else "en"
-        self.sections = SECTIONS[self.language]
-        self.words = PROBLEMS[self.language]
+    def __init__(self) -> None:
+        self.sections = SECTIONS
+        self.words = PROBLEMS
 
     def check(self, title: str, body: str) -> None:
         """Refuse a title or description that is missing or breaks the rules."""

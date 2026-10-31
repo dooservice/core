@@ -38,8 +38,8 @@ class CodePublisher:
             raise PublishNotAllowedError(environment.name)
         if not token:
             raise PublishNeedsTokenError()
-        PullRules(request.language).check(request.title, request.body)
-        body = PullTexts(request.language, environment.name).body(request.body, request.requested_by, request.tests)
+        PullRules().check(request.title, request.body)
+        body = PullTexts(environment.name).body(request.body, request.requested_by, request.tests)
         options = PullRequestOptions(
             open=True,
             title=request.title.strip(),

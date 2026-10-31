@@ -106,7 +106,6 @@ class ConsoleOpen:
                 draft=request.draft,
                 tests=request.tests,
                 requested_by=args.author_name,
-                language=args.language,
             )
             published = await CodePublisher(ctx.sdk.git).publish(project, environment, token, asked)
             if consoles is not None:

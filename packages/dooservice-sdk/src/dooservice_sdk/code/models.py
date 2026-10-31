@@ -23,7 +23,6 @@ class PublishInput(msgspec.Struct):
     draft: bool = False
     tests: list[TestRun] = msgspec.field(default_factory=list)
     requested_by: str = ""
-    language: str = ""
 
 
 class PublishedPull(msgspec.Struct):

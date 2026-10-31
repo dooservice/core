@@ -1,4 +1,4 @@
-"""Pull requests written in a console follow one shape, in the publisher's language."""
+"""Pull requests written in a console follow one shape, in English."""
 
 from __future__ import annotations
 
@@ -8,26 +8,26 @@ from dooservice_sdk.code.pull_rules import PullRules
 from dooservice_sdk.code.texts import PullTexts
 from dooservice_sdk.errors import PullRulesError
 
-SPANISH = """## Resumen
-Conserva la fecha de entrega al duplicar un pedido.
+BODY = """## Summary
+Keep the delivery date when a sale order is duplicated.
 
-## Motivo
-Al duplicar un pedido confirmado se perdía la fecha prometida.
+## Why
+Duplicating a confirmed order lost the promised date.
 
-## Cambios
-- acme_sale: `copy=True` en `commitment_date`.
+## Changes
+- acme_sale: `copy=True` on `commitment_date`.
 
-## Cómo probar
-1. Duplicar un pedido confirmado.
-2. La copia conserva la fecha.
+## How to test
+1. Duplicate a confirmed order.
+2. The copy keeps the date.
 
-## Despliegue
-`dooservice update acme_sale`. Sin migraciones.
+## Deployment
+`dooservice update acme_sale`. No migrations.
 
-## Riesgos
-Ninguno.
+## Risks
+None.
 
-## Referencias
+## References
 """
 
 
@@ -40,7 +40,7 @@ class TestTitle:
         ["[FIX] acme_sale, acme_stock: keep the delivery date", "[CLN] acme_sale: drop dead code"],
     )
     def test_odoo_header_passes(self, title: str) -> None:
-        PullRules("es").check(title, SPANISH)
+        PullRules().check(title, BODY)
 
     @pytest.mark.parametrize(
         "title",
@@ -57,59 +57,48 @@ class TestTitle:
     )
     def test_anything_else_is_refused(self, title: str) -> None:
         with pytest.raises(PullRulesError):
-            PullRules("es").check(title, SPANISH)
+            PullRules().check(title, BODY)
 
 
 class TestDescription:
     def test_every_section_in_order_passes(self) -> None:
-        PullRules("es").check(TITLE, SPANISH)
+        PullRules().check(TITLE, BODY)
 
-    def test_headings_are_the_publishers_language(self) -> None:
-        with pytest.raises(PullRulesError, match="Summary"):
-            PullRules("en").check(TITLE, SPANISH)
+    def test_headings_in_another_language_are_refused(self) -> None:
+        with pytest.raises(PullRulesError, match="## Summary"):
+            PullRules().check(TITLE, BODY.replace("## Summary", "## Resumen"))
 
     def test_a_missing_section_is_named(self) -> None:
-        with pytest.raises(PullRulesError, match="## Riesgos"):
-            PullRules("es").check(TITLE, SPANISH.replace("## Riesgos\nNinguno.\n", ""))
+        with pytest.raises(PullRulesError, match="## Risks"):
+            PullRules().check(TITLE, BODY.replace("## Risks\nNone.\n", ""))
 
     def test_only_references_may_be_empty(self) -> None:
-        steps = "1. Duplicar un pedido confirmado.\n2. La copia conserva la fecha."
-        with pytest.raises(PullRulesError, match="Cómo probar"):
-            PullRules("es").check(TITLE, SPANISH.replace(steps, ""))
+        steps = "1. Duplicate a confirmed order.\n2. The copy keeps the date."
+        with pytest.raises(PullRulesError, match="How to test"):
+            PullRules().check(TITLE, BODY.replace(steps, ""))
 
     def test_sections_out_of_order_are_refused(self) -> None:
-        swapped = SPANISH.replace("## Resumen", "## TEMP").replace("## Motivo", "## Resumen")
-        swapped = swapped.replace("## TEMP", "## Motivo")
-        with pytest.raises(PullRulesError, match="orden"):
-            PullRules("es").check(TITLE, swapped)
+        swapped = BODY.replace("## Summary", "## TEMP").replace("## Why", "## Summary")
+        swapped = swapped.replace("## TEMP", "## Why")
+        with pytest.raises(PullRulesError, match="order"):
+            PullRules().check(TITLE, swapped)
 
     def test_the_refusal_carries_the_template(self) -> None:
         with pytest.raises(PullRulesError) as refused:
-            PullRules("es").check("Arreglo", "")
-        assert "## Despliegue" in str(refused.value)
-        assert str(refused.value).startswith("No publicado")
+            PullRules().check("Fix", "")
+        assert "## Deployment" in str(refused.value)
+        assert str(refused.value).startswith("Not published")
 
     def test_an_empty_description_is_refused(self) -> None:
         with pytest.raises(PullRulesError, match="--body"):
-            PullRules("en").check(TITLE, " ")
+            PullRules().check(TITLE, " ")
 
     def test_a_hand_made_signature_is_refused(self) -> None:
-        with pytest.raises(PullRulesError, match="firmes"):
-            PullRules("es").check(TITLE, SPANISH + "\n🤖 Generated with Claude Code\n")
-
-    def test_an_unknown_language_reads_english(self) -> None:
-        with pytest.raises(PullRulesError, match="Not published"):
-            PullRules("pt").check("bad", "")
+        with pytest.raises(PullRulesError, match="sign"):
+            PullRules().check(TITLE, BODY + "\n🤖 Generated with Claude Code\n")
 
 
 class TestSignature:
-    @pytest.mark.parametrize(
-        ("language", "line"),
-        [
-            ("es", "🤖 Generado con [Dooservice](https://dooservice.sh)"),
-            ("en", "🤖 Generated with [Dooservice](https://dooservice.sh)"),
-        ],
-    )
-    def test_every_description_ends_signed_in_its_language(self, language: str, line: str) -> None:
-        signed = PullTexts(language, "dev").signed(SPANISH)
-        assert signed.endswith(f"\n\n---\n{line}")
+    def test_every_description_ends_signed(self) -> None:
+        signed = PullTexts("dev").signed(BODY)
+        assert signed.endswith("\n\n---\n🤖 Generated with [Dooservice](https://dooservice.sh)")
