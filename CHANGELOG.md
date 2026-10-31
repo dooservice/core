@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.44.0] — 2026-10-31
+
+### Security
+- **NATS over TLS**: a `tls://` address is dialled TLS-first and its certificate verified against certifi (`NatsTls`); `nats://` keeps working during the move.
+- **An agent's own NATS key**: `UserKey` stays on the machine and `UserPublicKey` travels; `NatsCredentialsSetArgs` carries `jwt` and `nats_url` (`creds` optional), and the SDK builds the `.creds` from its own seed, refusing a JWT for another key. `nats.url` and `nats.seed` live in the agent's `Config`.
+- **Signed agent requests**: `RequestSignature` signs method, path, timestamp and the body's SHA-256 (`X-Dooservice-Signed-At`, `X-Dooservice-Signature`, ±300 s); the SDK's backup and filestore client signs every request.
+- The job queue consumer is created by name, with the filter in the subject, so the server holds an agent to its own jobs.
+- `AgentCapability.NATS_TLS` (`nats/tls`).
+
 ## [3.43.1] — 2026-10-31
 
 ### Changed
