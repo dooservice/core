@@ -32,7 +32,6 @@ class JobKind(StrEnum):
     SUBMODULE_KEY_SETUP = "submodule_key.setup"
     SUBMODULE_KEY_DELETE = "submodule_key.delete"
     SUBMODULE_SYNC = "submodule.sync"
-    CODE_PUBLISH = "code.publish"
     #: The branches of one repository, read from this server with the key that opens it.
     REPO_BRANCHES = "repo.branches"
     #: Frees the disk gitd's copies of repositories no environment uses take.
@@ -335,21 +334,6 @@ class SubmoduleKeySetupArgs(msgspec.Struct):
 class SubmoduleKeyDeleteArgs(msgspec.Struct):
     project_name: str
     repo_url: str
-
-
-class CodePublishArgs(msgspec.Struct):
-    """Push what was committed in a development environment and open its pull requests.
-
-    `sealed_token` is the account's credential, the only one that writes: deploy keys are
-    read only. `title` and `body` are the pull request's; empty, they are made from the
-    commits, in `language`.
-    """
-
-    environment_id: str
-    sealed_token: str = ""
-    title: str = ""
-    body: str = ""
-    language: str = ""
 
 
 class SubmoduleSyncArgs(msgspec.Struct):

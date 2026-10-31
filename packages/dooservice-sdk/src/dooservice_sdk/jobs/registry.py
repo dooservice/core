@@ -3,7 +3,6 @@ from __future__ import annotations
 from .handlers.backup import BackupCreate, BackupMultipartComplete, BackupRestore, BackupRetention
 from .handlers.backup_export import BackupExport
 from .handlers.backup_verify import BackupVerify
-from .handlers.code import CodePublish
 from .handlers.collector import CollectorRun
 from .handlers.console import ConsoleAllowChanges, ConsoleClose, ConsoleOpen
 from .handlers.credentials import NatsCredentialsSet
@@ -58,7 +57,6 @@ JOBS: dict[str, type] = {
     "submodule_key.setup": SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,
     "submodule.sync": SubmoduleSync,
-    "code.publish": CodePublish,
     "gitd.free_space": GitdFreeSpace,
     "collector.run": CollectorRun,
     "repo.branches": RepoBranches,
