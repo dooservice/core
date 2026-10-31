@@ -13,10 +13,14 @@ same way — with the identity this orchestrator signed for this agent.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 from pathlib import Path
+import time
+from urllib.parse import urlparse
 
 from dooservice_transport.credentials import CredentialsFile
+from dooservice_transport.request_signature import RequestSignature
 from dooservice_transport.sealed_backup import BackupOpener
 import httpx
 
@@ -63,9 +67,20 @@ class OrchestratorStorage:
         """The JWT half of this agent's identity. The seed never leaves the machine."""
         return CredentialsFile.read_jwt(self.creds_path.read_text()) or ""
 
+    def signature(self, url: str, body: bytes) -> dict[str, str]:
+        """The request signed with the seed of the key the JWT names, which is what proves
+        the one asking holds it: the JWT itself travels in every connection."""
+        seed = CredentialsFile.read_seed(self.creds_path.read_text())
+        if seed is None:
+            return {}
+        return RequestSignature.headers(seed, "POST", urlparse(url).path, body, int(time.time()))
+
     async def post(self, path: str, payload: dict, timeout: int) -> dict:
+        url = f"{self.orchestrator_url}/api/v2{path}"
+        body = json.dumps(payload).encode()
+        headers = {"Content-Type": "application/json", **self.signature(url, body)}
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(f"{self.orchestrator_url}/api/v2{path}", json=payload)
+            response = await client.post(url, content=body, headers=headers)
         response.raise_for_status()
         return response.json()
 
