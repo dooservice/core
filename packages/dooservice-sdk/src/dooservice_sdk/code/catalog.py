@@ -21,7 +21,7 @@ class PullCatalog:
 
     def __init__(self, language: str) -> None:
         code = language.replace("_", "-").partition("-")[0].lower()
-        self.language = code if (LOCALES / f"{code}.toml").is_file() else DEFAULT_LANGUAGE
+        self.language = code if code.isalpha() and (LOCALES / f"{code}.toml").is_file() else DEFAULT_LANGUAGE
         reference = self.read(DEFAULT_LANGUAGE)
         own = self.read(self.language)
         self.words = {**reference["words"], **own.get("words", {})}
