@@ -5,10 +5,15 @@ from __future__ import annotations
 TAGS = ("FIX", "IMP", "ADD", "REF", "REM", "MOV", "REV", "PERF", "I18N", "MIG", "CLN", "LINT", "REL", "MERGE")
 TITLE_MAX_LENGTH = 80
 MODULE_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_, *")
-#: A pull request is written in English, whatever the language of whoever publishes it.
-SECTIONS = ("Summary", "Why", "Changes", "How to test", "Deployment", "Risks", "References")
-OPTIONAL_SECTION = 6
-SIGNATURE_MARKS = ("generated with", "co-authored-by")
+#: The sections of a pull request's description, in order; each locale names them.
+SECTION_KEYS = ("summary", "why", "changes", "how_to_test", "deployment", "risks", "references")
+#: The one section that may be left empty.
+OPTIONAL_SECTION = "references"
+#: Hand-made signatures, besides each locale's own `signature_mark`.
+SIGNATURE_MARKS = ("co-authored-by",)
+#: The language a description falls back to, and the one every locale is checked against.
+DEFAULT_LANGUAGE = "en"
+#: What a refused pull request is told. The AI that published reads it, so it stays in English.
 PROBLEMS = {
     "title_shape": "the title must be `[TAG] module: summary`",
     "title_tag": "the title's tag must be one of {tags}",
@@ -24,14 +29,6 @@ PROBLEMS = {
     "empty": "the section `## {section}` is empty",
     "intro": "Not published: the pull request does not follow the rules.",
     "template": "Template:",
-}
-WORDS = {
-    "signature": "🤖 Generated with [Dooservice](https://dooservice.sh)",
-    "requested_by": "Requested by {name}.",
-    "tests": "Tests run in the console:",
-    "passed": "passed",
-    "failed": "failed",
-    "branch": "Published from the {environment} environment.",
 }
 #: The branch of one console session: every publish of the session moves it forward.
 SESSION_BRANCH = "dooservice/{environment}-{session}"

@@ -1,8 +1,8 @@
 """The shape every pull request written in a console must have, checked before anything is pushed.
 
 Both are required. The title is Odoo's commit header, `[TAG] module: summary`, with no
-final period; the description has the same sections in the same order, in English
-whatever the language of whoever publishes, and no signature: the platform adds its own. A pull request
+final period, in English; the description has the same sections in the same order, headed
+in the language of whoever publishes, and no signature: the platform adds its own. A pull request
 that breaks them is refused with what is wrong and the template to follow, so the AI agent
 that wrote it can fix it and publish again. Nothing reaches GitHub until it passes.
 """
@@ -10,11 +10,12 @@ that wrote it can fix it and publish again. Nothing reaches GitHub until it pass
 from __future__ import annotations
 
 from ..errors import PullRulesError
+from .catalog import PullCatalog
 from .constants import (
     MODULE_CHARACTERS,
     OPTIONAL_SECTION,
     PROBLEMS,
-    SECTIONS,
+    SECTION_KEYS,
     SIGNATURE_MARKS,
     TAGS,
     TITLE_MAX_LENGTH,
@@ -22,8 +23,10 @@ from .constants import (
 
 
 class PullRules:
-    def __init__(self) -> None:
-        self.sections = SECTIONS
+    def __init__(self, language: str) -> None:
+        self.sections = PullCatalog(language).sections
+        self.optional = SECTION_KEYS.index(OPTIONAL_SECTION)
+        self.marks = SIGNATURE_MARKS + PullCatalog.signature_marks()
         self.words = PROBLEMS
 
     def check(self, title: str, body: str) -> None:
@@ -57,13 +60,13 @@ class PullRules:
         if missing:
             return [self.words["missing"].format(section=section) for section in missing]
         problems = []
-        if any(mark in body.lower() for mark in SIGNATURE_MARKS):
+        if any(mark in body.lower() for mark in self.marks):
             problems.append(self.words["signed"])
         order = [heading for heading in found if heading in {section.lower() for section in self.sections}]
         if order != [section.lower() for section in self.sections]:
             problems.append(self.words["order"].format(order=", ".join(self.sections)))
         for index, section in enumerate(self.sections):
-            if index != OPTIONAL_SECTION and not found[section.lower()]:
+            if index != self.optional and not found[section.lower()]:
                 problems.append(self.words["empty"].format(section=section))
         return problems
 

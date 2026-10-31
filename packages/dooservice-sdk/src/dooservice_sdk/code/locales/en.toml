@@ -1,0 +1,21 @@
+# What a pull request's description says, in each language: a file per language, named
+# by its two-letter code. English is the reference: a key another file lacks is read here.
+# A new language is a new file; nothing else changes.
+
+[sections]
+summary = "Summary"
+why = "Why"
+changes = "Changes"
+how_to_test = "How to test"
+deployment = "Deployment"
+risks = "Risks"
+references = "References"
+
+[words]
+signature = "🤖 Generated with [Dooservice](https://dooservice.sh)"
+signature_mark = "generated with"
+requested_by = "Requested by {name}."
+tests = "Tests run in the console:"
+passed = "passed"
+failed = "failed"
+branch = "Published from the {environment} environment."
