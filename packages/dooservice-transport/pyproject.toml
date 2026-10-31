@@ -4,7 +4,8 @@ version = "0.1.0"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [
-    "nats-py>=2.9",    
+    "nats-py>=2.9",
+    "certifi>=2024.2.2",
     "nkeys>=0.2.1",
     "pynacl>=1.5",
     "msgspec>=0.21",

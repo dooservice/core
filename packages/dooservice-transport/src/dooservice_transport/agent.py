@@ -30,6 +30,7 @@ from .protocol.messages import (
     QueryRequest,
     QueryResponse,
 )
+from .tls import NatsTls
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ class AgentTransport:
         nc = await nats.connect(
             self.nats_url,
             **AuthOptions.auth_options(self.creds_path),
+            **NatsTls.connect_options(self.nats_url),
             **options,
             reconnect_time_wait=2,
             max_reconnect_attempts=-1,

@@ -254,7 +254,7 @@ wheels = [
 
 [[package]]
 name = "dooservice-core-workspace"
-version = "3.43.0"
+version = "3.43.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -449,6 +449,7 @@ name = "dooservice-transport"
 version = "0.1.0"
 source = { editable = "packages/dooservice-transport" }
 dependencies = [
+    { name = "certifi" },
     { name = "msgspec" },
     { name = "nats-py" },
     { name = "nkeys" },
@@ -457,6 +458,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024.2.2" },
     { name = "msgspec", specifier = ">=0.21" },
     { name = "nats-py", specifier = ">=2.9" },
     { name = "nkeys", specifier = ">=0.2.1" },

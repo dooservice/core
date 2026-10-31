@@ -31,6 +31,9 @@ LAST = b"\x01"
 
 RELEASE_PUBLIC_KEYS = ("xpTjMWnD7WWkNeFds6UNqSKnS7Gvifzzp3/znD/ougg=",)
 
+#: An address dialled TLS-first, through the proxy in front of NATS.
+TLS_SCHEME = "tls"
+
 JOBS_STREAM = "JOBS"
 RESULTS_STREAM = "RESULTS"
 CONSOLE_EVENTS = "console.*.*.evt"
