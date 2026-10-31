@@ -3,6 +3,21 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.40.0] — 2026-10-31
+
+### Changed
+- **gitd abre todas las pull requests de una publicación** (necesita gitd 0.11.0): la del proyecto, hacia la rama que sigue el entorno, y una por cada submódulo que cambió, hacia la rama que `.gitmodules` nombra para él (antes, siempre la rama por defecto). Se enlazan entre sí y dicen que los submódulos se fusionan primero, con merge commit. Se quita el cliente de GitHub propio (`code/pulls.py`).
+- **Una rama por sesión de consola** (`dooservice/<entorno>-<sesión>`): publicar otra vez la avanza, sin forzar, y actualiza las mismas pull requests en lugar de abrir otras. Es también como se reintenta una pull request que GitHub no abrió: la publicación dice cuáles salieron y cuáles no (`PublishResult`, `PublishIncompleteError`).
+- **Título y descripción obligatorios** y siempre con las reglas: se aceptan también CLN, LINT, REL y MERGE; se rechazan el punto final del título y una firma escrita a mano.
+- La descripción lleva «Pedido por <persona>», las pruebas ejecutadas con `dooservice test` en la sesión y la opción de abrirse como borrador (`draft`).
+- La consola recibe `DOOSERVICE_IDLE_SECONDS` y `DOOSERVICE_MAX_SECONDS` para que su bienvenida diga sus límites.
+
+### Added
+- Evento de consola `published` (`ConsoleEventType.PUBLISHED`, `PublishedPullRequest`): el orquestador lista en el entorno las pull requests publicadas.
+
+### Removed
+- El trabajo `code.publish` (`CodePublishArgs`), que nadie mandaba: se publica desde la consola.
+
 ## [3.39.0] — 2026-10-28
 
 ### Security
