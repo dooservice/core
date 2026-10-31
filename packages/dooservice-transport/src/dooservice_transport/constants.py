@@ -9,6 +9,14 @@ JWT_FOOTER = "------END NATS USER JWT------"
 SEED_HEADER = "-----BEGIN USER NKEY SEED-----"
 SEED_FOOTER = "------END USER NKEY SEED------"
 CREDS_MODE = 0o600
+USER_SEED_BYTES = 32
+ED25519_KEY_BYTES = 32
+
+#: When a request to the orchestrator was signed, in Unix seconds, and the signature itself.
+SIGNED_AT_HEADER = "X-Dooservice-Signed-At"
+SIGNATURE_HEADER = "X-Dooservice-Signature"
+#: How far a signed request's moment may sit from the orchestrator's clock, either way.
+SIGNATURE_WINDOW_SECONDS = 300
 
 MANIFEST_PATH = "agent/manifest.json"
 SIGNATURE_PATH = "agent/manifest.json.sig"
