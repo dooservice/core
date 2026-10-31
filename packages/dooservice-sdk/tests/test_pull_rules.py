@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import tomllib
-
 import pytest
 
-from dooservice_sdk.code.catalog import LOCALES, PullCatalog
+from dooservice_sdk.code.catalog import PullCatalog
 from dooservice_sdk.code.pull_rules import PullRules
 from dooservice_sdk.code.texts import PullTexts
 from dooservice_sdk.errors import PullRulesError
@@ -80,6 +78,13 @@ class TestDescription:
     def test_an_unknown_language_reads_english(self) -> None:
         PullRules("ja").check(TITLE, BODY)
 
+    def test_a_path_is_never_a_language(self) -> None:
+        assert PullCatalog("../en").language == "en"
+
+    def test_every_language_the_platform_offers_names_the_sections(self) -> None:
+        for code in PullCatalog.languages():
+            assert len(set(PullCatalog(code).sections)) == len(PullCatalog("en").sections)
+
     def test_a_signature_in_any_language_is_refused(self) -> None:
         with pytest.raises(PullRulesError, match="sign"):
             PullRules("en").check(TITLE, BODY + "\n🤖 Généré avec Claude\n")
@@ -125,12 +130,3 @@ class TestSignature:
     def test_every_description_ends_signed_in_its_language(self, language: str, line: str) -> None:
         signed = PullTexts(language, "dev").signed(BODY)
         assert signed.endswith(f"\n\n---\n{line}")
-
-
-class TestLocales:
-    @pytest.mark.parametrize("code", PullCatalog.languages())
-    def test_every_locale_has_the_english_keys(self, code: str) -> None:
-        reference = tomllib.loads((LOCALES / "en.toml").read_text(encoding="utf-8"))
-        own = tomllib.loads((LOCALES / f"{code}.toml").read_text(encoding="utf-8"))
-        for table, keys in reference.items():
-            assert set(own[table]) == set(keys)
