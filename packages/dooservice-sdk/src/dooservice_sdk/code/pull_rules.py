@@ -1,7 +1,8 @@
 """The shape every pull request written in a console must have, checked before anything is pushed.
 
-The title is Odoo's commit header, `[TAG] module: summary`; the description has the same
-sections in the same order, headed in the language of whoever publishes. A pull request
+Both are required. The title is Odoo's commit header, `[TAG] module: summary`, with no
+final period; the description has the same sections in the same order, headed in the
+language of whoever publishes, and no signature: the platform adds its own. A pull request
 that breaks them is refused with what is wrong and the template to follow, so the AI agent
 that wrote it can fix it and publish again. Nothing reaches GitHub until it passes.
 """
@@ -9,7 +10,15 @@ that wrote it can fix it and publish again. Nothing reaches GitHub until it pass
 from __future__ import annotations
 
 from ..errors import PullRulesError
-from .constants import MODULE_CHARACTERS, OPTIONAL_SECTION, PROBLEMS, SECTIONS, TAGS, TITLE_MAX_LENGTH
+from .constants import (
+    MODULE_CHARACTERS,
+    OPTIONAL_SECTION,
+    PROBLEMS,
+    SECTIONS,
+    SIGNATURE_MARKS,
+    TAGS,
+    TITLE_MAX_LENGTH,
+)
 
 
 class PullRules:
@@ -19,13 +28,9 @@ class PullRules:
         self.words = PROBLEMS[self.language]
 
     def check(self, title: str, body: str) -> None:
-        """Refuse a written title or description that breaks the rules; an empty one is
-        written from the commits instead, and needs no checking."""
-        problems = []
-        if title:
-            problems += self.title_problems(title.strip())
-        if body:
-            problems += self.body_problems(body)
+        """Refuse a title or description that is missing or breaks the rules."""
+        problems = self.title_problems(title.strip()) if title.strip() else [self.words["title_missing"]]
+        problems += self.body_problems(body) if body.strip() else [self.words["body_missing"]]
         if problems:
             raise PullRulesError(self.explained(problems))
 
@@ -43,6 +48,8 @@ class PullRules:
             problems.append(self.words["title_modules"])
         if not summary.strip():
             problems.append(self.words["title_summary"])
+        if title.endswith("."):
+            problems.append(self.words["title_period"])
         return problems
 
     def body_problems(self, body: str) -> list[str]:
@@ -51,6 +58,8 @@ class PullRules:
         if missing:
             return [self.words["missing"].format(section=section) for section in missing]
         problems = []
+        if any(mark in body.lower() for mark in SIGNATURE_MARKS):
+            problems.append(self.words["signed"])
         order = [heading for heading in found if heading in {section.lower() for section in self.sections}]
         if order != [section.lower() for section in self.sections]:
             problems.append(self.words["order"].format(order=", ".join(self.sections)))

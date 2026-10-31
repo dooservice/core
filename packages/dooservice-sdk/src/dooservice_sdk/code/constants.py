@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-TAGS = ("FIX", "IMP", "ADD", "REF", "REM", "MOV", "REV", "PERF", "I18N", "MIG")
+TAGS = ("FIX", "IMP", "ADD", "REF", "REM", "MOV", "REV", "PERF", "I18N", "MIG", "CLN", "LINT", "REL", "MERGE")
 TITLE_MAX_LENGTH = 80
 MODULE_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_, *")
 SECTIONS = {
@@ -10,6 +10,7 @@ SECTIONS = {
     "es": ("Resumen", "Motivo", "Cambios", "Cómo probar", "Despliegue", "Riesgos", "Referencias"),
 }
 OPTIONAL_SECTION = 6
+SIGNATURE_MARKS = ("generated with", "generado con", "co-authored-by")
 PROBLEMS = {
     "en": {
         "title_shape": "the title must be `[TAG] module: summary`",
@@ -17,6 +18,10 @@ PROBLEMS = {
         "title_modules": "the title's modules are technical names in lowercase, separated by commas",
         "title_summary": "the title needs a summary after `module: `",
         "title_length": "the title is {length} characters; at most {limit}",
+        "title_missing": "the pull request needs a title: `--title '[TAG] module: summary'`",
+        "title_period": "the title does not end with a period",
+        "body_missing": "the pull request needs a description: `--body` or `--body-file`",
+        "signed": "do not sign the description: the platform adds its own line",
         "missing": "the description lacks the section `## {section}`",
         "order": "the sections must be in this order: {order}",
         "empty": "the section `## {section}` is empty",
@@ -29,6 +34,10 @@ PROBLEMS = {
         "title_modules": "los módulos del título son nombres técnicos en minúscula, separados por comas",
         "title_summary": "falta el resumen tras `modulo: ` en el título",
         "title_length": "el título tiene {length} caracteres; como máximo {limit}",
+        "title_missing": "el pull request necesita un título: `--title '[TAG] modulo: resumen'`",
+        "title_period": "el título no termina en punto",
+        "body_missing": "el pull request necesita una descripción: `--body` o `--body-file`",
+        "signed": "no firmes la descripción: la plataforma añade su propia línea",
         "missing": "a la descripción le falta la sección `## {section}`",
         "order": "las secciones van en este orden: {order}",
         "empty": "la sección `## {section}` está vacía",
