@@ -42,6 +42,16 @@ class ConsoleEventType(StrEnum):
     EXIT = "exit"
     ERROR = "error"
     COMMAND = "command"
+    PUBLISHED = "published"
+
+
+class PublishedPullRequest(msgspec.Struct, omit_defaults=True):
+    """A pull request a console opened or updated: `repository` is `owner/name`."""
+
+    repository: str
+    url: str
+    number: int = 0
+    updated: bool = False
 
 
 class ConsoleEvent(msgspec.Struct, omit_defaults=True):
@@ -49,7 +59,9 @@ class ConsoleEvent(msgspec.Struct, omit_defaults=True):
 
     `reset` means the output the browser asked to resume from is no longer kept: it
     should clear the screen and draw what follows from `offset`. `command` is something
-    run in a production session, in `message`, for the orchestrator to keep.
+    run in a production session, in `message`, for the orchestrator to keep. `published`
+    is a publish from the console: its `branch` and the `pull_requests` it opened or
+    updated, for the orchestrator to list on the environment.
     """
 
     type: ConsoleEventType
@@ -59,3 +71,5 @@ class ConsoleEvent(msgspec.Struct, omit_defaults=True):
     reason: str = ""
     exit_code: int | None = None
     message: str = ""
+    branch: str = ""
+    pull_requests: list[PublishedPullRequest] = msgspec.field(default_factory=list)

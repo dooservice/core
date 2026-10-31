@@ -1,6 +1,6 @@
 from .capabilities import OPERATOR_CAPABILITY_PREFIX, AgentCapability
 from .collector import CollectorReport, CollectorTrigger, CollectorWanted, LeftoverKind, Removed
-from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType
+from .console import ConsoleControl, ConsoleControlType, ConsoleEvent, ConsoleEventType, PublishedPullRequest
 from .constants import (
     AGENT_RESTARTED,
     ARCHIVE_SUFFIX,
@@ -113,6 +113,7 @@ __all__ = [
     "ProxyCertificateArgs",
     "ProxyCertificateRequestArgs",
     "ProxyConfigureArgs",
+    "PublishedPullRequest",
     "QueryBackupsArgs",
     "QueryDeploymentsArgs",
     "QueryEnvironmentsArgs",
