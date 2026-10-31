@@ -1,0 +1,3 @@
+[submodule "packages/dooservice-sdk/src/dooservice_sdk/locales"]
+	path = packages/dooservice-sdk/src/dooservice_sdk/locales
+	url = https://github.com/dooservice/locales.git
