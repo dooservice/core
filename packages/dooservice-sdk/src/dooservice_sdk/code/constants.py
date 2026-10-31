@@ -13,6 +13,8 @@ OPTIONAL_SECTION = "references"
 SIGNATURE_MARKS = ("co-authored-by",)
 #: The language a description falls back to, and the one every locale is checked against.
 DEFAULT_LANGUAGE = "en"
+#: A pull request's words inside each language's folder of dooservice/locales.
+PULL_REQUEST_LOCALE = "pull-request.json"
 #: What a refused pull request is told. The AI that published reads it, so it stays in English.
 PROBLEMS = {
     "title_shape": "the title must be `[TAG] module: summary`",

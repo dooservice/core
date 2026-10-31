@@ -1,19 +1,20 @@
 """What a pull request's description says in the language of whoever publishes it.
 
-One TOML file per language in `locales/`, named by its two-letter code; English is the
-reference and fills whatever another file lacks. The title, the code and the commits stay
-in English: only what a person reads in the description follows their language.
+The words come from dooservice/locales, a submodule of this package: `<code>/pull-request.json`
+for each language `languages.json` lists. English is the reference and fills whatever
+another language lacks. The title, the code and the commits stay in English: only what a
+person reads in the description follows their language.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
-import tomllib
 from typing import ClassVar
 
-from .constants import DEFAULT_LANGUAGE, SECTION_KEYS
+from .constants import DEFAULT_LANGUAGE, PULL_REQUEST_LOCALE, SECTION_KEYS
 
-LOCALES = Path(__file__).parent / "locales"
+LOCALES = Path(__file__).parent.parent / "locales"
 
 
 class PullCatalog:
@@ -21,7 +22,7 @@ class PullCatalog:
 
     def __init__(self, language: str) -> None:
         code = language.replace("_", "-").partition("-")[0].lower()
-        self.language = code if code.isalpha() and (LOCALES / f"{code}.toml").is_file() else DEFAULT_LANGUAGE
+        self.language = code if code in self.languages() else DEFAULT_LANGUAGE
         reference = self.read(DEFAULT_LANGUAGE)
         own = self.read(self.language)
         self.words = {**reference["words"], **own.get("words", {})}
@@ -31,12 +32,15 @@ class PullCatalog:
     @classmethod
     def read(cls, code: str) -> dict[str, dict[str, str]]:
         if code not in cls.loaded:
-            cls.loaded[code] = tomllib.loads((LOCALES / f"{code}.toml").read_text(encoding="utf-8"))
+            path = LOCALES / code / PULL_REQUEST_LOCALE
+            cls.loaded[code] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         return cls.loaded[code]
 
     @classmethod
     def languages(cls) -> list[str]:
-        return sorted(path.stem for path in LOCALES.glob("*.toml"))
+        """The languages the platform offers, as dooservice/locales lists them."""
+        listed = json.loads((LOCALES / "languages.json").read_text(encoding="utf-8"))
+        return [entry["code"] for entry in listed]
 
     @classmethod
     def signature_marks(cls) -> tuple[str, ...]:
