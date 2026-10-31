@@ -15,7 +15,7 @@ Thanks for your interest in contributing! This guide will help you get started.
 ## Code of Conduct
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md).
-Please report unacceptable behavior to <soporte@contoso.com>.
+Please report unacceptable behavior to <support@dooservice.sh>.
 
 ## Getting Started
 
@@ -89,7 +89,7 @@ make compile       # Compile standalone binary with PyInstaller
 
 ## Reporting Bugs
 
-**Security vulnerabilities**: Do NOT open a public issue. Email <soporte@contoso.com> instead.
+**Security vulnerabilities**: Do NOT open a public issue. Email <support@dooservice.sh> instead.
 
 For regular bugs, open a [GitHub Issue](https://github.com/dooservice/core/issues/new?template=bug_report.md) with:
 

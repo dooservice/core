@@ -4,7 +4,7 @@
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Please report security issues via email to **soporte@contoso.com**.
+Please report security issues via email to **security@dooservice.sh**.
 
 Include:
 - Description of the vulnerability
