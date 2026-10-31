@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.41.0] — 2026-10-31
+
+### Changed
+- **Pull requests from a console are always in English**, whatever the user's language: the sections are `Summary`, `Why`, `Changes`, `How to test`, `Deployment`, `Risks` and `References`, and the platform's lines (requested by, tests, environment, signature) are in English too. A description headed in another language is refused with the English template. `PullRules()` and `PullTexts(environment)` no longer take a language, and `PublishInput.language` is gone.
+
 ## [3.40.0] — 2026-10-31
 
 ### Changed
