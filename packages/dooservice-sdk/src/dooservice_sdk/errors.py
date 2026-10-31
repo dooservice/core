@@ -134,6 +134,13 @@ class PublishFailedError(CoreError):
         super().__init__(f"not published: {said}")
 
 
+class PublishIncompleteError(CoreError):
+    """The branch went out but some pull requests did not: publishing again retries them."""
+
+    def __init__(self, failed: int) -> None:
+        super().__init__(f"{failed} pull request(s) could not be opened; run `dooservice publish` again to retry")
+
+
 class PullRulesError(CoreError):
     """A pull request written in a console that breaks the rules; the message says what to fix."""
 

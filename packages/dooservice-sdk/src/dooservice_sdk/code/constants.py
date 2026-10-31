@@ -48,17 +48,23 @@ PROBLEMS = {
 
 WORDS = {
     "en": {
-        "changes": "{count} changes from {environment}",
-        "footer": "Published from the {environment} environment.",
         "signature": "🤖 Generated with [Dooservice](https://dooservice.sh)",
-        "submodules": "It points at new commits of its submodules, published here:",
-        "for": "For {project}.",
+        "requested_by": "Requested by {name}.",
+        "tests": "Tests run in the console:",
+        "passed": "passed",
+        "failed": "failed",
+        "branch": "Published from the {environment} environment.",
     },
     "es": {
-        "changes": "{count} cambios desde {environment}",
-        "footer": "Publicado desde el entorno {environment}.",
         "signature": "🤖 Generado con [Dooservice](https://dooservice.sh)",
-        "submodules": "Apunta a commits nuevos de sus submódulos, publicados aquí:",
-        "for": "Para {project}.",
+        "requested_by": "Pedido por {name}.",
+        "tests": "Pruebas ejecutadas en la consola:",
+        "passed": "pasaron",
+        "failed": "fallaron",
+        "branch": "Publicado desde el entorno {environment}.",
     },
 }
+#: The branch of one console session: every publish of the session moves it forward.
+SESSION_BRANCH = "dooservice/{environment}-{session}"
+#: How much of the session's id names its branch.
+SESSION_ID_LENGTH = 8

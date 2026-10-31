@@ -1,15 +1,11 @@
-"""The title and description of a pull request nobody wrote, made from its commits, and the
-line that closes every pull request.
-
-An AI agent in the console writes its own, from what it did and why. The panel's button
-publishes without asking anybody to write anything, so it says what the commits say, in
-the language of whoever published. Every description ends saying it came from Dooservice,
-in that same language.
-"""
+"""The description a pull request goes out with: what its author wrote, then who asked for
+it, the tests run in the console and where it was published from, signed as Dooservice's,
+in the language of whoever published."""
 
 from __future__ import annotations
 
 from .constants import WORDS
+from .models import TestRun
 
 
 class PullTexts:
@@ -17,24 +13,23 @@ class PullTexts:
         self.words = WORDS.get(language[:2].lower(), WORDS["en"])
         self.environment = environment
 
-    def title(self, subjects: list[str]) -> str:
-        if len(subjects) == 1:
-            return subjects[0]
-        return self.words["changes"].format(count=len(subjects), environment=self.environment)
+    def body(self, written: str, requested_by: str, tests: list[TestRun]) -> str:
+        parts = [written.rstrip()]
+        if tests:
+            parts.append(self.tested(tests))
+        footer = self.words["branch"].format(environment=self.environment)
+        if requested_by:
+            footer = f"{self.words['requested_by'].format(name=requested_by)} {footer}"
+        parts.append(footer)
+        return self.signed("\n\n".join(parts))
 
-    def body(self, subjects: list[str]) -> str:
-        listed = "\n".join(f"- {subject}" for subject in subjects)
-        return f"{listed}\n\n{self.words['footer'].format(environment=self.environment)}"
-
-    def for_project(self, body: str, project: str) -> str:
-        return f"{body}\n\n{self.words['for'].format(project=project)}"
+    def tested(self, tests: list[TestRun]) -> str:
+        listed = []
+        for run in tests:
+            verdict = self.words["passed"] if run.passed else self.words["failed"]
+            when = f", {run.at}" if run.at else ""
+            listed.append(f"- `{run.modules}`: {verdict} ({run.seconds} s{when})")
+        return "\n".join([self.words["tests"], *listed])
 
     def signed(self, body: str) -> str:
         return f"{body.rstrip()}\n\n---\n{self.words['signature']}"
-
-    def with_submodules(self, body: str, opened: list[dict]) -> str:
-        """The project's description, naming the pull requests its submodules need merged."""
-        if not opened:
-            return body
-        listed = "\n".join(f"- {one['repository']}: {one['url']}" for one in opened)
-        return f"{body}\n\n{self.words['submodules']}\n{listed}"
