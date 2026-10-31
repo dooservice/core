@@ -42,7 +42,7 @@ dev = [
 [tool.basedpyright]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
-exclude = ["**/dooservice_db_agent/migrations", "**/.venv", "**/node_modules", "**/__pycache__"]
+exclude = ["**/dooservice_db_agent/migrations", "**/dooservice_sdk/locales", "**/.venv", "**/node_modules", "**/__pycache__"]
 
 [[tool.basedpyright.executionEnvironments]]
 root = "packages/dooservice-sdk/src/dooservice_sdk/bridge/runtime"
