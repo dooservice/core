@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.43.1] — 2026-10-31
+
+### Changed
+- dooservice/locales with every language complete; the deployment heading of a pull request reads as the panel says it in German (`Deployment`) and Portuguese (`Deploy`).
+
 ## [3.43.0] — 2026-10-31
 
 ### Changed
