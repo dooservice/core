@@ -23,6 +23,10 @@ import msgspec
 
 from dooservice_docker import DockerClient
 from dooservice_models.constants import (
+    CONSOLE_IDLE_TIMEOUT_SECONDS,
+    CONSOLE_MAX_SECONDS,
+    CONSOLE_PRODUCTION_IDLE_TIMEOUT_SECONDS,
+    CONSOLE_PRODUCTION_MAX_SECONDS,
     ODOO_ADDONS_DIR,
     ODOO_DATA_DIR,
     OPERATOR_CONTROL_DIR,
@@ -116,6 +120,7 @@ class OperatorSidecar:
             "PGAPPNAME": "dooservice-console",
             "DOOSERVICE_LANGUAGE": workspace.language,
             **self.read_only(workspace),
+            **self.limits(workspace),
             **self.author(workspace),
             **self.history(workspace),
         }
@@ -130,6 +135,14 @@ class OperatorSidecar:
             "DOOSERVICE_AI_RESUME": "1" if workspace.resume else "0",
             "OPENCODE_DB": f"{OPERATOR_HISTORY}/opencode/opencode.db",
         }
+
+    @staticmethod
+    def limits(workspace: OperatorWorkspace) -> dict[str, str]:
+        """How long the session may sit idle, and last at most: the console's welcome says so."""
+        production = workspace.stage == "production"
+        idle = CONSOLE_PRODUCTION_IDLE_TIMEOUT_SECONDS if production else CONSOLE_IDLE_TIMEOUT_SECONDS
+        longest = CONSOLE_PRODUCTION_MAX_SECONDS if production else CONSOLE_MAX_SECONDS
+        return {"DOOSERVICE_IDLE_SECONDS": str(idle), "DOOSERVICE_MAX_SECONDS": str(longest)}
 
     @staticmethod
     def read_only(workspace: OperatorWorkspace) -> dict[str, str]:
