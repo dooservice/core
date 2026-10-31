@@ -254,7 +254,7 @@ wheels = [
 
 [[package]]
 name = "dooservice-core-workspace"
-version = "3.41.0"
+version = "3.42.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
