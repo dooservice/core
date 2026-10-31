@@ -3,6 +3,16 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.42.0] — 2026-10-31
+
+### Changed
+- **A pull request's description is in the language of whoever publishes it**, from one catalog file per language in `dooservice_sdk/code/locales/` (`en`, `es`, `pt`, `fr`, `it`, `de`). English is the reference and fills any text a language lacks; a new language is a new file. The sections are fixed keys (`summary`, `why`, `changes`, `how_to_test`, `deployment`, `risks`, `references`) that each file names. The title, the code and the commits stay in English. This replaces 3.41.0's English-only descriptions.
+- A signature written by hand is refused in any of the catalog's languages.
+
+### Added
+- `DOOSERVICE_PULL_TEMPLATE` in the console: the description's headings in the person's language, in order.
+- `PullCatalog`. `PullRules(language)`, `PullTexts(language, environment)` and `PublishInput.language` are back.
+
 ## [3.41.0] — 2026-10-31
 
 ### Changed
