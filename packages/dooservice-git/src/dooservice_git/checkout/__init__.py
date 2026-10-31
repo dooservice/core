@@ -18,7 +18,7 @@ from typing import ClassVar
 from ..errors import GitdUnavailableError, GitError
 from ..gitd import GitdClient
 from ..gitd.answers import InfoResponse, ProbeResponse, PublishResponse, RetireResponse
-from ..gitd.requests import InfoRequest, RetireRequest
+from ..gitd.requests import InfoRequest, PullRequestOptions, RetireRequest
 from .keys import Keys
 from .layout import Layout
 from .through_gitd.credentials import GitdCredentials, Reading
@@ -65,16 +65,20 @@ class Git:
             submodules=GitdSubmodules(self.where, self.credentials, self.workspaces),
         )
 
-    async def publish(self, project_name: str, env_name: str, branch: str, token: str) -> PublishResponse:
-        """Push what was committed in an environment's copy to a new branch.
+    async def publish(
+        self, project_name: str, env_name: str, branch: str, token: str, pull_request: PullRequestOptions
+    ) -> PublishResponse:
+        """Push what was committed in an environment's copy to its branch, and open or update
+        its pull requests.
 
         gitd pushes from its pool with the token and never from the copy a console wrote,
-        after checking every commit against the platform's rules.
+        after checking every commit against the platform's rules. The branch may exist from
+        an earlier publish of the same session: it only moves forward.
         """
         await self.ready()
         await PublishingRules(self.client).apply()
         return await self.workspaces.publish(
-            self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token)
+            self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token), pull_request
         )
 
     async def branches(self, project_name: str, url: str, reading: Reading) -> ProbeResponse:

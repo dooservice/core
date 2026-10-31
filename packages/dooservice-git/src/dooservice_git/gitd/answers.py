@@ -67,10 +67,28 @@ class PublishedRepository(Message):
     subjects: list[str] = msgspec.field(default_factory=list)
 
 
+class OpenedPullRequest(Message):
+    url: str = ""
+    number: int = 0
+    updated: bool = False
+
+
+class SubmodulePullRequest(Message):
+    """A changed submodule's pull request, or why it could not be opened."""
+
+    path: str = ""
+    url: str = ""
+    pull_request: OpenedPullRequest | None = None
+    failure: GitFailure | None = None
+
+
 class PublishResponse(Message):
     branch: str = ""
     repository: PublishedRepository | None = None
     submodules: list[PublishedRepository] = msgspec.field(default_factory=list)
+    pull_request: OpenedPullRequest | None = None
+    pull_request_failure: GitFailure | None = None
+    submodule_pull_requests: list[SubmodulePullRequest] = msgspec.field(default_factory=list)
 
 
 class ProbeResponse(Message):

@@ -21,6 +21,7 @@ from ...gitd.requests import (
     PathRequest,
     PrepareRequest,
     PublishRequest,
+    PullRequestOptions,
     Revision,
     SyncSubmodulesRequest,
     UpdateRequest,
@@ -72,8 +73,12 @@ class GitdWorkspaces:
     async def describe(self, path: Path) -> DescribeResponse:
         return await self.client.call("WorkspaceService/Describe", PathRequest(path=str(path)), DescribeResponse)
 
-    async def publish(self, path: Path, branch: str, credentials: list[Credential]) -> PublishResponse:
-        request = PublishRequest(path=str(path), branch=branch, credentials=credentials)
+    async def publish(
+        self, path: Path, branch: str, credentials: list[Credential], pull_request: PullRequestOptions
+    ) -> PublishResponse:
+        request = PublishRequest(
+            path=str(path), branch=branch, credentials=credentials, pull_request=pull_request, update=True
+        )
         return await self.client.call("WorkspaceService/Publish", request, PublishResponse)
 
     async def remove(self, path: Path) -> None:

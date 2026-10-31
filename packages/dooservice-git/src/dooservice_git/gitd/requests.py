@@ -62,10 +62,30 @@ class PathRequest(Message):
     path: str
 
 
+class PullRequestOptions(Message):
+    """The pull requests a publish opens, or updates when its branch already has them.
+
+    `base` empty is the repository's default branch; with `submodules`, each changed
+    submodule gets one too, into the branch `.gitmodules` names for it.
+    """
+
+    open: bool = False
+    title: str = ""
+    body: str = ""
+    base: str = ""
+    draft: bool | None = None
+    submodules: bool = False
+
+
 class PublishRequest(Message):
+    """`update` lets the branch exist already: it moves only forward, and its pull requests
+    are updated instead of opened again."""
+
     path: str
     branch: str
     credentials: list[Credential] = msgspec.field(default_factory=list)
+    pull_request: PullRequestOptions | None = None
+    update: bool = False
 
 
 class ProbeRequest(Message):
