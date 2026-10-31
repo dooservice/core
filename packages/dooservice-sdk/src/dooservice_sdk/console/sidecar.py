@@ -43,6 +43,7 @@ from dooservice_models.constants import (
     PGDOG_CONTAINER_NAME,
 )
 
+from ..code.pull_rules import PullRules
 from .constants import LABEL_CONSOLE_ADDONS, LABEL_CONSOLE_ENVIRONMENT, LABEL_CONSOLE_REMOTE, LABEL_CONSOLE_SESSION
 
 log = logging.getLogger(__name__)
@@ -119,6 +120,7 @@ class OperatorSidecar:
             "PGDATABASE": workspace.database,
             "PGAPPNAME": "dooservice-console",
             "DOOSERVICE_LANGUAGE": workspace.language,
+            "DOOSERVICE_PULL_TEMPLATE": PullRules(workspace.language).template(),
             **self.read_only(workspace),
             **self.limits(workspace),
             **self.author(workspace),
