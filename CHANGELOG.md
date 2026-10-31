@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.43.0] — 2026-10-31
+
+### Changed
+- **A pull request's words come from [dooservice/locales](https://github.com/dooservice/locales)**, a submodule of `dooservice-sdk` at `dooservice_sdk/locales`: `<code>/pull-request.json` for every language its `languages.json` lists. The TOML files of 3.42.0 are gone; adding a language is done there, not here.
+- The wheel carries the locales without their tooling; ruff and basedpyright skip the submodule. CI checks out submodules.
+
 ## [3.42.0] — 2026-10-31
 
 ### Changed
