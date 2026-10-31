@@ -174,3 +174,15 @@ class RemovalIncompleteError(CoreError):
     def __init__(self, subject: str, failures: list[str]) -> None:
         self.failures = failures
         super().__init__(f"{subject} was removed only in part; these steps failed: {'; '.join(failures)}")
+
+
+class CredentialsNotForThisKeyError(CoreError):
+    """A JWT for a key this agent does not hold: written, it would lock the agent out of NATS."""
+
+    def __init__(self) -> None:
+        super().__init__("the NATS credentials sent are not for this agent's own key; kept the current ones")
+
+
+class NoCredentialsSentError(CoreError):
+    def __init__(self) -> None:
+        super().__init__("no NATS credentials in the request: neither a JWT nor a credentials document")

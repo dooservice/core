@@ -248,10 +248,16 @@ class NatsCredentialsSetArgs(msgspec.Struct):
 
     Sent as a request-reply so the orchestrator learns whether the agent actually
     stored it — the whole cutover depends on knowing every agent holds one.
+
+    `jwt` is for an agent that keeps its own key: the JWT signed for it, and no seed.
+    `creds` is the whole document, seed included, for an agent that does not yet. `nats_url`
+    is where the orchestrator wants it to connect from now on, empty to leave it where it is.
     """
 
-    creds: str
     expires_at: int
+    creds: str = ""
+    jwt: str = ""
+    nats_url: str = ""
 
 
 class BackupRetentionArgs(msgspec.Struct):

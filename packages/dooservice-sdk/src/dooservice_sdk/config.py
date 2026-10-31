@@ -266,6 +266,16 @@ class Config:
         """This agent's own NATS identity, issued and refreshed by the orchestrator."""
         return self.data_dir / "nats.creds"
 
+    @property
+    def nats_seed_path(self) -> Path:
+        """The seed of this agent's own NATS key, made here and never sent anywhere."""
+        return self.data_dir / "nats.seed"
+
+    @property
+    def nats_url_path(self) -> Path:
+        """Where the orchestrator last said to reach NATS, tried before the configured address."""
+        return self.data_dir / "nats.url"
+
     @classmethod
     def from_env(cls) -> Config:
         load_dotenv()
