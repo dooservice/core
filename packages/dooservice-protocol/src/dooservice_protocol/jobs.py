@@ -19,14 +19,11 @@ class JobKind(StrEnum):
     BACKUP_EXPORT = "backup.export"
     PROJECT_CREATE = "project.create"
     PROJECT_DELETE = "project.delete"
-    QUERY_PROJECTS = "query.projects"
     QUERY_ENVIRONMENTS = "query.environments"
 
     #: A configuration session: read the environment, plan what usually makes sense here,
     #: and turn one request into actions. None of the three writes anything.
     QUERY_BACKUPS = "query.backups"
-    QUERY_BACKUP_DOWNLOAD_URL = "query.backup.download_url"
-    QUERY_BACKUP_MULTIPART_URL = "query.backup.multipart_url"
     BACKUP_MULTIPART_COMPLETE = "backup.multipart.complete"
     PROJECT_KEY_SETUP = "project_key.setup"
     SUBMODULE_KEY_SETUP = "submodule_key.setup"
@@ -39,7 +36,6 @@ class JobKind(StrEnum):
     #: Takes away what no environment of this server owns any more: see `CollectorWanted`.
     COLLECTOR_RUN = "collector.run"
     ENV_UPDATE_WORKERS = "env.update_workers"
-    ENV_UPDATE_BACKUP_POLICY = "env.update_backup_policy"
     ENV_REBUILD = "env.rebuild"
     ENV_ROLLBACK = "env.rollback"
     QUERY_DEPLOYMENTS = "query.deployments"
@@ -388,11 +384,6 @@ class GitPullArgs(msgspec.Struct):
 class WorkersUpdateArgs(msgspec.Struct):
     environment_id: str
     workers: int
-
-
-class BackupPolicyUpdateArgs(msgspec.Struct):
-    environment_id: str
-    auto_backup_enabled: bool
 
 
 class EnvRebuildArgs(msgspec.Struct):

@@ -9,7 +9,6 @@ from .handlers.credentials import NatsCredentialsSet
 from .handlers.deployment import EnvRollback, QueryDeployments
 from .handlers.domain import DomainRemove, DomainSet, DomainVerify
 from .handlers.env import (
-    BackupPolicyUpdate,
     EnvClone,
     EnvDelete,
     EnvProvision,
@@ -30,14 +29,13 @@ from .handlers.git import (
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
 from .handlers.platform import AgentSettings, EnvRenewImage
-from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments, QueryProjects
+from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
 
 JOBS: dict[str, type] = {
     "project.create": ProjectCreate,
     "project.delete": ProjectDelete,
-    "query.projects": QueryProjects,
     "query.environments": QueryEnvironments,
     "query.backups": QueryBackups,
     "query.db_health": QueryDatabaseHealth,
@@ -47,7 +45,6 @@ JOBS: dict[str, type] = {
     "env.stop": EnvStop,
     "env.delete": EnvDelete,
     "env.update_workers": WorkersUpdate,
-    "env.update_backup_policy": BackupPolicyUpdate,
     "env.rebuild": EnvRebuild,
     "env.rollback": EnvRollback,
     "env.renew_image": EnvRenewImage,

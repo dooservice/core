@@ -55,12 +55,6 @@ class ProjectDelete:
         return {"deleted": True, "name": args.name}
 
 
-class QueryProjects:
-    async def run(self, ctx: JobContext) -> dict:
-        projects = await ctx.sdk.projects.list_all()
-        return {"projects": [msgspec.to_builtins(project) for project in projects]}
-
-
 class QueryEnvironments:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, QueryEnvironmentsArgs)
