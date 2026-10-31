@@ -26,6 +26,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dooservice_sdk"]
+exclude = ["src/dooservice_sdk/locales/tools", "src/dooservice_sdk/locales/.github"]
 
 [tool.uv.sources]
 dooservice-db-agent = { workspace = true }
