@@ -3,7 +3,7 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [Unreleased]
+## [3.45.0] — 2026-11-01
 
 ### Added
 - **Failures the panel can word**: `dooservice_protocol.FailureCode` is the catalog of what a server reports a failed job or query with, `Failure` carries `code`, `params` and the English `detail`, and `ReportedError` is the base of an error that names its code. Every code has its text in dooservice/locales (`en/panel/errors.json`), and a test keeps it so.
