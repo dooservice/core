@@ -14,7 +14,7 @@ from dooservice_models import (
     EnvironmentDeployment,
     EnvironmentState,
 )
-from dooservice_protocol import EnvRollbackArgs, QueryDeploymentsArgs
+from dooservice_protocol import DeploymentsReply, EnvRollbackArgs, ListedDeployment, QueryDeploymentsArgs
 from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
@@ -115,4 +115,5 @@ class QueryDeployments:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, QueryDeploymentsArgs)
         deployments = await DeploymentRepository.list_for_environment(UUID(args.environment_id))
-        return {"deployments": [msgspec.to_builtins(dep) for dep in deployments]}
+        listed = [msgspec.convert(dep, ListedDeployment, from_attributes=True) for dep in deployments]
+        return msgspec.to_builtins(DeploymentsReply(listed))

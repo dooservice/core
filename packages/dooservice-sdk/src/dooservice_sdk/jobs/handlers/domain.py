@@ -5,7 +5,15 @@ from uuid import UUID
 import msgspec
 
 from dooservice_models import DomainState
-from dooservice_protocol import DomainRemoveArgs, DomainSetArgs, DomainVerifyArgs as VerifyArgs
+from dooservice_protocol import (
+    DomainRemoveArgs,
+    DomainRemoveReply,
+    DomainSetArgs,
+    DomainSetReply,
+    DomainVerifyArgs as VerifyArgs,
+    DomainVerifyReply,
+    ListedCustomDomain,
+)
 
 from ..context import JobContext
 
@@ -14,8 +22,8 @@ class DomainSet:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, DomainSetArgs)
         env = await ctx.sdk.domains.set_domain(UUID(args.environment_id), args.domain)
-        cd = env.config.custom_domain
-        return {"custom_domain": msgspec.to_builtins(cd) if cd else None}
+        listed = msgspec.convert(env.config.custom_domain, ListedCustomDomain | None, from_attributes=True)
+        return msgspec.to_builtins(DomainSetReply(listed))
 
 
 class DomainRemove:
@@ -26,7 +34,7 @@ class DomainRemove:
         await ctx.sdk.domains.remove_domain(environment_id)
         await ctx.progress("Applying routing changes", 60)
         await ctx.sdk.environments.update_routing(environment_id)
-        return {"removed": True}
+        return msgspec.to_builtins(DomainRemoveReply(removed=True))
 
 
 class DomainVerify:
@@ -48,4 +56,5 @@ class DomainVerify:
             await ctx.progress("Applying routing changes", 60)
             await ctx.sdk.environments.update_routing(env_id)
 
-        return {"verified": cd is not None, "custom_domain": msgspec.to_builtins(cd) if cd else None}
+        listed = msgspec.convert(cd, ListedCustomDomain | None, from_attributes=True)
+        return msgspec.to_builtins(DomainVerifyReply(verified=cd is not None, custom_domain=listed))

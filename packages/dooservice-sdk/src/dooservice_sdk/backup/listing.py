@@ -9,6 +9,7 @@ import msgspec
 
 from dooservice_db_agent import BackupRepository
 from dooservice_models import Backup
+from dooservice_protocol import BackupsReply, ListedBackup
 
 from .keeping import Keeping
 from .local_copies import LocalCopies
@@ -19,13 +20,19 @@ class BackupListing:
     def __init__(self, backups: BackupService) -> None:
         self.backups = backups
 
-    async def entries(self, environment_id: UUID) -> list[dict]:
+    async def reply(self, environment_id: UUID) -> BackupsReply:
         listed = await BackupRepository.list_for_environment(environment_id)
         reasons = Keeping.reasons(await self.backups.policy(environment_id), listed)
-        return [
-            {**msgspec.to_builtins(backup), "kept_as": reasons.get(backup.id, []), "on_server": self.on_server(backup)}
-            for backup in listed
-        ]
+        return BackupsReply(
+            [
+                msgspec.structs.replace(
+                    msgspec.convert(backup, ListedBackup, from_attributes=True),
+                    kept_as=reasons.get(backup.id, []),
+                    on_server=self.on_server(backup),
+                )
+                for backup in listed
+            ]
+        )
 
     def on_server(self, backup: Backup) -> bool:
         host_dir = self.backups.backups_dir(backup.project_name, backup.environment_name)
