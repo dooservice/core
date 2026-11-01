@@ -9,6 +9,7 @@ import uuid
 import pytest
 
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode, EnvironmentNotFoundError
+from dooservice_protocol import Failure, FailureCode
 from dooservice_sdk import DooServiceSDK
 from dooservice_sdk.config import Config
 from dooservice_sdk.jobs import dispatcher as dispatcher_module, recovery
@@ -29,13 +30,13 @@ def new_environment() -> Environment:
 class Reports:
     def __init__(self) -> None:
         self.completed: dict[str, dict] = {}
-        self.failed: dict[str, str] = {}
+        self.failed: dict[str, Failure] = {}
 
     async def on_completed(self, job_id: str, result: dict) -> None:
         self.completed[job_id] = result
 
-    async def on_failed(self, job_id: str, error: str) -> None:
-        self.failed[job_id] = error
+    async def on_failed(self, job_id: str, failure: Failure) -> None:
+        self.failed[job_id] = failure
 
 
 class Rollback:
@@ -89,7 +90,8 @@ async def test_a_cut_off_clone_is_rolled_back_and_failed(
     reports = Reports()
     await settled(journal, reports, rollback)
     assert rollback.undone == [(environment, [])]
-    assert "restarted" in reports.failed["job-1"]
+    assert reports.failed["job-1"].code == FailureCode.AGENT_RESTARTED
+    assert "restarted" in reports.failed["job-1"].detail
     assert journal.cut_off() == []
 
 
@@ -111,7 +113,7 @@ async def test_a_job_whose_report_fails_is_settled_on_the_next_start(tmp_path: P
     journal = JobJournal(tmp_path)
     journal.open("job-1", "env.deploy")
 
-    async def unreachable(job_id: str, error: str) -> None:
+    async def unreachable(job_id: str, failure: Failure) -> None:
         raise ConnectionError
 
     cut_off = recovery.CutOffJobs(rollback, journal)
