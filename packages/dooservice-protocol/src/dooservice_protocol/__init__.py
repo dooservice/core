@@ -11,6 +11,7 @@ from .constants import (
     ODOO_ZIP_SUFFIX,
     SUSPICIOUS_RATIO,
 )
+from .failures import Failure, FailureCode, ReportedError
 from .jobs import (
     BackupCreateArgs,
     BackupMultipartCompleteArgs,
@@ -99,6 +100,8 @@ __all__ = [
     "EnvRollbackArgs",
     "EnvStartArgs",
     "EnvStopArgs",
+    "Failure",
+    "FailureCode",
     "GitPullArgs",
     "GitdFreeSpaceArgs",
     "JobKind",
@@ -117,6 +120,7 @@ __all__ = [
     "QueryEnvironmentsArgs",
     "Removed",
     "RepoBranchesArgs",
+    "ReportedError",
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",
