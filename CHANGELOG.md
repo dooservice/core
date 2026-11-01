@@ -3,6 +3,19 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [Unreleased]
+
+### Added
+- **Failures the panel can word**: `dooservice_protocol.FailureCode` is the catalog of what a server reports a failed job or query with, `Failure` carries `code`, `params` and the English `detail`, and `ReportedError` is the base of an error that names its code. Every code has its text in dooservice/locales (`en/panel/errors.json`), and a test keeps it so.
+- `JobFailed` and `QueryResponse` carry `code` and `params` beside `error`, and `AgentError` exposes them. Both default to empty, so an orchestrator reading an older agent, and an older orchestrator reading a new one, keep working with `error` alone.
+- The SDK's own errors set their code and the values their sentence needs (`not_enough_disk` with `free_gb` and `needed_gb`, `console_limit_reached` with `limit`, …); git, model and Docker errors are named from one table (`jobs/constants.py`); an error nobody named travels with its detail only.
+- `repo.branches` answers `failure_code` beside `detail` when the repository cannot be read: `repository_needs_access`, `repository_access_refused`, `repository_not_found` or `git_failed`.
+
+### Changed
+- `AgentTransport.report_failed(job_id, failure)` takes a `Failure`, and `start`/`listen` take `describe`, which turns a refused query's error into one (`Failure.of` by default; the agent passes `JobFailures.of`). The dispatcher and the jobs cut off by a restart report a `Failure`; the latter with `agent_restarted`.
+- `dooservice-transport` depends on `dooservice-protocol`.
+- dooservice/locales with the texts of every failure code.
+
 ## [3.44.0] — 2026-10-31
 
 ### Security

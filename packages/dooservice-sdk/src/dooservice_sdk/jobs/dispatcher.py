@@ -4,12 +4,15 @@ from collections.abc import Awaitable, Callable
 import logging
 import time
 
+from dooservice_protocol import Failure
+
 from ..console import ConsoleManager
 from ..environments.rollback import EnvironmentRollback
 from ..sdk import DooServiceSDK
 from ..status import JobStatus
 from .context import JobContext
 from .errors import UnknownJobKindError
+from .failures import JobFailures
 from .journal import JobJournal
 from .recovery import CutOffJobs
 from .registry import JOBS
@@ -19,7 +22,7 @@ log = logging.getLogger(__name__)
 
 ReportProgressFn = Callable[[str, str, int], Awaitable[None]]
 ReportCompletedFn = Callable[[str, dict], Awaitable[None]]
-ReportFailedFn = Callable[[str, str], Awaitable[None]]
+ReportFailedFn = Callable[[str, Failure], Awaitable[None]]
 
 
 class WorkflowDispatcher:
@@ -66,7 +69,7 @@ class WorkflowDispatcher:
         handler_class = JOBS.get(kind)
         if handler_class is None:
             log.warning("No handler for job kind '%s'", kind)
-            await on_failed(job_id, f"No handler for '{kind}'")
+            await on_failed(job_id, JobFailures.of(UnknownJobKindError(kind)))
             return
 
         status = JobStatus(self.sdk.status, kind, args)
@@ -95,7 +98,7 @@ class WorkflowDispatcher:
             await on_completed(job_id, result)
         except Exception as error:
             log.error("Job failed: %s — %s", kind, error)
-            await on_failed(job_id, str(error))
+            await on_failed(job_id, JobFailures.of(error))
         finally:
             status.end()
             self.running.pop(job_id, None)

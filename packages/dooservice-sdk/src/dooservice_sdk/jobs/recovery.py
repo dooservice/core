@@ -18,7 +18,7 @@ from typing import Protocol
 
 from dooservice_db_agent import EnvironmentRepository
 from dooservice_models import Environment, EnvironmentNotFoundError
-from dooservice_protocol import AGENT_RESTARTED
+from dooservice_protocol import AGENT_RESTARTED, Failure, FailureCode
 
 from .journal import JobJournal, JournalEntry
 
@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 
 CompletedFn = Callable[[str, dict], Awaitable[None]]
-FailedFn = Callable[[str, str], Awaitable[None]]
+FailedFn = Callable[[str, Failure], Awaitable[None]]
 
 
 class Undoing(Protocol):
@@ -54,10 +54,11 @@ class CutOffJobs:
             result = {"environment_id": str(environment.id), "name": environment.name, "pending_submodules": []}
             await on_completed(entry.job_id, result)
             return
-        await on_failed(entry.job_id, await self.undo(entry, environment))
+        detail = await self.undo(entry, environment)
+        await on_failed(entry.job_id, Failure(detail=detail, code=FailureCode.AGENT_RESTARTED))
 
     async def undo(self, entry: JournalEntry, environment: Environment | None) -> str:
-        """Take away what the job was creating, and say so in its error."""
+        """Take away what the job was creating, and say so in its error's detail."""
         if environment is None:
             for leftover in entry.files:
                 Path(leftover).unlink(missing_ok=True)

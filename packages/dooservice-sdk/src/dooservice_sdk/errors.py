@@ -2,22 +2,33 @@
 
 from __future__ import annotations
 
+from dooservice_protocol import FailureCode, ReportedError
 
-class CoreError(Exception):
-    """Base class for all errors surfaced by the core layer."""
+
+class CoreError(ReportedError):
+    """Base class for all errors surfaced by the core layer.
+
+    The ones a person may read set a `FailureCode`, and pass in `params` what its sentence
+    needs; the message itself stays English, for logs.
+    """
 
 
 class NotEnoughDiskError(CoreError):
+    code = FailureCode.NOT_ENOUGH_DISK
+
     def __init__(self, free_gb: float, needed_gb: int) -> None:
         self.free_gb = free_gb
         self.needed_gb = needed_gb
         super().__init__(
             f"the server has {free_gb:.1f} GB of disk free and an Odoo image it does not have yet needs "
-            f"{needed_gb} GB: free some disk or enlarge it first"
+            f"{needed_gb} GB: free some disk or enlarge it first",
+            {"free_gb": f"{free_gb:.1f}", "needed_gb": needed_gb},
         )
 
 
 class DatabaseInitializationFailedError(CoreError):
+    code = FailureCode.DATABASE_INIT_FAILED
+
     def __init__(self, exit_code: int, output: str) -> None:
         self.exit_code = exit_code
         self.output = output
@@ -25,31 +36,43 @@ class DatabaseInitializationFailedError(CoreError):
 
 
 class BackupFailedError(CoreError):
+    code = FailureCode.BACKUP_FAILED
+
     def __init__(self, output: str) -> None:
         super().__init__(f"Backup failed: {output}")
 
 
 class RestoreFailedError(CoreError):
+    code = FailureCode.RESTORE_FAILED
+
     def __init__(self, output: str) -> None:
         super().__init__(f"Restore failed: {output}")
 
 
 class RollbackRefusedError(CoreError):
+    code = FailureCode.ROLLBACK_REFUSED
+
     def __init__(self, why: str) -> None:
         super().__init__(f"Rollback refused: {why}")
 
 
 class BackupNotFoundError(CoreError):
+    code = FailureCode.BACKUP_NOT_FOUND
+
     def __init__(self, backup_id) -> None:
         super().__init__(f"Backup {backup_id} not found")
 
 
 class CloneFailedError(CoreError):
+    code = FailureCode.CLONE_FAILED
+
     def __init__(self, step: str, output: str) -> None:
         super().__init__(f"Clone failed at {step}: {output}")
 
 
 class NeutralizeFailedError(CoreError):
+    code = FailureCode.NEUTRALIZE_FAILED
+
     def __init__(self, step: str, output: str) -> None:
         super().__init__(f"Neutralize failed at {step}: {output}")
 
@@ -59,27 +82,37 @@ class ConsoleError(CoreError):
 
 
 class ConsolesUnavailableError(ConsoleError):
+    code = FailureCode.CONSOLES_UNAVAILABLE
+
     def __init__(self) -> None:
         super().__init__("this agent is not serving consoles")
 
 
 class ConsoleLimitReachedError(ConsoleError):
+    code = FailureCode.CONSOLE_LIMIT_REACHED
+
     def __init__(self, limit: int) -> None:
-        super().__init__(f"this server already has {limit} consoles open")
+        super().__init__(f"this server already has {limit} consoles open", {"limit": limit})
 
 
 class EnvironmentNotRunningError(ConsoleError):
+    code = FailureCode.ENVIRONMENT_NOT_RUNNING
+
     def __init__(self, environment_id: str) -> None:
         super().__init__(f"environment {environment_id} is not running")
 
 
 class ConsoleNotAllowedError(ConsoleError):
+    code = FailureCode.CONSOLE_NOT_ALLOWED
+
     def __init__(self, reason: str) -> None:
         super().__init__(f"a console cannot be opened here: {reason}")
 
 
 class EnvironmentHeldError(ConsoleError):
     """A console is working on this environment's code, and deploys wait until it ends."""
+
+    code = FailureCode.ENVIRONMENT_HELD
 
     def __init__(self, environment_id: str) -> None:
         super().__init__(
@@ -88,18 +121,27 @@ class EnvironmentHeldError(ConsoleError):
 
 
 class EnvironmentBusyError(ConsoleError):
+    code = FailureCode.ENVIRONMENT_BUSY
+
     def __init__(self, environment_id: str) -> None:
         super().__init__(f"environment {environment_id} is being deployed; open the console when it finishes")
 
 
 class AiSessionBusyError(ConsoleError):
+    code = FailureCode.AI_SESSION_BUSY
+
     def __init__(self) -> None:
         super().__init__("another AI session is already working on this environment")
 
 
 class OperatorImageMissingError(ConsoleError):
+    code = FailureCode.CONSOLE_IMAGE_MISSING
+
     def __init__(self, odoo_version: str) -> None:
-        super().__init__(f"the console image for Odoo {odoo_version} is not on this server yet; try again shortly")
+        super().__init__(
+            f"the console image for Odoo {odoo_version} is not on this server yet; try again shortly",
+            {"odoo_version": odoo_version},
+        )
 
 
 class SdkNotOpenError(CoreError):
@@ -110,6 +152,8 @@ class SdkNotOpenError(CoreError):
 
 
 class RepositoryNotLinkedError(CoreError):
+    code = FailureCode.REPOSITORY_NOT_LINKED
+
     def __init__(self, project_name: str) -> None:
         super().__init__(f"project '{project_name}' has no repository linked, so there is nothing to clone")
 
@@ -150,26 +194,37 @@ class PlatformError(CoreError):
 
 
 class PlatformStepFailedError(PlatformError):
+    code = FailureCode.PLATFORM_STEP_FAILED
+
     def __init__(self, step: str, detail: str) -> None:
         self.step = step
-        super().__init__(f"{step} did not come up on its new image and was put back: {detail}")
+        super().__init__(f"{step} did not come up on its new image and was put back: {detail}", {"step": step})
 
 
 class PostgresMajorChangeError(PlatformError):
+    code = FailureCode.POSTGRES_MAJOR_CHANGE
+
     def __init__(self, running: str, pinned: str) -> None:
         self.step = "postgres"
-        super().__init__(f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration")
+        super().__init__(
+            f"the platform pins PostgreSQL {pinned} over data of {running}; that needs a guided migration",
+            {"running": running, "pinned": pinned},
+        )
 
 
 class UnknownTimezoneError(CoreError):
     """The update hours named a time zone this server's system does not know."""
 
+    code = FailureCode.UNKNOWN_TIMEZONE
+
     def __init__(self, timezone: str) -> None:
-        super().__init__(f"unknown time zone {timezone!r}")
+        super().__init__(f"unknown time zone {timezone!r}", {"timezone": timezone})
 
 
 class RemovalIncompleteError(CoreError):
     """Something was removed only in part: every step ran, and these are the ones that failed."""
+
+    code = FailureCode.REMOVAL_INCOMPLETE
 
     def __init__(self, subject: str, failures: list[str]) -> None:
         self.failures = failures
