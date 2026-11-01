@@ -61,7 +61,7 @@ class OrchestratorTransport:
         raw = await self.nc.request(Subjects.query_inbox_agent(agent_id), payload, timeout=timeout)
         response = msgspec.json.decode(raw.data, type=QueryResponse)
         if not response.ok:
-            raise AgentError(response.error or "unknown agent error")
+            raise AgentError(response.error or "unknown agent error", response.code, response.params)
         return response.data or {}
 
     async def dispatch_to_agent(self, agent_id: str, kind: str, args: dict) -> str:

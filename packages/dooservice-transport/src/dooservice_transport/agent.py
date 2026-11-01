@@ -12,6 +12,7 @@ from nats.aio.client import Client as NatsClient
 from nats.aio.msg import Msg
 import nats.js
 
+from dooservice_protocol import Failure
 from dooservice_transport.credentials import CredentialsFile
 from dooservice_transport.subjects import Subjects
 
@@ -36,6 +37,7 @@ log = logging.getLogger(__name__)
 
 AsyncJobHandler = Callable[[JobSubmit], Coroutine[Any, Any, None]]
 SyncQueryHandler = Callable[[str, dict], Awaitable[dict]]
+Describe = Callable[[BaseException], Failure]
 
 
 class AgentTransport:
@@ -101,10 +103,12 @@ class AgentTransport:
         if self.nc:
             await self.nc.drain()
 
-    async def start(self, async_handler: AsyncJobHandler, sync_handler: SyncQueryHandler) -> None:
+    async def start(
+        self, async_handler: AsyncJobHandler, sync_handler: SyncQueryHandler, describe: Describe = Failure.of
+    ) -> None:
         assert self.nc is not None
         assert self.js is not None
-        await self.listen(self.js, self.nc, async_handler, sync_handler)
+        await self.listen(self.js, self.nc, async_handler, sync_handler, describe)
 
     async def listen(
         self,
@@ -112,11 +116,13 @@ class AgentTransport:
         connection: Subscriber,
         async_handler: AsyncJobHandler,
         sync_handler: SyncQueryHandler,
+        describe: Describe = Failure.of,
     ) -> None:
         """Its own subjects and nothing else.
 
         There is no shared queue to pull from: every server belongs to one organization,
         and a region grant would let one customer's box take work addressed to another's.
+        A refused query is answered with what `describe` makes of its error.
         """
         pending_jobs: set[asyncio.Task] = set()
 
@@ -133,7 +139,9 @@ class AgentTransport:
                 data = await sync_handler(query.kind, query.args)
                 await msg.respond(msgspec.json.encode(QueryResponse(ok=True, data=data)))
             except Exception as error:
-                await msg.respond(msgspec.json.encode(QueryResponse(ok=False, error=str(error))))
+                failure = describe(error)
+                refused = QueryResponse(ok=False, error=failure.detail, code=failure.code, params=failure.params)
+                await msg.respond(msgspec.json.encode(refused))
 
         async def on_sync_query(msg: Msg) -> None:
             """Each query in its own task.
@@ -167,12 +175,10 @@ class AgentTransport:
             msgspec.json.encode(JobCompleted(job_id=job_id, result=result)),
         )
 
-    async def report_failed(self, job_id: str, error: str) -> None:
+    async def report_failed(self, job_id: str, failure: Failure) -> None:
         assert self.js is not None
-        await self.js.publish(
-            Subjects.job_failed(job_id, self.agent_id),
-            msgspec.json.encode(JobFailed(job_id=job_id, error=error)),
-        )
+        failed = JobFailed(job_id=job_id, error=failure.detail, code=failure.code, params=failure.params)
+        await self.js.publish(Subjects.job_failed(job_id, self.agent_id), msgspec.json.encode(failed))
 
     async def send_heartbeat(
         self,

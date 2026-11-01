@@ -2,7 +2,13 @@ from __future__ import annotations
 
 
 class AgentError(Exception):
-    pass
+    """An agent refused a query. `code` and `params` name the refusal for the panel, and are
+    empty when the agent is older than them."""
+
+    def __init__(self, detail: str, code: str = "", params: dict[str, str | int] | None = None) -> None:
+        super().__init__(detail)
+        self.code = code
+        self.params: dict[str, str | int] = params or {}
 
 
 class MissingCredentialsError(RuntimeError):

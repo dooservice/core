@@ -23,9 +23,14 @@ class QueryRequest(msgspec.Struct):
 
 
 class QueryResponse(msgspec.Struct):
+    """`code` and `params` name a refusal for the panel; both are empty from agents older
+    than them, which send `error` alone."""
+
     ok: bool
     data: dict | None = None
     error: str | None = None
+    code: str = ""
+    params: dict[str, str | int] = msgspec.field(default_factory=dict)
 
 
 class JobProgress(msgspec.Struct):
@@ -40,8 +45,13 @@ class JobCompleted(msgspec.Struct):
 
 
 class JobFailed(msgspec.Struct):
+    """`error` is the English detail every orchestrator reads; `code` and `params`, empty
+    from agents older than them, name the failure for the panel."""
+
     job_id: str
     error: str
+    code: str = ""
+    params: dict[str, str | int] = msgspec.field(default_factory=dict)
 
 
 class EnvironmentUsage(msgspec.Struct):
