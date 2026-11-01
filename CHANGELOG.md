@@ -3,7 +3,7 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [Unreleased]
+## [3.46.0] — 2026-11-01
 
 ### Added
 - **One vocabulary of states** in `dooservice_protocol.vocabulary`: `EnvironmentMode`, `EnvironmentState`, `LifecycleState`, `BackupState`, `BackupType`, `BackupSource`, `StorageType`, `DeploymentState`, `DomainState`, `JobState` and `JobResult` (the last token of a result's subject, with the `JobState` it moves a job to). Every value is the string already on the wire.
