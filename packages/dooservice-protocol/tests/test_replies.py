@@ -48,7 +48,7 @@ class TestRepliesOfOlderAgents:
     def test_a_deployment_leaves_its_configuration_behind(self) -> None:
         sent = {"deployments": [{"id": ENVIRONMENT_ID, "commit_before": "a1", "config_snapshot": {"x": "secret"}}]}
         deployment = msgspec.convert(sent, DeploymentsReply).deployments[0]
-        assert deployment.commit == "a1"
+        assert deployment.commit_sha == "a1"
         assert "secret" not in msgspec.json.encode(deployment).decode()
 
 

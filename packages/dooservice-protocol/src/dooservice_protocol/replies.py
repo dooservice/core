@@ -120,7 +120,7 @@ class ListedDeployment(msgspec.Struct):
     created_at: str = ""
 
     @property
-    def commit(self) -> str:
+    def commit_sha(self) -> str:
         """The commit it left the environment on, or the one it started from."""
         return self.commit_after or self.commit_before or ""
 
