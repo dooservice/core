@@ -26,9 +26,9 @@ from dooservice_models import (
     Environment,
     EnvironmentConfig,
     EnvironmentMode,
+    EnvironmentState,
     Project,
     ProxyConfig,
-    RuntimeState,
 )
 from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX, PLATFORM_MIN_FREE_DISK_GB
 from dooservice_sdk.environments.modules import ModuleScan
@@ -570,17 +570,17 @@ class EnvironmentService:
     async def update_routing(self, environment_id: UUID) -> Environment:
         environment = await EnvironmentRepository.get(environment_id)
         proxy_config = await ProxyConfigRepository.get_or_default()
-        await EnvironmentRepository.update_runtime_state(environment_id, RuntimeState.PROVISIONING)
+        await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.PROVISIONING)
         try:
             await self.docker.stop_container(environment.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
             await self.docker.remove_container(environment.container())
             environment = await self.create_container(environment, proxy_config)
             await self.start_container(environment)
             await EnvironmentRepository.update_container_id(environment.id, environment.container())
-            await EnvironmentRepository.update_runtime_state(environment_id, RuntimeState.RUNNING)
+            await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.RUNNING)
             return environment
         except Exception:
-            await EnvironmentRepository.update_runtime_state(environment_id, RuntimeState.FAILED)
+            await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.FAILED)
             raise
 
     async def get(self, environment_id: UUID) -> Environment:

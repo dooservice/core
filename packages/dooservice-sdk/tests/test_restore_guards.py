@@ -16,7 +16,7 @@ import pytest
 
 from dooservice_models import (
     Backup,
-    BackupStatus,
+    BackupState,
     BackupType,
     Environment,
     EnvironmentConfig,
@@ -68,10 +68,10 @@ class Restorer(BackupService):
         if self.safety_fails:
             raise BackupFailedError("the database would not dump")
         self.safety_taken += 1
-        return a_backup(BackupStatus.COMPLETED, "safety.zip")
+        return a_backup(BackupState.COMPLETED, "safety.zip")
 
 
-def a_backup(status: BackupStatus, filename: str, backup_type: BackupType = BackupType.FULL) -> Backup:
+def a_backup(status: BackupState, filename: str, backup_type: BackupType = BackupType.FULL) -> Backup:
     return Backup(
         id=uuid.uuid4(),
         environment_id=uuid.uuid4(),
@@ -108,7 +108,7 @@ async def test_a_backup_that_did_not_complete_is_refused(tmp_path: Path) -> None
     docker = FakeDocker()
 
     with pytest.raises(RestoreFailedError):
-        await Restorer(docker, tmp_path).restore(a_backup(BackupStatus.FAILED, "x.zip"), an_environment(), "shop")
+        await Restorer(docker, tmp_path).restore(a_backup(BackupState.FAILED, "x.zip"), an_environment(), "shop")
 
     assert docker.calls == []
 
@@ -117,7 +117,7 @@ async def test_another_projects_backup_is_refused(tmp_path: Path) -> None:
     docker = FakeDocker()
 
     with pytest.raises(RestoreFailedError):
-        await Restorer(docker, tmp_path).restore(a_backup(BackupStatus.COMPLETED, "x.zip"), an_environment(), "blog")
+        await Restorer(docker, tmp_path).restore(a_backup(BackupState.COMPLETED, "x.zip"), an_environment(), "blog")
 
     assert docker.calls == []
 
@@ -132,7 +132,7 @@ async def test_a_missing_or_damaged_file_is_refused_before_anything_stops(tmp_pa
 
     for name in ("missing.zip", "broken.zip", "empty.zip"):
         with pytest.raises(RestoreFailedError):
-            await restorer.restore(a_backup(BackupStatus.COMPLETED, name), an_environment(), "shop")
+            await restorer.restore(a_backup(BackupState.COMPLETED, name), an_environment(), "shop")
 
     assert docker.calls == []
     assert restorer.safety_taken == 0
@@ -144,7 +144,7 @@ async def test_no_safety_backup_no_restore(tmp_path: Path) -> None:
 
     with pytest.raises(BackupFailedError):
         await Restorer(docker, tmp_path, safety_fails=True).restore(
-            a_backup(BackupStatus.COMPLETED, "good.zip"), an_environment(), "shop"
+            a_backup(BackupState.COMPLETED, "good.zip"), an_environment(), "shop"
         )
 
     assert docker.calls == []
@@ -156,7 +156,7 @@ async def test_a_database_only_restore_puts_the_filestore_back(tmp_path: Path) -
     a_zip(tmp_path / "shop" / "shop" / "backups", "db.zip")
 
     safety = await restorer.restore(
-        a_backup(BackupStatus.COMPLETED, "db.zip", BackupType.DATABASE), an_environment(), "shop"
+        a_backup(BackupState.COMPLETED, "db.zip", BackupType.DATABASE), an_environment(), "shop"
     )
 
     assert safety is not None

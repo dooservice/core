@@ -2,17 +2,11 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
 import uuid
 
 import msgspec
 
-
-class DeploymentStatus(StrEnum):
-    SUCCESS = "success"
-    FAILED = "failed"
-    ROLLED_BACK = "rolled_back"
-    DROPPED = "dropped"
+from dooservice_protocol.vocabulary import DeploymentState
 
 
 class EnvironmentDeployment(msgspec.Struct):
@@ -25,5 +19,5 @@ class EnvironmentDeployment(msgspec.Struct):
     branch: str | None
     config_snapshot: dict
     backup_id: uuid.UUID | None
-    status: DeploymentStatus
+    status: DeploymentState
     created_at: str = ""

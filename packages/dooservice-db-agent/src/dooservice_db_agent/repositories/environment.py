@@ -10,8 +10,8 @@ from dooservice_models import (
     EnvironmentAlreadyExistsError,
     EnvironmentConfig,
     EnvironmentNotFoundError,
+    EnvironmentState,
     LifecycleState,
-    RuntimeState,
 )
 
 from ..models import EnvironmentModel
@@ -50,7 +50,7 @@ class EnvironmentRepository:
         await EnvironmentModel.from_struct(env).save()
 
     @staticmethod
-    async def update_runtime_state(environment_id: UUID, state: RuntimeState) -> None:
+    async def update_runtime_state(environment_id: UUID, state: EnvironmentState) -> None:
         if not await EnvironmentModel.exists(id=environment_id):
             raise EnvironmentNotFoundError(str(environment_id))
         await EnvironmentModel.filter(id=environment_id).update(

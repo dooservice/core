@@ -12,17 +12,17 @@ from tortoise.models import Model
 from dooservice_models import (
     Backup,
     BackupSource,
-    BackupStatus,
+    BackupState,
     BackupType,
-    DeploymentStatus,
+    DeploymentState,
     Environment,
     EnvironmentConfig,
     EnvironmentDeployment,
     EnvironmentMode,
+    EnvironmentState,
     LifecycleState,
     Project,
     ProxyConfig,
-    RuntimeState,
     StorageType,
 )
 
@@ -83,7 +83,7 @@ class EnvironmentModel(Model):
     has_repository = fields.BooleanField(default=False)
     branch = fields.CharField(max_length=255, null=True, default=None)
     commit = fields.CharField(max_length=64, null=True, default=None)
-    runtime_state = fields.CharEnumField(RuntimeState, max_length=32, default=RuntimeState.PROVISIONING)
+    runtime_state = fields.CharEnumField(EnvironmentState, max_length=32, default=EnvironmentState.PROVISIONING)
     lifecycle_state = fields.CharEnumField(LifecycleState, max_length=32, default=LifecycleState.ACTIVE)
     container_id = fields.CharField(max_length=128, null=True)
     config = fields.JSONField(default=dict)
@@ -162,7 +162,7 @@ class BackupModel(Model):
             filename=self.filename,
             size_bytes=self.size_bytes,
             description=self.description,
-            status=BackupStatus(self.status),
+            status=BackupState(self.status),
             source=BackupSource(self.source),
             created_at=self.created_at.isoformat() if self.created_at else "",
             sha256=self.sha256,
@@ -197,7 +197,7 @@ class EnvironmentDeploymentModel(Model):
             branch=self.branch,
             config_snapshot=self.config_snapshot,
             backup_id=self.backup_id,
-            status=DeploymentStatus(self.status),
+            status=DeploymentState(self.status),
             created_at=self.created_at.isoformat() if self.created_at else "",
         )
 

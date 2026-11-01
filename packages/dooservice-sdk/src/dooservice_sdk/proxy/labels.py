@@ -27,7 +27,7 @@ directory, so the routers ask for TLS and name no resolver at all.
 
 from __future__ import annotations
 
-from dooservice_models import CustomDomainStatus, Environment, EnvironmentMode
+from dooservice_models import DomainState, Environment, EnvironmentMode
 
 from ..status.constants import FAILURE_MIDDLEWARE
 from .constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, COMPRESSION_EXCLUDED_MIME
@@ -65,7 +65,7 @@ class OdooRoutingLabels:
             labels.update(self.domain_router(self.name, config.primary_domain, ACME_RESOLVER))
             labels.update(self.static_router(f"{self.name}-static", config.primary_domain, ACME_RESOLVER))
         custom = config.custom_domain
-        if custom is not None and custom.status == CustomDomainStatus.VERIFIED:
+        if custom is not None and custom.status == DomainState.VERIFIED:
             labels.update(self.domain_router(f"{self.name}-cd", custom.domain, ACME_HTTP_RESOLVER))
             labels.update(self.static_router(f"{self.name}-cd-static", custom.domain, ACME_HTTP_RESOLVER))
         return labels

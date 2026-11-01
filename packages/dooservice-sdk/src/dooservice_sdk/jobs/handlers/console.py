@@ -14,7 +14,7 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_models import Environment, EnvironmentMode, RuntimeState
+from dooservice_models import Environment, EnvironmentMode, EnvironmentState
 from dooservice_protocol import ConsoleAllowChangesArgs, ConsoleCloseArgs, ConsoleOpenArgs
 
 from ...code import CodePublisher, PublishInput, PublishResult
@@ -66,7 +66,7 @@ class ConsoleOpen:
             raise ConsoleNotAllowedError("a production environment opens only when the request says it means it")
         if production and args.tool.is_ai and not args.production_ai:
             raise ConsoleNotAllowedError("the AI tools are not allowed on this organization's production")
-        if environment.runtime_state != RuntimeState.RUNNING or not environment.container_id:
+        if environment.runtime_state != EnvironmentState.RUNNING or not environment.container_id:
             raise EnvironmentNotRunningError(args.environment_id)
 
         if not ctx.consoles.serves_operators:

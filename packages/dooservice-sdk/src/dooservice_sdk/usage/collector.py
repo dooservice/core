@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from dooservice_transport.protocol.messages import EnvironmentUsage
 
 from dooservice_db_agent.repositories import BackupRepository, EnvironmentRepository, FilestoreBlobRepository
-from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, RuntimeState, StorageType
+from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, EnvironmentState, StorageType
 from dooservice_models.constants import ODOO_DATA_DIR
 
 from .answers import OdooAnswers
@@ -110,7 +110,7 @@ class UsageCollector:
             runtime_state=str(environment.runtime_state),
             workers=(
                 environment.config.base_workers + environment.config.extra_workers
-                if environment.runtime_state is RuntimeState.RUNNING
+                if environment.runtime_state is EnvironmentState.RUNNING
                 else 0
             ),
             db_bytes=self.gauge.get(f"{key}:db"),

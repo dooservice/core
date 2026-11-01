@@ -4,7 +4,7 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_models import CustomDomainStatus
+from dooservice_models import DomainState
 from dooservice_protocol import DomainRemoveArgs, DomainSetArgs, DomainVerifyArgs as VerifyArgs
 
 from ..context import JobContext
@@ -37,13 +37,13 @@ class DomainVerify:
         env_before = await ctx.sdk.environments.get(env_id)
         was_verified = (
             env_before.config.custom_domain is not None
-            and env_before.config.custom_domain.status == CustomDomainStatus.VERIFIED
+            and env_before.config.custom_domain.status == DomainState.VERIFIED
         )
 
         env = await ctx.sdk.domains.verify_domain(env_id)
         cd = env.config.custom_domain
 
-        newly_verified = cd is not None and cd.status == CustomDomainStatus.VERIFIED and not was_verified
+        newly_verified = cd is not None and cd.status == DomainState.VERIFIED and not was_verified
         if newly_verified:
             await ctx.progress("Applying routing changes", 60)
             await ctx.sdk.environments.update_routing(env_id)

@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from dooservice_db_agent import BackupRepository
-from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, Environment, EnvironmentMode
+from dooservice_models import Backup, BackupSource, BackupState, BackupType, Environment, EnvironmentMode
 
 from .constants import REUSED_WITHIN
 from .service import BackupService
@@ -43,7 +43,7 @@ class PreDeployBackup:
     async def recent(environment: Environment) -> Backup | None:
         now = datetime.now(UTC)
         for backup in await BackupRepository.list_for_environment(environment.id):
-            finished = backup.status == BackupStatus.COMPLETED and backup.created_at
+            finished = backup.status == BackupState.COMPLETED and backup.created_at
             if finished and Timeline.age(backup, now) < REUSED_WITHIN:
                 return backup
         return None

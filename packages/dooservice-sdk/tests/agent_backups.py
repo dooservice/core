@@ -9,7 +9,7 @@ import uuid
 from dooservice_db_agent.repositories import BackupRepository
 from dooservice_models import (
     Backup,
-    BackupStatus,
+    BackupState,
     BackupType,
     Environment,
     EnvironmentConfig,
@@ -78,7 +78,7 @@ async def saved(environment: Environment, storage: StorageType, filename: str, *
         backup_type=BackupType.FULL,
         storage_type=storage,
         filename=filename,
-        status=BackupStatus.COMPLETED,
+        status=BackupState.COMPLETED,
         **fields,
     )
     await BackupRepository.save(backup)

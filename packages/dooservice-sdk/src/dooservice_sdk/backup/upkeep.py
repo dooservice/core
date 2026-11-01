@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from dooservice_db_agent import BackupRepository
-from dooservice_models import Backup, BackupSource, BackupStatus, Environment, EnvironmentMode, StorageType
+from dooservice_models import Backup, BackupSource, BackupState, Environment, EnvironmentMode, StorageType
 
 from .constants import UPLOAD_RETRY_WINDOW
 from .local_copies import LocalCopies
@@ -41,14 +41,14 @@ class BackupUpkeep:
             )
             if storage_type == StorageType.S3:
                 await BackupRepository.update_status(
-                    backup.id, BackupStatus.COMPLETED, filename=filename, storage_type=storage_type
+                    backup.id, BackupState.COMPLETED, filename=filename, storage_type=storage_type
                 )
                 sent += 1
         return sent
 
     @staticmethod
     def waiting(backup: Backup, environment: Environment, file_is_here: bool) -> bool:
-        if backup.status != BackupStatus.COMPLETED or backup.storage_type != StorageType.LOCAL or not file_is_here:
+        if backup.status != BackupState.COMPLETED or backup.storage_type != StorageType.LOCAL or not file_is_here:
             return False
         if Timeline.age(backup, datetime.now(UTC)) > UPLOAD_RETRY_WINDOW:
             return False

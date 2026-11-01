@@ -9,7 +9,7 @@ from dooservice_git.errors import UnreadableAddressError
 import msgspec
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
-from dooservice_models import DeploymentStatus, EnvironmentDeployment
+from dooservice_models import DeploymentState, EnvironmentDeployment
 from dooservice_protocol import (
     FailureCode,
     GitdFreeSpaceArgs,
@@ -149,7 +149,7 @@ class GitPull:
             branch=branch,
             config_snapshot=msgspec.to_builtins(env.config),
             backup_id=backup.id,
-            status=DeploymentStatus.SUCCESS,
+            status=DeploymentState.SUCCESS,
         )
         await DeploymentRepository.save(deployment)
 
@@ -171,7 +171,7 @@ class GitPull:
             await EnvironmentRepository.update_git(env_id, branch=branch, commit=new_commit)
             await DeploymentRepository.update_status(
                 deployment.id,
-                DeploymentStatus.SUCCESS,
+                DeploymentState.SUCCESS,
                 commit_after=new_commit,
             )
             await DeploymentRepository.drop_previous(env_id, revision)
@@ -185,5 +185,5 @@ class GitPull:
             }
 
         except Exception:
-            await DeploymentRepository.update_status(deployment.id, DeploymentStatus.FAILED)
+            await DeploymentRepository.update_status(deployment.id, DeploymentState.FAILED)
             raise

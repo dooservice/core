@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import UUID
 
-from dooservice_models import BackupStatus, BackupType, Environment
+from dooservice_models import BackupState, BackupType, Environment
 from dooservice_protocol import BackupOrigin
 
 from ..errors import CloneFailedError
@@ -28,7 +28,7 @@ class ClonedBackup:
         backup = await self.backups.get(UUID(backup_id))
         if backup.environment_id != source.id:
             raise CloneFailedError(STEP, "that backup is not of the environment being cloned")
-        if backup.status is not BackupStatus.COMPLETED:
+        if backup.status is not BackupState.COMPLETED:
             raise CloneFailedError(STEP, "only a completed backup can be cloned")
         if backup.backup_type is not BackupType.FULL:
             raise CloneFailedError(STEP, "a backup of the database only has no attachments; clone a full one")

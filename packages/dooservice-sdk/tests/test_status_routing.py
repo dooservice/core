@@ -7,19 +7,19 @@ import uuid
 
 from dooservice_models import (
     CustomDomain,
-    CustomDomainStatus,
+    DomainState,
     Environment,
     EnvironmentConfig,
     EnvironmentMode,
+    EnvironmentState,
     LifecycleState,
     ProxyConfig,
     ProxyTlsConfig,
-    RuntimeState,
 )
 from dooservice_sdk.status import EnvironmentAddresses, EnvironmentCase, StatusCase, StatusRouting
 
 
-def environment(runtime: RuntimeState, custom: CustomDomain | None = None) -> Environment:
+def environment(runtime: EnvironmentState, custom: CustomDomain | None = None) -> Environment:
     return Environment(
         id=uuid.uuid4(),
         name="erp",
@@ -32,24 +32,24 @@ def environment(runtime: RuntimeState, custom: CustomDomain | None = None) -> En
 
 class TestEnvironmentCase:
     def test_what_each_state_says(self) -> None:
-        assert EnvironmentCase.of(environment(RuntimeState.STOPPED), "") == StatusCase.STOPPED
-        assert EnvironmentCase.of(environment(RuntimeState.PROVISIONING), "") == StatusCase.CREATING
-        assert EnvironmentCase.of(environment(RuntimeState.RUNNING), "starting") == StatusCase.STARTING
-        assert EnvironmentCase.of(environment(RuntimeState.RUNNING), "unhealthy") == StatusCase.NOT_RESPONDING
-        assert EnvironmentCase.of(environment(RuntimeState.FAILED), "") == StatusCase.NOT_RESPONDING
+        assert EnvironmentCase.of(environment(EnvironmentState.STOPPED), "") == StatusCase.STOPPED
+        assert EnvironmentCase.of(environment(EnvironmentState.PROVISIONING), "") == StatusCase.CREATING
+        assert EnvironmentCase.of(environment(EnvironmentState.RUNNING), "starting") == StatusCase.STARTING
+        assert EnvironmentCase.of(environment(EnvironmentState.RUNNING), "unhealthy") == StatusCase.NOT_RESPONDING
+        assert EnvironmentCase.of(environment(EnvironmentState.FAILED), "") == StatusCase.NOT_RESPONDING
 
     def test_a_deleted_environment_has_no_page(self) -> None:
-        gone = environment(RuntimeState.STOPPED)
+        gone = environment(EnvironmentState.STOPPED)
         gone.lifecycle_state = LifecycleState.DELETED
         assert EnvironmentCase.of(gone, "") is None
 
 
 class TestAddresses:
     def test_a_custom_domain_waits_for_its_certificate_until_verified(self) -> None:
-        pending = environment(RuntimeState.RUNNING, CustomDomain("ERP.acme.pe"))
+        pending = environment(EnvironmentState.RUNNING, CustomDomain("ERP.acme.pe"))
         assert EnvironmentAddresses.of(pending) == ["erp.acme.dooservice.sh", "erp.acme.pe"]
         assert EnvironmentAddresses.verifying(pending) == "erp.acme.pe"
-        verified = environment(RuntimeState.RUNNING, CustomDomain("erp.acme.pe", CustomDomainStatus.VERIFIED))
+        verified = environment(EnvironmentState.RUNNING, CustomDomain("erp.acme.pe", DomainState.VERIFIED))
         assert EnvironmentAddresses.verifying(verified) == ""
 
 
