@@ -11,6 +11,7 @@ import msgspec
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
 from dooservice_models import DeploymentStatus, EnvironmentDeployment
 from dooservice_protocol import (
+    FailureCode,
     GitdFreeSpaceArgs,
     GitPullArgs,
     ProjectKeySetupArgs,
@@ -23,6 +24,7 @@ from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.pre_deploy import PreDeployBackup
+from ..constants import GIT_REFUSALS
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -93,7 +95,10 @@ class SubmoduleSync:
 
 
 class RepoBranches:
-    """The branches of a repository, asked of the repository from this server."""
+    """The branches of a repository, asked of the repository from this server.
+
+    When it cannot be read, `detail` is what git said and `failure_code` names why for the panel.
+    """
 
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, RepoBranchesArgs)
@@ -105,6 +110,7 @@ class RepoBranches:
             "commits": answer.commits,
             "readable": answer.access in ("ACCESS_PUBLIC", "ACCESS_REACHABLE"),
             "detail": failure.git_said if failure else "",
+            "failure_code": GIT_REFUSALS.get(failure.reason, FailureCode.GIT_FAILED) if failure else "",
         }
 
 
