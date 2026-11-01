@@ -1,7 +1,7 @@
 from tortoise import migrations
 from tortoise.migrations import operations as ops
 import functools
-from dooservice_models.environment import EnvironmentMode, LifecycleState, RuntimeState
+from dooservice_models.environment import EnvironmentMode, LifecycleState, EnvironmentState
 from json import dumps, loads
 from tortoise.fields.base import OnDelete
 from uuid import uuid4
@@ -75,7 +75,7 @@ class Migration(migrations.Migration):
                 ('has_repository', fields.BooleanField(default=False)),
                 ('branch', fields.CharField(null=True, max_length=255)),
                 ('commit', fields.CharField(null=True, max_length=64)),
-                ('runtime_state', fields.CharEnumField(default=RuntimeState.PROVISIONING, description='PROVISIONING: provisioning\nRUNNING: running\nSTOPPED: stopped\nFAILED: failed', enum_type=RuntimeState, max_length=32)),
+                ('runtime_state', fields.CharEnumField(default=EnvironmentState.PROVISIONING, description='PROVISIONING: provisioning\nRUNNING: running\nSTOPPED: stopped\nFAILED: failed', enum_type=EnvironmentState, max_length=32)),
                 ('lifecycle_state', fields.CharEnumField(default=LifecycleState.ACTIVE, description='ACTIVE: active\nARCHIVED: archived\nDELETED: deleted', enum_type=LifecycleState, max_length=32)),
                 ('container_id', fields.CharField(null=True, max_length=128)),
                 ('config', fields.JSONField(default=dict, encoder=functools.partial(dumps, separators=(',', ':')), decoder=loads)),

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from dooservice_models import DeploymentNotFoundError, DeploymentStatus, EnvironmentDeployment
+from dooservice_models import DeploymentNotFoundError, DeploymentState, EnvironmentDeployment
 
 from ..models import EnvironmentDeploymentModel
 
@@ -54,7 +54,7 @@ class DeploymentRepository:
     @staticmethod
     async def update_status(
         deployment_id: UUID,
-        status: DeploymentStatus,
+        status: DeploymentState,
         *,
         commit_after: str | None = None,
     ) -> None:
@@ -71,9 +71,9 @@ class DeploymentRepository:
                 environment_id=environment_id,
                 revision__lt=revision,
             )
-            .exclude(status=DeploymentStatus.DROPPED.value)
+            .exclude(status=DeploymentState.DROPPED.value)
             .update(
-                status=DeploymentStatus.DROPPED.value,
+                status=DeploymentState.DROPPED.value,
             )
         )
 
@@ -88,7 +88,7 @@ class DeploymentRepository:
         await EnvironmentDeploymentModel.filter(
             environment_id=environment_id,
             revision__gt=revision,
-        ).update(status=DeploymentStatus.DROPPED.value)
+        ).update(status=DeploymentState.DROPPED.value)
         return backup_ids
 
     @staticmethod

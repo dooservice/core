@@ -4,7 +4,14 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_protocol import ProjectCreateArgs, ProjectDeleteArgs, QueryBackupsArgs, QueryEnvironmentsArgs
+from dooservice_protocol import (
+    EnvironmentsReply,
+    ListedEnvironment,
+    ProjectCreateArgs,
+    ProjectDeleteArgs,
+    QueryBackupsArgs,
+    QueryEnvironmentsArgs,
+)
 
 from ...backup.listing import BackupListing
 from ...environments import RemovalSteps
@@ -59,10 +66,11 @@ class QueryEnvironments:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, QueryEnvironmentsArgs)
         environments = await ctx.sdk.environments.list(args.project_name)
-        return {"environments": [msgspec.to_builtins(env) for env in environments]}
+        listed = [msgspec.convert(env, ListedEnvironment, from_attributes=True) for env in environments]
+        return msgspec.to_builtins(EnvironmentsReply(listed))
 
 
 class QueryBackups:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, QueryBackupsArgs)
-        return {"backups": await BackupListing(ctx.sdk.backups).entries(UUID(args.environment_id))}
+        return msgspec.to_builtins(await BackupListing(ctx.sdk.backups).reply(UUID(args.environment_id)))

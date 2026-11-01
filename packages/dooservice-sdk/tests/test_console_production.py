@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from dooservice_models import EnvironmentMode, RuntimeState
+from dooservice_models import EnvironmentMode, EnvironmentState
 from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
 from dooservice_sdk.console import ConsoleSession
 from dooservice_sdk.console.control import ControlAction, ControlServer
@@ -27,7 +27,7 @@ from .test_console_session import FakeBus, FakeTarget, an_environment, open_cont
 
 
 async def test_the_ai_on_production_needs_the_organization_to_allow_it(tmp_path: Path) -> None:
-    context = open_context(an_environment(EnvironmentMode.PRODUCTION, RuntimeState.RUNNING), tmp_path)
+    context = open_context(an_environment(EnvironmentMode.PRODUCTION, EnvironmentState.RUNNING), tmp_path)
     context.args.update(production=True, tool="claude")
 
     with pytest.raises(ConsoleNotAllowedError, match="AI tools"):

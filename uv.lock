@@ -254,7 +254,7 @@ wheels = [
 
 [[package]]
 name = "dooservice-core-workspace"
-version = "3.44.0"
+version = "3.45.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -375,11 +375,15 @@ name = "dooservice-models"
 version = "0.1.0"
 source = { editable = "packages/dooservice-models" }
 dependencies = [
+    { name = "dooservice-protocol" },
     { name = "msgspec" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "msgspec", specifier = ">=0.21" }]
+requires-dist = [
+    { name = "dooservice-protocol", editable = "packages/dooservice-protocol" },
+    { name = "msgspec", specifier = ">=0.21" },
+]
 
 [[package]]
 name = "dooservice-protocol"

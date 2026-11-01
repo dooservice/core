@@ -4,7 +4,7 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_protocol import EnvLogsArgs
+from dooservice_protocol import EnvLogsArgs, LogsReply
 
 from ..context import JobContext
 
@@ -14,6 +14,6 @@ class EnvLogs:
         args = msgspec.convert(ctx.args, EnvLogsArgs)
         env = await ctx.sdk.environments.get(UUID(args.environment_id))
         if not env.container_id:
-            return {"logs": "", "lines": 0}
+            return msgspec.to_builtins(LogsReply())
         output = await ctx.sdk.docker.read_logs(env.container_id, tail=args.tail)
-        return {"logs": output, "lines": output.count("\n")}
+        return msgspec.to_builtins(LogsReply(logs=output, lines=output.count("\n")))

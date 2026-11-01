@@ -4,7 +4,7 @@ from uuid import UUID
 
 from tortoise.functions import Sum
 
-from dooservice_models import Backup, BackupStatus, StorageType
+from dooservice_models import Backup, BackupState, StorageType
 
 from ..models import BackupModel
 
@@ -30,7 +30,7 @@ class BackupRepository:
     @staticmethod
     async def update_status(
         backup_id: UUID,
-        status: BackupStatus,
+        status: BackupState,
         *,
         filename: str | None = None,
         size_bytes: int | None = None,
@@ -63,7 +63,7 @@ class BackupRepository:
         """How many records of this environment describe a backup with no file left."""
         return await BackupModel.filter(
             environment_id=environment_id,
-            status__in=[BackupStatus.DROPPED.value, BackupStatus.FAILED.value],
+            status__in=[BackupState.DROPPED.value, BackupState.FAILED.value],
         ).count()
 
     @staticmethod
@@ -75,17 +75,17 @@ class BackupRepository:
         """
         return await BackupModel.filter(
             environment_id=environment_id,
-            status__in=[BackupStatus.DROPPED.value, BackupStatus.FAILED.value],
+            status__in=[BackupState.DROPPED.value, BackupState.FAILED.value],
         ).delete()
 
     @staticmethod
     async def mark_dropped(backup_id: UUID) -> None:
-        await BackupModel.filter(id=backup_id).update(status=BackupStatus.DROPPED.value)
+        await BackupModel.filter(id=backup_id).update(status=BackupState.DROPPED.value)
 
     @staticmethod
     async def get_latest_finished() -> Backup | None:
         """The newest backup that ended, well or not: one still running has not failed."""
-        finished = (BackupStatus.COMPLETED.value, BackupStatus.FAILED.value)
+        finished = (BackupState.COMPLETED.value, BackupState.FAILED.value)
         row = await BackupModel.filter(status__in=finished).order_by("-created_at").first()
         return row.to_struct() if row else None
 
@@ -103,7 +103,7 @@ class BackupRepository:
         are three.
         """
         rows = (
-            await BackupModel.filter(environment_id=environment_id, status=BackupStatus.COMPLETED.value)
+            await BackupModel.filter(environment_id=environment_id, status=BackupState.COMPLETED.value)
             .group_by("storage_type")
             .annotate(total=Sum("size_bytes"))
             .values("storage_type", "total")

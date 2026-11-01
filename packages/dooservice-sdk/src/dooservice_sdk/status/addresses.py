@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dooservice_models import CustomDomainStatus, Environment, LifecycleState, RuntimeState
+from dooservice_models import DomainState, Environment, EnvironmentState, LifecycleState
 
 from .constants import StatusCase
 
@@ -20,7 +20,7 @@ class EnvironmentAddresses:
     def verifying(environment: Environment) -> str:
         """The custom domain not routed yet: its certificate waits for it to be verified."""
         custom = environment.config.custom_domain
-        if custom is None or custom.status == CustomDomainStatus.VERIFIED:
+        if custom is None or custom.status == DomainState.VERIFIED:
             return ""
         return custom.domain.lower()
 
@@ -35,11 +35,11 @@ class EnvironmentCase:
         if environment.lifecycle_state != LifecycleState.ACTIVE:
             return None
         match environment.runtime_state:
-            case RuntimeState.STOPPED:
+            case EnvironmentState.STOPPED:
                 return StatusCase.STOPPED
-            case RuntimeState.PROVISIONING:
+            case EnvironmentState.PROVISIONING:
                 return StatusCase.CREATING
-            case RuntimeState.RUNNING if health == "starting":
+            case EnvironmentState.RUNNING if health == "starting":
                 return StatusCase.STARTING
             case _:
                 return StatusCase.NOT_RESPONDING

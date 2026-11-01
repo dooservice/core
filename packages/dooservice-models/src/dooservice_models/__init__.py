@@ -1,6 +1,6 @@
 """DooService domain models."""
 
-from .backup import Backup, BackupSource, BackupStatus, BackupType, StorageType
+from .backup import Backup, BackupSource, BackupState, BackupType, StorageType
 from .constants import (
     BRIDGE_BOOT_TIMEOUT_SECONDS,
     BRIDGE_CALL_TIMEOUT_SECONDS,
@@ -79,7 +79,7 @@ from .container import (
     HealthStatus,
     RestartPolicy,
 )
-from .deployment import DeploymentStatus, EnvironmentDeployment
+from .deployment import DeploymentState, EnvironmentDeployment
 from .dns import (
     OVH,
     AnyDnsProvider,
@@ -95,14 +95,14 @@ from .dns import (
     Namecheap,
     Route53,
 )
-from .domain import CustomDomain, CustomDomainStatus
+from .domain import CustomDomain, DomainState
 from .environment import (
     Environment,
     EnvironmentConfig,
     EnvironmentId,
     EnvironmentMode,
+    EnvironmentState,
     LifecycleState,
-    RuntimeState,
 )
 from .errors import (
     ConflictError,
@@ -122,6 +122,11 @@ from .errors import (
 )
 from .project import Project, ProjectId
 from .proxy import ProxyConfig, ProxyStatus, ProxyTlsConfig, TlsMode
+
+RuntimeState = EnvironmentState
+BackupStatus = BackupState
+DeploymentStatus = DeploymentState
+CustomDomainStatus = DomainState
 
 __all__ = [
     "BRIDGE_BOOT_TIMEOUT_SECONDS",
@@ -194,6 +199,7 @@ __all__ = [
     "AnyDnsProvider",
     "Backup",
     "BackupSource",
+    "BackupState",
     "BackupStatus",
     "BackupType",
     "CloudflareGlobalKey",
@@ -207,9 +213,11 @@ __all__ = [
     "CustomDomainNotFoundError",
     "CustomDomainStatus",
     "DeploymentNotFoundError",
+    "DeploymentState",
     "DeploymentStatus",
     "DigitalOcean",
     "DnsProvider",
+    "DomainState",
     "DomainVerificationResult",
     "Environment",
     "EnvironmentAlreadyExistsError",
@@ -218,6 +226,7 @@ __all__ = [
     "EnvironmentId",
     "EnvironmentMode",
     "EnvironmentNotFoundError",
+    "EnvironmentState",
     "EnvironmentWithoutContainerError",
     "ExecResult",
     "ExecStatus",

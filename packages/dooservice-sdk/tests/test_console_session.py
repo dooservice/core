@@ -18,7 +18,7 @@ from nats.aio.msg import Msg
 import pytest
 
 from dooservice_docker.stream import ExecStream
-from dooservice_models import Environment, EnvironmentMode, ExecStatus, RuntimeState
+from dooservice_models import Environment, EnvironmentMode, EnvironmentState, ExecStatus
 from dooservice_protocol import ConsoleEvent, ConsoleEventType, ConsoleOpenArgs
 from dooservice_sdk import DooServiceSDK
 from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
@@ -339,21 +339,21 @@ def open_context(environment: Environment, tmp_path: Path) -> JobContext:
     return JobContext(args=args, sdk=ServerWith(environment, tmp_path), progress=nothing, consoles=consoles)
 
 
-def an_environment(mode: EnvironmentMode, state: RuntimeState) -> Environment:
+def an_environment(mode: EnvironmentMode, state: EnvironmentState) -> Environment:
     return Environment(
         id=uuid.uuid4(), name="shop", project_id=uuid.uuid4(), mode=mode, runtime_state=state, container_id="odoo_1"
     )
 
 
 async def test_production_is_refused_by_the_agent_too(tmp_path: Path) -> None:
-    environment = an_environment(EnvironmentMode.PRODUCTION, RuntimeState.RUNNING)
+    environment = an_environment(EnvironmentMode.PRODUCTION, EnvironmentState.RUNNING)
 
     with pytest.raises(ConsoleNotAllowedError):
         await ConsoleOpen().run(open_context(environment, tmp_path))
 
 
 async def test_a_stopped_environment_cannot_be_opened(tmp_path: Path) -> None:
-    environment = an_environment(EnvironmentMode.DEVELOPMENT, RuntimeState.STOPPED)
+    environment = an_environment(EnvironmentMode.DEVELOPMENT, EnvironmentState.STOPPED)
 
     with pytest.raises(EnvironmentNotRunningError):
         await ConsoleOpen().run(open_context(environment, tmp_path))

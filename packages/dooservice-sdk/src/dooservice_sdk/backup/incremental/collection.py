@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 import logging
 
 from dooservice_db_agent import FilestoreBlobRepository
-from dooservice_models import Backup, BackupStatus
+from dooservice_models import Backup, BackupState
 
 from ..orchestrated import OrchestratorStorage
 from ..timeline import Timeline
@@ -29,7 +29,7 @@ class BlobCollection:
 
     @staticmethod
     def cutoff(backups: list[Backup], now: datetime) -> datetime:
-        kept = [Timeline.taken_at(backup) for backup in backups if backup.status == BackupStatus.COMPLETED]
+        kept = [Timeline.taken_at(backup) for backup in backups if backup.status == BackupState.COMPLETED]
         return min([*kept, now - UNUSED_KEPT])
 
     async def collect(self, place: BackupPlace, backups: list[Backup]) -> int:

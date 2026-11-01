@@ -13,7 +13,7 @@ import pytest
 
 from dooservice_db_agent.db import AgentDatabase
 from dooservice_db_agent.repositories import BackupRepository
-from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, StorageType
+from dooservice_models import Backup, BackupSource, BackupState, BackupType, StorageType
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ async def db():
     await AgentDatabase.close_db()
 
 
-def a_backup(environment_id: uuid.UUID, status: BackupStatus) -> Backup:
+def a_backup(environment_id: uuid.UUID, status: BackupState) -> Backup:
     return Backup(
         id=uuid.uuid4(),
         environment_id=environment_id,
@@ -40,7 +40,7 @@ def a_backup(environment_id: uuid.UUID, status: BackupStatus) -> Backup:
 
 async def test_only_records_without_a_file_are_forgotten(db) -> None:
     environment = uuid.uuid4()
-    for status in (BackupStatus.COMPLETED, BackupStatus.DROPPED, BackupStatus.DROPPED, BackupStatus.FAILED):
+    for status in (BackupState.COMPLETED, BackupState.DROPPED, BackupState.DROPPED, BackupState.FAILED):
         await BackupRepository.save(a_backup(environment, status))
 
     assert await BackupRepository.finished(environment) == 3
@@ -49,13 +49,13 @@ async def test_only_records_without_a_file_are_forgotten(db) -> None:
 
     left = await BackupRepository.list_for_environment(environment)
     assert forgotten == 3
-    assert [backup.status for backup in left] == [BackupStatus.COMPLETED], "the one that exists stays"
+    assert [backup.status for backup in left] == [BackupState.COMPLETED], "the one that exists stays"
 
 
 async def test_another_environments_history_is_left_alone(db) -> None:
     mine, theirs = uuid.uuid4(), uuid.uuid4()
-    await BackupRepository.save(a_backup(mine, BackupStatus.DROPPED))
-    await BackupRepository.save(a_backup(theirs, BackupStatus.DROPPED))
+    await BackupRepository.save(a_backup(mine, BackupState.DROPPED))
+    await BackupRepository.save(a_backup(theirs, BackupState.DROPPED))
 
     await BackupRepository.forget_finished(mine)
 
@@ -64,6 +64,6 @@ async def test_another_environments_history_is_left_alone(db) -> None:
 
 async def test_a_backup_being_written_is_not_history(db) -> None:
     environment = uuid.uuid4()
-    await BackupRepository.save(a_backup(environment, BackupStatus.IN_PROGRESS))
+    await BackupRepository.save(a_backup(environment, BackupState.IN_PROGRESS))
 
     assert await BackupRepository.forget_finished(environment) == 0

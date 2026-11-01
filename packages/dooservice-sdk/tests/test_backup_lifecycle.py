@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from dooservice_db_agent.models import BackupModel
-from dooservice_models import BackupSource, BackupStatus, EnvironmentMode, StorageType
+from dooservice_models import BackupSource, BackupState, EnvironmentMode, StorageType
 from dooservice_sdk.backup.upkeep import BackupUpkeep
 
 from .agent_backups import FakeStorage, backups_folder, saved, service, shop, stored
@@ -18,10 +18,10 @@ async def test_a_retired_backup_stays_on_file_when_its_copies_could_not_go(db, t
     backup = await saved(environment, StorageType.S3, "org/shop/shop/2026-10/a.zip")
 
     assert await service(tmp_path, FakeStorage(forgets=False)).drop(backup, "shop") is False
-    assert (await stored(backup.id)).status == BackupStatus.COMPLETED
+    assert (await stored(backup.id)).status == BackupState.COMPLETED
 
     assert await service(tmp_path, FakeStorage()).drop(backup, "shop") is True
-    assert (await stored(backup.id)).status == BackupStatus.DROPPED
+    assert (await stored(backup.id)).status == BackupState.DROPPED
 
 
 async def test_an_upload_that_failed_is_sent_again_within_the_day(db, tmp_path: Path) -> None:

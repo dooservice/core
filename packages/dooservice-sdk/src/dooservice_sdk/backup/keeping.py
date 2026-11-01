@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 import uuid
 
-from dooservice_models import Backup, BackupSource, BackupStatus
+from dooservice_models import Backup, BackupSource, BackupState
 
 from .retention import Retention
 from .suspicion import Suspicion
@@ -21,7 +21,7 @@ from .windows import Windows
 class Keeping:
     @staticmethod
     def reasons(policy: Retention, backups: Iterable[Backup]) -> dict[uuid.UUID, list[str]]:
-        alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
+        alive = [backup for backup in backups if backup.status == BackupState.COMPLETED]
         doubtful = Suspicion.among(alive)
         good = [backup for backup in alive if backup.id not in doubtful]
         found: dict[uuid.UUID, list[str]] = {backup.id: [] for backup in alive}

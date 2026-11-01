@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from dooservice_models import BackupSource, BackupStatus
+from dooservice_models import BackupSource, BackupState
 
 from .retention_cases import NOW, a_backup, development, nightly, production
 
@@ -50,8 +50,8 @@ def test_an_environment_with_three_backups_loses_none() -> None:
 
 
 def test_backups_already_retired_or_running_are_left_alone() -> None:
-    retired = a_backup(NOW - timedelta(days=40), status=BackupStatus.DROPPED)
-    running = a_backup(NOW, status=BackupStatus.IN_PROGRESS)
+    retired = a_backup(NOW - timedelta(days=40), status=BackupState.DROPPED)
+    running = a_backup(NOW, status=BackupState.IN_PROGRESS)
 
     going = {backup.id for backup in production().retirable([*nightly(30), retired, running])}
 

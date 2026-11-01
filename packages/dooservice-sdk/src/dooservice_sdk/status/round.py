@@ -8,7 +8,7 @@ import logging
 
 from dooservice_db_agent import EnvironmentRepository
 from dooservice_docker import DockerClient
-from dooservice_models import Environment, RuntimeState
+from dooservice_models import Environment, EnvironmentState
 
 from .addresses import EnvironmentAddresses, EnvironmentCase
 from .board import StatusBoard, StatusCard
@@ -41,7 +41,7 @@ class StatusRound:
         return cards
 
     async def health_of(self, environment: Environment) -> str:
-        if environment.runtime_state != RuntimeState.RUNNING or not environment.container_id:
+        if environment.runtime_state != EnvironmentState.RUNNING or not environment.container_id:
             return ""
         return await self.docker.health_of(environment.container_id)
 

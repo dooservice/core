@@ -6,7 +6,7 @@ from uuid import UUID
 
 import msgspec
 
-from dooservice_models import Backup, BackupSource, BackupStatus
+from dooservice_models import Backup, BackupSource, BackupState
 from dooservice_protocol import BackupVerifyArgs
 
 from ...backup.suspicion import Suspicion
@@ -36,7 +36,7 @@ class BackupVerify:
     def chosen(backups: list[Backup], backup_id: str) -> Backup | None:
         if backup_id:
             return next((backup for backup in backups if str(backup.id) == backup_id), None)
-        completed = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
+        completed = [backup for backup in backups if backup.status == BackupState.COMPLETED]
         doubtful = Suspicion.among(completed)
         candidates = [b for b in completed if b.source != BackupSource.PRE_DEPLOY and b.id not in doubtful]
         return max(candidates, key=lambda backup: backup.created_at, default=None)

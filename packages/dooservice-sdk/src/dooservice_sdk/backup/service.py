@@ -22,9 +22,9 @@ from dooservice_models import (
     ODOO_DATA_DIR,
     Backup,
     BackupSource,
-    BackupStatus,
+    BackupState,
     BackupType,
-    DeploymentStatus,
+    DeploymentState,
     Environment,
     EnvironmentMode,
     StorageType,
@@ -105,7 +105,7 @@ class BackupService:
             filename=filename,
             size_bytes=0,
             description=description,
-            status=BackupStatus.IN_PROGRESS,
+            status=BackupState.IN_PROGRESS,
             source=source,
         )
         await BackupRepository.save(backup)
@@ -125,7 +125,7 @@ class BackupService:
 
             await BackupRepository.update_status(
                 backup.id,
-                BackupStatus.COMPLETED,
+                BackupState.COMPLETED,
                 filename=stored_filename,
                 size_bytes=size,
                 storage_type=storage_type,
@@ -133,13 +133,13 @@ class BackupService:
             )
             backup.filename = stored_filename
             backup.storage_type = storage_type
-            backup.status = BackupStatus.COMPLETED
+            backup.status = BackupState.COMPLETED
         except Exception as exc:
             work = WorkFiles.of(host_dir, filename)
             work.odoo_zip.unlink(missing_ok=True)
             work.archive.unlink(missing_ok=True)
-            await BackupRepository.update_status(backup.id, BackupStatus.FAILED)
-            backup.status = BackupStatus.FAILED
+            await BackupRepository.update_status(backup.id, BackupState.FAILED)
+            backup.status = BackupState.FAILED
             if not isinstance(exc, BackupFailedError):
                 raise BackupFailedError(str(exc)) from exc
             raise
@@ -262,7 +262,7 @@ class BackupService:
 
         `origin` is where the file comes from, as `fetch` takes it.
         """
-        if backup.status is not BackupStatus.COMPLETED:
+        if backup.status is not BackupState.COMPLETED:
             raise RestoreFailedError("only a completed backup can be restored")
         if backup.project_name != project_name:
             raise RestoreFailedError("that backup belongs to another project")
@@ -402,7 +402,7 @@ class BackupService:
         if not await self.remove_file(backup, project_name):
             log.warning("Backup %s kept: its stored copies could not be removed yet", backup.id)
             return False
-        await BackupRepository.update_status(backup.id, BackupStatus.DROPPED)
+        await BackupRepository.update_status(backup.id, BackupState.DROPPED)
         return True
 
     async def delete(self, backup: Backup, project_name: str) -> None:
@@ -448,7 +448,7 @@ class BackupService:
             failed_deploys=frozenset(
                 deployment.backup_id
                 for deployment in deployments
-                if deployment.status == DeploymentStatus.FAILED and deployment.backup_id is not None
+                if deployment.status == DeploymentState.FAILED and deployment.backup_id is not None
             ),
         )
 
@@ -496,7 +496,7 @@ class BackupService:
             filename=object_key,
             size_bytes=file_size,
             description=description,
-            status=BackupStatus.COMPLETED,
+            status=BackupState.COMPLETED,
         )
         await BackupRepository.save(backup)
         return backup

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from enum import StrEnum
 import uuid
 
 import msgspec
+
+from dooservice_protocol.vocabulary import EnvironmentMode, EnvironmentState, LifecycleState
 
 from .constants import DOOSERVICE_NETWORK_NAME, PGDOG_CONTAINER_NAME, PGDOG_PORT
 from .domain import CustomDomain
@@ -14,24 +15,6 @@ from .errors import EnvironmentWithoutContainerError
 from .project import ProjectId
 
 EnvironmentId = uuid.UUID
-
-
-class LifecycleState(StrEnum):
-    ACTIVE = "active"
-    ARCHIVED = "archived"
-    DELETED = "deleted"
-
-
-class RuntimeState(StrEnum):
-    PROVISIONING = "provisioning"
-    RUNNING = "running"
-    STOPPED = "stopped"
-    FAILED = "failed"
-
-
-class EnvironmentMode(StrEnum):
-    PRODUCTION = "production"
-    DEVELOPMENT = "development"
 
 
 class EnvironmentConfig(msgspec.Struct):
@@ -67,7 +50,7 @@ class Environment(msgspec.Struct):
     branch: str | None = None
     commit: str | None = None
 
-    runtime_state: RuntimeState = RuntimeState.PROVISIONING
+    runtime_state: EnvironmentState = EnvironmentState.PROVISIONING
     lifecycle_state: LifecycleState = LifecycleState.ACTIVE
 
     odoo_version: str = ""
@@ -88,23 +71,23 @@ class Environment(msgspec.Struct):
             raise EnvironmentWithoutContainerError(self.name)
         return self.container_id
 
-    def transition(self, runtime: RuntimeState) -> None:
+    def transition(self, runtime: EnvironmentState) -> None:
         self.runtime_state = runtime
         self.touch()
 
     def provision(self) -> None:
-        self.transition(RuntimeState.PROVISIONING)
+        self.transition(EnvironmentState.PROVISIONING)
 
     def start(self) -> None:
-        self.transition(RuntimeState.RUNNING)
+        self.transition(EnvironmentState.RUNNING)
 
     def stop(self) -> None:
-        self.transition(RuntimeState.STOPPED)
+        self.transition(EnvironmentState.STOPPED)
 
     def fail(self) -> None:
-        self.transition(RuntimeState.FAILED)
+        self.transition(EnvironmentState.FAILED)
 
     def archive(self) -> None:
-        self.transition(RuntimeState.STOPPED)
+        self.transition(EnvironmentState.STOPPED)
         self.lifecycle_state = LifecycleState.ARCHIVED
         self.container_id = None

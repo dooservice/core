@@ -8,13 +8,13 @@ from dooservice_db_agent import BackupRepository, DeploymentRepository, Environm
 from dooservice_models import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
     Backup,
-    BackupStatus,
-    DeploymentStatus,
+    BackupState,
+    DeploymentState,
     EnvironmentConfig,
     EnvironmentDeployment,
-    RuntimeState,
+    EnvironmentState,
 )
-from dooservice_protocol import EnvRollbackArgs, QueryDeploymentsArgs
+from dooservice_protocol import DeploymentsReply, EnvRollbackArgs, ListedDeployment, QueryDeploymentsArgs
 from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
@@ -44,7 +44,7 @@ class EnvRollback:
         deployment = await DeploymentRepository.get_revision(env_id, args.revision)
         backup = await self.backup_of(deployment)
 
-        await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.PROVISIONING)
+        await EnvironmentRepository.update_runtime_state(env_id, EnvironmentState.PROVISIONING)
         try:
             if backup is not None:
                 await ctx.progress("Restoring database", 10)
@@ -81,7 +81,7 @@ class EnvRollback:
             await ctx.progress("Starting container", 85)
             await ctx.sdk.environments.start_container(env)
 
-            await DeploymentRepository.update_status(deployment.id, DeploymentStatus.ROLLED_BACK)
+            await DeploymentRepository.update_status(deployment.id, DeploymentState.ROLLED_BACK)
             dropped_backup_ids = await DeploymentRepository.drop_after_revision(env_id, args.revision)
             project = await ctx.sdk.projects.get_by_id(env.project_id)
             for backup_id in dropped_backup_ids:
@@ -93,20 +93,20 @@ class EnvRollback:
                 # being counted, because usage only adds up what is still completed.
                 await ctx.sdk.backups.drop(backup, project.name)
 
-            await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.RUNNING)
+            await EnvironmentRepository.update_runtime_state(env_id, EnvironmentState.RUNNING)
             return {"revision": args.revision, "commit": deployment.commit_before}
         except Exception:
-            await EnvironmentRepository.update_runtime_state(env_id, RuntimeState.FAILED)
+            await EnvironmentRepository.update_runtime_state(env_id, EnvironmentState.FAILED)
             raise
 
     @staticmethod
     async def backup_of(deployment: EnvironmentDeployment) -> Backup | None:
-        if deployment.status not in (DeploymentStatus.SUCCESS, DeploymentStatus.ROLLED_BACK):
+        if deployment.status not in (DeploymentState.SUCCESS, DeploymentState.ROLLED_BACK):
             raise RollbackRefusedError("only a revision that deployed can be gone back to")
         if deployment.backup_id is None:
             return None
         backup = await BackupRepository.get(deployment.backup_id)
-        if backup is None or backup.status is not BackupStatus.COMPLETED:
+        if backup is None or backup.status is not BackupState.COMPLETED:
             raise RollbackRefusedError("the backup taken before that revision is gone")
         return backup
 
@@ -115,4 +115,5 @@ class QueryDeployments:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, QueryDeploymentsArgs)
         deployments = await DeploymentRepository.list_for_environment(UUID(args.environment_id))
-        return {"deployments": [msgspec.to_builtins(dep) for dep in deployments]}
+        listed = [msgspec.convert(dep, ListedDeployment, from_attributes=True) for dep in deployments]
+        return msgspec.to_builtins(DeploymentsReply(listed))

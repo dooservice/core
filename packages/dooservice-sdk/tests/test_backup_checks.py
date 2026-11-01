@@ -13,7 +13,7 @@ from dooservice_models import (
     POSTGRES_SUPERUSER,
     Backup,
     BackupSource,
-    BackupStatus,
+    BackupState,
     BackupType,
     Environment,
     EnvironmentConfig,
@@ -147,7 +147,7 @@ async def test_a_deploy_right_after_a_backup_uses_that_backup(db, tmp_path: Path
         backup_type=BackupType.FULL,
         storage_type=StorageType.S3,
         filename="a.zip",
-        status=BackupStatus.COMPLETED,
+        status=BackupState.COMPLETED,
         source=BackupSource.MANUAL,
     )
     await BackupRepository.save(manual)

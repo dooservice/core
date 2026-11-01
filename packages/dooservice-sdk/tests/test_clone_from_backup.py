@@ -13,7 +13,7 @@ import pytest
 from dooservice_models import (
     Backup,
     BackupSource,
-    BackupStatus,
+    BackupState,
     BackupType,
     Environment,
     EnvironmentConfig,
@@ -46,7 +46,7 @@ def backup(**fields: object) -> Backup:
         backup_type=BackupType.FULL,
         storage_type=StorageType.S3,
         filename="b.zip",
-        status=BackupStatus.COMPLETED,
+        status=BackupState.COMPLETED,
         source=BackupSource.SCHEDULED,
     )
     return msgspec.structs.replace(taken, **fields)
@@ -89,7 +89,7 @@ async def test_a_full_backup_of_the_source_is_taken(tmp_path: Path) -> None:
     ("chosen", "reason"),
     [
         (backup(environment_id=uuid.uuid4()), "not of the environment"),
-        (backup(status=BackupStatus.FAILED), "only a completed backup"),
+        (backup(status=BackupState.FAILED), "only a completed backup"),
         (backup(backup_type=BackupType.DATABASE), "no attachments"),
     ],
 )

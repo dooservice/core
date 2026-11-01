@@ -18,7 +18,7 @@ from dooservice_models import (
     CustomDomain,
     CustomDomainAlreadyExistsError,
     CustomDomainNotFoundError,
-    CustomDomainStatus,
+    DomainState,
     Environment,
 )
 
@@ -33,7 +33,7 @@ class DomainService:
             raise CustomDomainAlreadyExistsError(environment.config.custom_domain.domain)
         environment.config.custom_domain = CustomDomain(
             domain=normalized,
-            status=CustomDomainStatus.PENDING,
+            status=DomainState.PENDING,
             expected_target=environment.config.primary_domain,
         )
         await EnvironmentRepository.update_config(environment.id, environment.config)
@@ -59,11 +59,11 @@ class DomainService:
         entry.last_checked_at = now
         entry.updated_at = now
         if result.verified:
-            entry.status = CustomDomainStatus.VERIFIED
+            entry.status = DomainState.VERIFIED
             entry.verification_error = None
             entry.verified_at = now
         else:
-            entry.status = CustomDomainStatus.FAILED
+            entry.status = DomainState.FAILED
             entry.verification_error = result.reason
         await EnvironmentRepository.update_config(environment.id, environment.config)
         return environment

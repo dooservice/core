@@ -27,7 +27,7 @@ from dooservice_models import (
     PRE_DEPLOY_BACKUPS_KEPT,
     Backup,
     BackupSource,
-    BackupStatus,
+    BackupState,
 )
 
 from .constants import (
@@ -59,7 +59,7 @@ class Retention:
     failed_deploys: frozenset[uuid.UUID] = field(default_factory=frozenset)
 
     def survivors(self, backups: Iterable[Backup]) -> set[uuid.UUID]:
-        alive = [backup for backup in backups if backup.status == BackupStatus.COMPLETED]
+        alive = [backup for backup in backups if backup.status == BackupState.COMPLETED]
         doubtful = Suspicion.among(alive)
         good = [backup for backup in alive if backup.id not in doubtful]
         keep = Windows.of([backup for backup in good if backup.source == BackupSource.SCHEDULED])
@@ -74,7 +74,7 @@ class Retention:
         """The completed backups the policy lets go, newest first."""
         listed = list(backups)
         keep = self.survivors(listed)
-        going = [b for b in listed if b.status == BackupStatus.COMPLETED and b.id not in keep]
+        going = [b for b in listed if b.status == BackupState.COMPLETED and b.id not in keep]
         return sorted(going, key=Timeline.taken_at, reverse=True)
 
     @property

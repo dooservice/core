@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 import uuid
 
-from dooservice_models import Backup, BackupSource, BackupStatus, BackupType, StorageType
+from dooservice_models import Backup, BackupSource, BackupState, BackupType, StorageType
 from dooservice_sdk.backup.retention import Retention
 
 NOW = datetime(2026, 8, 26, 3, 0, tzinfo=UTC)
@@ -15,7 +15,7 @@ HUNDRED_MB = 100 * 1024 * 1024
 def a_backup(
     when: datetime,
     source: BackupSource = BackupSource.SCHEDULED,
-    status: BackupStatus = BackupStatus.COMPLETED,
+    status: BackupState = BackupState.COMPLETED,
     size: int = HUNDRED_MB,
     kind: BackupType = BackupType.FULL,
 ) -> Backup:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from docker.errors import DockerException
 
 from dooservice_docker.errors import DockerError
-from dooservice_models import EnvironmentMode, RuntimeState
+from dooservice_models import EnvironmentMode, EnvironmentState
 
 from .constants import FAILED_FROM_STATUS, FAILING_AFTER_PROBES, PROBE_COMMAND
 
@@ -40,7 +40,7 @@ class OdooAnswers:
     async def health(self, environment: Environment) -> str:
         if (
             environment.mode != EnvironmentMode.PRODUCTION
-            or environment.runtime_state != RuntimeState.RUNNING
+            or environment.runtime_state != EnvironmentState.RUNNING
             or not environment.container_id
         ):
             return ""

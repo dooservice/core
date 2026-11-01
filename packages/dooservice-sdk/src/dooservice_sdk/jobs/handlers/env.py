@@ -6,7 +6,7 @@ from uuid import UUID
 import msgspec
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyConfigRepository
-from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, BackupType, Environment, EnvironmentMode, RuntimeState
+from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, BackupType, Environment, EnvironmentMode, EnvironmentState
 from dooservice_protocol import (
     EnvCloneArgs,
     EnvDeleteArgs,
@@ -179,11 +179,11 @@ class EnvRebuild:
 
         env = await EnvironmentRepository.get(env_id)
         project = await ProjectRepository.get_by_id(env.project_id)
-        await EnvironmentRepository.update_runtime_state(env.id, RuntimeState.PROVISIONING)
+        await EnvironmentRepository.update_runtime_state(env.id, EnvironmentState.PROVISIONING)
         try:
             return await self.rebuild(ctx, env, project)
         except Exception:
-            await EnvironmentRepository.update_runtime_state(env.id, RuntimeState.FAILED)
+            await EnvironmentRepository.update_runtime_state(env.id, EnvironmentState.FAILED)
             raise
 
     async def rebuild(self, ctx: JobContext, env: Environment, project) -> dict:
