@@ -7,6 +7,8 @@ inboxes are plain subjects each agent owns.
 
 from __future__ import annotations
 
+from dooservice_protocol import JobResult
+
 
 class Subjects:
     """The NATS subjects between the orchestrator and its agents."""
@@ -21,15 +23,15 @@ class Subjects:
 
     @staticmethod
     def job_progress(job_id: str, agent_id: str) -> str:
-        return f"results.{job_id}.{agent_id}.progress"
+        return f"results.{job_id}.{agent_id}.{JobResult.PROGRESS}"
 
     @staticmethod
     def job_completed(job_id: str, agent_id: str) -> str:
-        return f"results.{job_id}.{agent_id}.completed"
+        return f"results.{job_id}.{agent_id}.{JobResult.COMPLETED}"
 
     @staticmethod
     def job_failed(job_id: str, agent_id: str) -> str:
-        return f"results.{job_id}.{agent_id}.failed"
+        return f"results.{job_id}.{agent_id}.{JobResult.FAILED}"
 
     @staticmethod
     def agent_results(agent_id: str) -> str:
