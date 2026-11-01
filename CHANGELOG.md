@@ -3,6 +3,17 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [Unreleased]
+
+### Added
+- **One vocabulary of states** in `dooservice_protocol.vocabulary`: `EnvironmentMode`, `EnvironmentState`, `LifecycleState`, `BackupState`, `BackupType`, `BackupSource`, `StorageType`, `DeploymentState`, `DomainState`, `JobState` and `JobResult` (the last token of a result's subject, with the `JobState` it moves a job to). Every value is the string already on the wire.
+- **Typed replies** in `dooservice_protocol.replies` for what the orchestrator relays: `EnvironmentsReply`, `BackupsReply`, `DeploymentsReply`, `LogsReply`, `DomainSetReply`, `DomainRemoveReply`, `DomainVerifyReply`. They ignore unknown fields and default missing ones, so replies of every agent in the fleet decode into them.
+
+### Changed
+- `dooservice_models` takes its enums from the protocol and depends on `dooservice-protocol`; `RuntimeState`, `BackupStatus`, `DeploymentStatus` and `CustomDomainStatus` stay as aliases of `EnvironmentState`, `BackupState`, `DeploymentState` and `DomainState` for code not yet moved.
+- The SDK's `query.environments`, `query.backups`, `query.deployments`, `env.logs` and `domain.*` handlers answer with those replies. The fields the orchestrator reads are unchanged; the environment listing no longer carries the database and admin passwords or the container id, and a deployment no longer carries its configuration snapshot. `BackupListing.entries` is now `BackupListing.reply`.
+- `Subjects` builds result subjects from `JobResult`.
+
 ## [3.45.0] — 2026-11-01
 
 ### Added
