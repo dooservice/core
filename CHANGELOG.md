@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.47.0] — 2026-11-09
+
+### Added
+- **`query.odoo`**: one ORM operation in a running environment's Odoo, for AI agents reaching Dooservice through MCP. `OdooQueryArgs` names the operation (`OdooOperation`: `models`, `fields`, `search_read`, `call`) and its values; `OdooReply` carries the answer. The agent announces `AgentCapability.ODOO_QUERY` (`odoo/query`).
+- `dooservice_sdk.odoo`: `OdooShell` runs `odoo shell` in the environment's own container as the admin user, with one fixed program per operation and the request in an environment variable, so nothing asked becomes Python source. Every operation but a committed `call` is rolled back; a `call` on production is refused before Odoo starts. One shell at a time per environment, cut off after three minutes, at most 500 records and 900 KB per answer.
+- Failure codes `odoo_query_failed`, `odoo_answer_too_large` and `production_read_only`, with their texts in dooservice/locales.
+
 ## [3.46.0] — 2026-11-01
 
 ### Added
