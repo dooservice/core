@@ -241,3 +241,24 @@ class CredentialsNotForThisKeyError(CoreError):
 class NoCredentialsSentError(CoreError):
     def __init__(self) -> None:
         super().__init__("no NATS credentials in the request: neither a JWT nor a credentials document")
+
+
+class OdooQueryFailedError(CoreError):
+    code = FailureCode.ODOO_QUERY_FAILED
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"Odoo refused the operation: {reason}", {"reason": reason})
+
+
+class OdooAnswerTooLargeError(CoreError):
+    code = FailureCode.ODOO_ANSWER_TOO_LARGE
+
+    def __init__(self, size: int) -> None:
+        super().__init__(f"Odoo answered {size} bytes; ask for fewer records or fields")
+
+
+class ProductionReadOnlyError(CoreError):
+    code = FailureCode.PRODUCTION_READ_ONLY
+
+    def __init__(self) -> None:
+        super().__init__("production is only read here; change it from the panel")

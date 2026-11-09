@@ -28,6 +28,7 @@ from .handlers.git import (
 )
 from .handlers.health import QueryDatabaseHealth
 from .handlers.logs import EnvLogs
+from .handlers.odoo import QueryOdoo
 from .handlers.platform import AgentSettings, EnvRenewImage
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
@@ -50,6 +51,7 @@ JOBS: dict[str, type] = {
     "env.renew_image": EnvRenewImage,
     "agent.settings": AgentSettings,
     "env.logs": EnvLogs,
+    "query.odoo": QueryOdoo,
     "project_key.setup": ProjectKeySetup,
     "submodule_key.setup": SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,
