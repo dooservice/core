@@ -131,6 +131,12 @@ class DeploymentsReply(msgspec.Struct):
     deployments: list[ListedDeployment] = msgspec.field(default_factory=list)
 
 
+class OdooReply(msgspec.Struct):
+    """`query.odoo`: what the operation answered, as JSON."""
+
+    answer: dict = msgspec.field(default_factory=dict)
+
+
 class LogsReply(msgspec.Struct):
     """`env.logs`."""
 

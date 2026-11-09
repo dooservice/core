@@ -41,6 +41,7 @@ class JobKind(StrEnum):
     QUERY_DEPLOYMENTS = "query.deployments"
     QUERY_DB_HEALTH = "query.db_health"
     ENV_LOGS = "env.logs"
+    QUERY_ODOO = "query.odoo"
     DOMAIN_SET = "domain.set"
     DOMAIN_REMOVE = "domain.remove"
     DOMAIN_VERIFY = "domain.verify"
@@ -237,6 +238,39 @@ class DomainVerifyArgs(msgspec.Struct):
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
+
+
+class OdooOperation(StrEnum):
+    """What an agent of AI may ask of an environment's Odoo through the ORM. Every operation
+    but `call` only reads, and is rolled back whatever it did."""
+
+    MODELS = "models"
+    FIELDS = "fields"
+    SEARCH_READ = "search_read"
+    CALL = "call"
+
+
+class OdooQueryArgs(msgspec.Struct, kw_only=True):
+    """One ORM operation in an environment's Odoo, as its admin user.
+
+    `call` runs `method` on `ids` of `model` (the model itself when `ids` is empty) and is
+    committed only with `commit`, which a production environment always refuses.
+    """
+
+    environment_id: str
+    operation: OdooOperation
+    model: str = ""
+    search: str = ""
+    domain: list = msgspec.field(default_factory=list)
+    fields: list[str] = msgspec.field(default_factory=list)
+    limit: int = 80
+    offset: int = 0
+    order: str = ""
+    ids: list[int] = msgspec.field(default_factory=list)
+    method: str = ""
+    args: list = msgspec.field(default_factory=list)
+    kwargs: dict = msgspec.field(default_factory=dict)
+    commit: bool = False
 
 
 class NatsCredentialsSetArgs(msgspec.Struct):

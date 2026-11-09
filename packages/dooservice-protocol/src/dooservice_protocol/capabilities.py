@@ -42,6 +42,8 @@ class AgentCapability(StrEnum):
     APPLY_SHARED = "platform/apply-shared"
     #: It takes away what no environment owns any more when the orchestrator asks it to.
     COLLECTOR = "collector/1"
+    #: An environment's Odoo answers ORM operations asked through `query.odoo`.
+    ODOO_QUERY = "odoo/query"
     #: Its connection to NATS is encrypted: it reached the bus over TLS, through the proxy.
     NATS_TLS = "nats/tls"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a

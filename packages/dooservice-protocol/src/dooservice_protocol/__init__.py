@@ -39,6 +39,8 @@ from .jobs import (
     JobKind,
     MultipartPart,
     NatsCredentialsSetArgs,
+    OdooOperation,
+    OdooQueryArgs,
     ProjectCreateArgs,
     ProjectDeleteArgs,
     ProjectKeySetupArgs,
@@ -69,6 +71,7 @@ from .replies import (
     ListedEnvironment,
     ListedEnvironmentConfig,
     LogsReply,
+    OdooReply,
 )
 from .storage import BackupExportArgs, VaultCopy
 from .vocabulary import (
@@ -157,6 +160,9 @@ __all__ = [
     "LogsReply",
     "MultipartPart",
     "NatsCredentialsSetArgs",
+    "OdooOperation",
+    "OdooQueryArgs",
+    "OdooReply",
     "ProjectCreateArgs",
     "ProjectDeleteArgs",
     "ProjectKeySetupArgs",
