@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.48.0] — 2026-11-10
+
+### Added
+- **AI agents' workspaces** (`workspace.open`, `.files`, `.read`, `.write`, `.diff`, `.publish`, `.remove`, with `WorkspaceArgs` and `WorkspaceReply`; capability `workspaces/1`). gitd makes a workspace of a development environment's repository apart from it, under `projects/<project>/workspaces/<id>`, on a branch of its own `dooservice/agent-<id>` made at the environment's branch (gitd 0.15's `new_branch`).
+- `dooservice_sdk.workspaces`: `WorkspaceFiles` reads and writes only inside the workspace, never through `..`, `.git`, a symbolic link or into a submodule, files up to 256 KiB; `WorkspaceCommit` commits everything with git on the host, hooks off and no configuration but the repository's, the person as author and Dooservice as committer; `AgentWorkspaces.publish` checks the pull request's rules, commits, and publishes the branch with a pull request into the environment's branch, as a console's publish does.
+- `Git.open_workspace`, `workspace_diff`, `publish_workspace`, `remove_workspace`; `Layout.workspace_dir`; gitd's `DiffRequest`, `DiffResponse` and `PrepareRequest.new_branch`.
+- Failure codes `workspace_not_found`, `workspace_path_refused`, `workspace_file_too_large`, `workspace_nothing_to_publish`, with their texts.
+
 ## [3.47.0] — 2026-11-09
 
 ### Added
