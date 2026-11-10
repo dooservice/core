@@ -33,6 +33,15 @@ from .handlers.platform import AgentSettings, EnvRenewImage
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
 from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
+from .handlers.workspace import (
+    WorkspaceDiff,
+    WorkspaceListFiles,
+    WorkspaceOpen,
+    WorkspacePublish,
+    WorkspaceRead,
+    WorkspaceRemove,
+    WorkspaceWrite,
+)
 
 JOBS: dict[str, type] = {
     "project.create": ProjectCreate,
@@ -52,6 +61,13 @@ JOBS: dict[str, type] = {
     "agent.settings": AgentSettings,
     "env.logs": EnvLogs,
     "query.odoo": QueryOdoo,
+    "workspace.open": WorkspaceOpen,
+    "workspace.files": WorkspaceListFiles,
+    "workspace.read": WorkspaceRead,
+    "workspace.write": WorkspaceWrite,
+    "workspace.diff": WorkspaceDiff,
+    "workspace.publish": WorkspacePublish,
+    "workspace.remove": WorkspaceRemove,
     "project_key.setup": ProjectKeySetup,
     "submodule_key.setup": SubmoduleKeySetup,
     "submodule_key.delete": SubmoduleKeyDelete,

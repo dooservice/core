@@ -262,3 +262,38 @@ class ProductionReadOnlyError(CoreError):
 
     def __init__(self) -> None:
         super().__init__("production is only read here; change it from the panel")
+
+
+class WorkspaceNotFoundError(CoreError):
+    code = FailureCode.WORKSPACE_NOT_FOUND
+
+    def __init__(self, workspace_id: str) -> None:
+        super().__init__(f"workspace {workspace_id} is not on this server; open it again")
+
+
+class WorkspacePathRefusedError(CoreError):
+    code = FailureCode.WORKSPACE_PATH_REFUSED
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(f"{path!r} refused: {reason}", {"path": path, "reason": reason})
+
+
+class WorkspaceFileTooLargeError(CoreError):
+    code = FailureCode.WORKSPACE_FILE_TOO_LARGE
+
+    def __init__(self, path: str, limit: int) -> None:
+        super().__init__(f"{path!r} is larger than {limit} bytes", {"path": path, "limit": limit})
+
+
+class WorkspaceNothingToPublishError(CoreError):
+    code = FailureCode.WORKSPACE_NOTHING_TO_PUBLISH
+
+    def __init__(self) -> None:
+        super().__init__("nothing in the workspace changed since it was opened")
+
+
+class WorkspaceGitFailedError(CoreError):
+    code = FailureCode.GIT_FAILED
+
+    def __init__(self, said: str) -> None:
+        super().__init__(f"git in the workspace failed: {said}")
