@@ -56,6 +56,7 @@ from .jobs import (
     SubmoduleSyncArgs,
     TunnelConnectArgs,
     WorkersUpdateArgs,
+    WorkspaceArgs,
 )
 from .platform import AgentSettingsArgs, EnvRenewImageArgs
 from .replies import (
@@ -72,6 +73,7 @@ from .replies import (
     ListedEnvironmentConfig,
     LogsReply,
     OdooReply,
+    WorkspaceReply,
 )
 from .storage import BackupExportArgs, VaultCopy
 from .vocabulary import (
@@ -183,4 +185,6 @@ __all__ = [
     "TunnelConnectArgs",
     "VaultCopy",
     "WorkersUpdateArgs",
+    "WorkspaceArgs",
+    "WorkspaceReply",
 ]

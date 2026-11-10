@@ -44,6 +44,8 @@ class AgentCapability(StrEnum):
     COLLECTOR = "collector/1"
     #: An environment's Odoo answers ORM operations asked through `query.odoo`.
     ODOO_QUERY = "odoo/query"
+    #: AI agents work on a project's code in a workspace of their own, through `workspace.*`.
+    WORKSPACES = "workspaces/1"
     #: Its connection to NATS is encrypted: it reached the bus over TLS, through the proxy.
     NATS_TLS = "nats/tls"
     #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a

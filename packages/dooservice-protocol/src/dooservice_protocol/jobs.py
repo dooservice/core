@@ -42,6 +42,13 @@ class JobKind(StrEnum):
     QUERY_DB_HEALTH = "query.db_health"
     ENV_LOGS = "env.logs"
     QUERY_ODOO = "query.odoo"
+    WORKSPACE_OPEN = "workspace.open"
+    WORKSPACE_FILES = "workspace.files"
+    WORKSPACE_READ = "workspace.read"
+    WORKSPACE_WRITE = "workspace.write"
+    WORKSPACE_DIFF = "workspace.diff"
+    WORKSPACE_PUBLISH = "workspace.publish"
+    WORKSPACE_REMOVE = "workspace.remove"
     DOMAIN_SET = "domain.set"
     DOMAIN_REMOVE = "domain.remove"
     DOMAIN_VERIFY = "domain.verify"
@@ -238,6 +245,31 @@ class DomainVerifyArgs(msgspec.Struct):
 class EnvLogsArgs(msgspec.Struct):
     environment_id: str
     tail: int = 200
+
+
+class WorkspaceArgs(msgspec.Struct, kw_only=True):
+    """An AI agent's workspace of a development environment's repository, apart from it.
+
+    `workspace.open` makes it at the environment's branch; `files`, `read`, `write` (or
+    `delete`) and `diff` work in it; `workspace.publish` commits everything as `author_*`
+    and pushes it to a branch of its own with a pull request into the environment's branch,
+    with `sealed_token`; `workspace.remove` takes it away.
+    """
+
+    environment_id: str
+    workspace_id: str
+    path: str = ""
+    content: str = ""
+    delete: bool = False
+    message: str = ""
+    title: str = ""
+    body: str = ""
+    author_name: str = ""
+    author_email: str = ""
+    requested_by: str = ""
+    language: str = ""
+    sealed_token: str = ""
+    token_repos: list[str] = msgspec.field(default_factory=list)
 
 
 class OdooOperation(StrEnum):
