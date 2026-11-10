@@ -17,8 +17,8 @@ from typing import ClassVar
 
 from ..errors import GitdUnavailableError, GitError
 from ..gitd import GitdClient
-from ..gitd.answers import InfoResponse, ProbeResponse, PublishResponse, RetireResponse
-from ..gitd.requests import InfoRequest, PullRequestOptions, RetireRequest
+from ..gitd.answers import DiffResponse, InfoResponse, ProbeResponse, PublishResponse, RetireResponse, WorkspaceResult
+from ..gitd.requests import DiffRequest, InfoRequest, PathRequest, PullRequestOptions, RetireRequest
 from .keys import Keys
 from .layout import Layout
 from .through_gitd.credentials import GitdCredentials, Reading
@@ -80,6 +80,37 @@ class Git:
         return await self.workspaces.publish(
             self.where.addons_dir(project_name, env_name), branch, GitdCredentials.token_only(token), pull_request
         )
+
+    async def open_workspace(
+        self, project_name: str, workspace_id: str, url: str, branch: str, new_branch: str, reading: Reading
+    ) -> WorkspaceResult:
+        """A workspace of the project's repository, apart from every environment, on a branch
+        of its own made at `branch` (gitd 0.15)."""
+        await self.ready()
+        path = self.where.workspace_dir(project_name, workspace_id)
+        credentials = self.credentials.of_project(project_name, reading)
+        return await self.workspaces.prepare(
+            url, path, branch, True, credentials, full_history=True, new_branch=new_branch
+        )
+
+    async def workspace_diff(self, path: Path, max_bytes: int) -> DiffResponse:
+        await self.ready()
+        return await self.client.call(
+            "WorkspaceService/Diff", DiffRequest(path=str(path), max_bytes=max_bytes), DiffResponse
+        )
+
+    async def publish_workspace(
+        self, path: Path, branch: str, token: str, pull_request: PullRequestOptions
+    ) -> PublishResponse:
+        """Push what was committed in a workspace to `branch` and open its pull requests, with
+        the same rules as an environment's copy."""
+        await self.ready()
+        await PublishingRules(self.client).apply()
+        return await self.workspaces.publish(path, branch, GitdCredentials.token_only(token), pull_request)
+
+    async def remove_workspace(self, path: Path) -> None:
+        await self.ready()
+        await self.client.call("WorkspaceService/Remove", PathRequest(path=str(path)), dict)
 
     async def branches(self, project_name: str, url: str, reading: Reading) -> ProbeResponse:
         """The branches of one repository, read with what a checkout of this project would use."""

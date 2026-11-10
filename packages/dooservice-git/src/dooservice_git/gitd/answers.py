@@ -91,6 +91,12 @@ class PublishResponse(Message):
     submodule_pull_requests: list[SubmodulePullRequest] = msgspec.field(default_factory=list)
 
 
+class DiffResponse(Message):
+    base: str = ""
+    diff: str = ""
+    truncated: bool = False
+
+
 class ProbeResponse(Message):
     access: str = ""
     branches: list[str] = msgspec.field(default_factory=list)

@@ -32,6 +32,11 @@ class Layout:
         """
         return self.env_dir(project_name, env_name) / "addons"
 
+    def workspace_dir(self, project_name: str, workspace_id: str) -> Path:
+        """Where an AI agent works on a project's code, apart from every environment: gitd
+        makes it, and only the agent writes in it."""
+        return self.projects_dir / project_name / "workspaces" / workspace_id
+
     @property
     def pools_dir(self) -> Path:
         """Where gitd keeps one copy of each repository, beside the projects directory.

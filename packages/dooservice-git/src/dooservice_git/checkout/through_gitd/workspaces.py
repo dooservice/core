@@ -42,6 +42,7 @@ class GitdWorkspaces:
         submodules: bool,
         credentials: list[Credential],
         full_history: bool = False,
+        new_branch: str = "",
     ) -> WorkspaceResult:
         """`full_history` for a project's own repository, which a console reads `git log` in;
         everything else gets what it checks out, as it always did here."""
@@ -52,6 +53,7 @@ class GitdWorkspaces:
             with_submodules=submodules,
             credentials=credentials,
             full_history=full_history,
+            new_branch=new_branch,
         )
         return await self.streamed(path, "Prepare", request, WorkspaceResult)
 

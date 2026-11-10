@@ -34,6 +34,7 @@ class PrepareRequest(Message):
     with_submodules: bool = False
     credentials: list[Credential] = msgspec.field(default_factory=list)
     full_history: bool = False
+    new_branch: str = ""
 
 
 class UpdateRequest(Message):
@@ -86,6 +87,14 @@ class PublishRequest(Message):
     credentials: list[Credential] = msgspec.field(default_factory=list)
     pull_request: PullRequestOptions | None = None
     update: bool = False
+
+
+class DiffRequest(Message):
+    """`max_bytes` cuts the diff short; gitd answers at most 8 MiB whatever is asked."""
+
+    path: str
+    files: list[str] = msgspec.field(default_factory=list)
+    max_bytes: int = 0
 
 
 class ProbeRequest(Message):
