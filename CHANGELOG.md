@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.49.0] — 2026-11-13
+
+### Added
+- **What each environment's container is doing**, on every heartbeat: `EnvironmentUsage` gains `container_status`, `health`, `restart_count`, `oom_killed`, `memory_bytes`, `memory_limit_bytes` and `cpu_percent`. A crash loop, a kill for memory or a stopped container can now be seen; before, only an Odoo answering errors could.
+- `DockerClient.vitals_of` and `ContainerVitals`: a container's state, health, restart count, last OOM kill and memory limit, from one inspect.
+- `dooservice_sdk.usage.load.LoadMeter`: memory and CPU of a container read from its cgroup v2 counters, which costs nothing, unlike `docker stats`. Memory leaves out the file cache, as `docker stats` does.
+- `AgentHeartbeat.infrastructure` and `UsageCollector.infrastructure`: Postgres, pgdog and Traefik with their health, on every heartbeat.
+
+### Changed
+- `OdooAnswers.failing` takes the container's health as read for the usage, instead of asking Docker again.
+
+### Fixed
+- The usage of an environment whose database is gone is zero, not an error logged every half minute.
+
 ## [3.48.0] — 2026-11-10
 
 ### Added
