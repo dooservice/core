@@ -85,14 +85,13 @@ def test_a_dump_talks_to_the_database_where_the_environment_talks_to_it() -> Non
 
 def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> None:
     """In session mode the pooler does not multiplex: a client connection holds one of the
-    server's for as long as it lasts. An Odoo whose `db_maxconn` is above the pool's size
-    fills it on its own, and the deploy's backup waited its turn for the ten seconds of
-    `checkout_timeout` only to find it closed.
+    server's for as long as it lasts. An Odoo whose processes could ask for more than its
+    pool held filled it on its own.
 
-    `db_maxconn` is each process's ceiling, not a reservation, so it does not grow with the
-    workers: they are what multiplies, each with its own pool.
+    With workers each process takes four and the pool is sized from the same count; a
+    threaded Odoo is one process and keeps the old ceiling, lowered to what the pool gives.
     """
-    assert OdooConf.how_many_connections(workers=4, pool_size=12) == 8, "el techo por proceso"
-    assert OdooConf.how_many_connections(workers=1, pool_size=64) == 8, "que no depende del pool cuando cabe"
-    assert OdooConf.how_many_connections(workers=8, pool_size=6) == 4, "y baja con un pool que no da para tanto"
-    assert OdooConf.how_many_connections(workers=4, pool_size=0) == 8, "sin pooler, el mismo techo"
+    assert OdooConf.how_many_connections(workers=4, pool_size=12) == 4, "cuatro por proceso con workers"
+    assert OdooConf.how_many_connections(workers=1, pool_size=64) == 4, "sin importar el pool"
+    assert OdooConf.how_many_connections(workers=0, pool_size=6) == 4, "un Odoo en hilos baja con un pool corto"
+    assert OdooConf.how_many_connections(workers=0, pool_size=0) == 8, "y sin pooler, su techo"

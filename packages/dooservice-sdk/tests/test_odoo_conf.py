@@ -67,6 +67,9 @@ def test_only_options_odoo_knows_are_written() -> None:
         "websocket_keep_alive_timeout",
         "websocket_rate_limit_burst",
         "websocket_rate_limit_delay",
+        "limit_memory_soft",
+        "limit_memory_hard",
+        "limit_request",
     }
 
     assert set(options(base_workers=2)) <= known

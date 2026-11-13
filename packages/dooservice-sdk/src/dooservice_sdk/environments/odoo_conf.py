@@ -20,16 +20,19 @@ import configparser
 from io import StringIO
 from pathlib import Path
 
-from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, Environment
+from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, ODOO_PROCESS_HARD_MB, ODOO_PROCESS_SOFT_MB, Environment
 
 from .constants import (
     CONNECT_KEY_FILE,
     CONNECT_KEY_OPTION,
     CONNECT_SERVER_WIDE,
     CONNECTIONS_PER_PROCESS,
+    CONNECTIONS_PER_WORKER,
     GEVENT_CONNECTIONS,
     KEPT_OPTIONS,
+    LIMIT_REQUEST,
     MASTER_OPTION,
+    MEGABYTE,
     ODOO_BUILTIN_ADDONS,
     PLATFORM_ADDONS,
     RESERVED_FOR_MAINTENANCE,
@@ -70,6 +73,9 @@ class OdooConf:
         options["db_maxconn"] = str(OdooConf.how_many_connections(total_workers, pool_size))
         if total_workers >= 1:
             options["workers"] = str(total_workers)
+            options["limit_memory_soft"] = str(ODOO_PROCESS_SOFT_MB * MEGABYTE)
+            options["limit_memory_hard"] = str(ODOO_PROCESS_HARD_MB * MEGABYTE)
+            options["limit_request"] = str(LIMIT_REQUEST)
             options["gevent_port"] = str(ODOO_GEVENT_PORT)
             # There is one websocket process, it serves with gevent and it holds the bus's
             # listen: it needs no extra connections per HTTP worker standing beside it.
@@ -91,7 +97,12 @@ class OdooConf:
         connection holds a server one for as long as it lasts, so an Odoo whose `db_maxconn`
         is above the pool size fills the pool by itself and shuts everything else out. A dump
         waited its turn for the ten seconds of `checkout_timeout` and found it closed.
+
+        With workers, each process takes `CONNECTIONS_PER_WORKER` and the pool is sized from
+        the same number, so it always fits.
         """
+        if workers >= 1:
+            return CONNECTIONS_PER_WORKER
         if pool_size <= 0:
             return CONNECTIONS_PER_PROCESS
         return max(4, min(CONNECTIONS_PER_PROCESS, pool_size - RESERVED_FOR_MAINTENANCE))

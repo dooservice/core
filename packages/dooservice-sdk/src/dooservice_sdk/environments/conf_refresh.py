@@ -3,7 +3,7 @@
 An environment's configuration is only written when something deploys it, so a change in
 what is written reaches each one at its next deploy — weeks later, for one nobody touches.
 Here each is rendered as this version would write it and, when that differs from the file
-on disk, written again.
+on disk, written again; its pooler's pool is sized again with it.
 
 Odoo reads the file when it starts. A development environment is restarted at once: it
 cuts nobody's service, and it is where a stale configuration hurts. A production one keeps
@@ -55,6 +55,7 @@ class ConfRefresh:
         path = root / "config" / "odoo.conf"
         if not path.exists():
             return False
+        await self.pool(environment)
         wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size, OdooConf.kept(path))
         if self.unchanged(path, wanted):
             return False
@@ -64,6 +65,14 @@ class ConfRefresh:
             if container:
                 await self.environments.docker.restart_container(container)
         return True
+
+    async def pool(self, environment: Environment) -> None:
+        """Its pooler's pool, sized as this version sizes it: the same count its odoo.conf adds up to."""
+        config = environment.config
+        if config.pg_db_name and config.pg_db_user:
+            await self.environments.pgdog.update_pool_size(
+                config.pg_db_name, config.pg_db_user, config.base_workers + config.extra_workers
+            )
 
     @staticmethod
     def unchanged(path: Path, wanted: str) -> bool:

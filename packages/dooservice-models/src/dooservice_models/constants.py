@@ -59,13 +59,19 @@ ODOO_ADDONS_DIR = "/mnt/addons"
 ODOO_ADDONS_MOUNT = f"{ODOO_ADDONS_DIR}:ro"
 ODOO_GEVENT_PORT = 8072
 
-# Resource limits per Odoo container.
-#
-# Memory — ceil to nearest GB: ceil((BASE + workers x PER_WORKER) x SAFETY / 1024)
-#   workers=1 → 2 GB, workers=2 → 3 GB, workers=4 → 4 GB, workers=8 → 7 GB
-ODOO_WORKER_BASE_MB = 1024  # master process + gevent + OS overhead
-ODOO_WORKER_SIZE_MB = 512  # memory per HTTP worker process
-ODOO_MEMORY_SAFETY = 1.25  # 25% headroom for memory spikes
+#: A development environment: Odoo threaded, in one process, with no limits of its own.
+ODOO_DEVELOPMENT_MB = 1280
+#: What each Odoo process (every worker and the cron) may keep after a request before Odoo
+#: recycles it, and what it may never pass during one. Odoo's own defaults, 2048 and 2560,
+#: were above the whole container, so the kernel killed first.
+ODOO_PROCESS_SOFT_MB = 640
+ODOO_PROCESS_HARD_MB = 1280
+#: The master and the websocket process.
+ODOO_SHARED_MB = 512
+#: Each worker's ceiling of CPU, in cores: one instance cannot take the whole server.
+ODOO_CPUS_PER_WORKER = 2.0
+#: Every container's log, rotated: a talkative instance does not fill the disk.
+CONTAINER_LOG_OPTIONS = {"max-size": "50m", "max-file": "3"}
 #
 # CPU shares — relative weight, not a hard cap (workers x SHARES_PER_WORKER).
 # Default Docker value = 1024. Higher = more priority under contention.

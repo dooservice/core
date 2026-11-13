@@ -28,11 +28,17 @@ KEPT_OPTIONS = (CONNECT_KEY_OPTION, SERVER_WIDE_OPTION, MASTER_OPTION)
 RESERVED_FOR_MAINTENANCE = 2
 #: Connections of the process that serves the websockets, the one on the gevent port.
 GEVENT_CONNECTIONS = 6
-#: The pool ceiling of each Odoo process, which is not a reservation: a worker serves one
-#: request at a time and uses one or two connections. It multiplies by however many
-#: processes there are — the workers, the cron and the master — so setting it above what
-#: the pooler gives achieves nothing and hides the sizing.
+#: The pool ceiling of a threaded Odoo, a development environment: one process serves every
+#: request, so it needs more than one worker does.
 CONNECTIONS_PER_PROCESS = 8
+#: The pool ceiling of each process of an Odoo with workers, the cron included: one serves
+#: one request at a time and uses one or two connections. The pooler's pool is made of the
+#: same count, so the processes of one Odoo can never take more than it gives.
+CONNECTIONS_PER_WORKER = 4
+#: Odoo recycles a worker after this many requests, so a slow leak never grows unbounded.
+LIMIT_REQUEST = 8192
+#: Bytes in a megabyte, as odoo.conf counts memory.
+MEGABYTE = 1024 * 1024
 #: The hash Odoo's passlib context verifies the master password with.
 MASTER_HASH_SCHEME = "pbkdf2-sha512"
 #: passlib's own default: the secret is random and thrown away, so the rounds guard nothing.

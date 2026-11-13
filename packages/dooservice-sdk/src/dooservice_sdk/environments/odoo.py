@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import math
+import os
 from pathlib import Path
 import shlex
 
 from dooservice_models import (
+    CONTAINER_LOG_OPTIONS,
     DOOSERVICE_NETWORK_NAME,
     LABEL_ENVIRONMENT_ID,
     LABEL_MANAGED,
@@ -14,11 +15,13 @@ from dooservice_models import (
     LABEL_TYPE,
     ODOO_ADDONS_MOUNT,
     ODOO_CPU_SHARES_PER_WORKER,
+    ODOO_CPUS_PER_WORKER,
     ODOO_DATA_DIR,
+    ODOO_DEVELOPMENT_MB,
     ODOO_IMAGE,
-    ODOO_MEMORY_SAFETY,
-    ODOO_WORKER_BASE_MB,
-    ODOO_WORKER_SIZE_MB,
+    ODOO_PROCESS_HARD_MB,
+    ODOO_PROCESS_SOFT_MB,
+    ODOO_SHARED_MB,
     ContainerSpec,
     Environment,
     Healthcheck,
@@ -35,18 +38,26 @@ class OdooResourceLimits:
     Zero workers is a development environment: Odoo runs as one threaded process.
     Production runs with at least one.
 
-    Memory: hard cap — container is killed if it exceeds the limit. In megabytes, not
-            rounded up to a whole gigabyte: on a small server that rounding is the
-            difference between an environment fitting and not.
+    Memory: every Odoo process (the workers and the cron) at the size Odoo recycles it at,
+            one of them at the size Odoo kills a request at, and the master and the
+            websocket process. Odoo's own limits act first; the container's is the last
+            resort, so the kernel never kills the master of a busy instance.
     Swap:   disabled (memswap = mem_limit) — prevents latency spikes from swap.
-    CPU:    soft weight via cpu_shares — no hard cap, ensures fair scheduling
-            across all instances on the VPS without blocking idle CPU capacity.
+    CPU:    a weight via cpu_shares, and a ceiling of two cores a worker, never above the
+            server's own: one instance in a loop cannot take every core.
     """
 
     @staticmethod
     def megabytes(workers: int) -> int:
         """What the orchestrator reserves on the server for this container, to the megabyte."""
-        return math.ceil((ODOO_WORKER_BASE_MB + max(0, workers) * ODOO_WORKER_SIZE_MB) * ODOO_MEMORY_SAFETY)
+        if workers <= 0:
+            return ODOO_DEVELOPMENT_MB
+        processes = workers + 1
+        return processes * ODOO_PROCESS_SOFT_MB + (ODOO_PROCESS_HARD_MB - ODOO_PROCESS_SOFT_MB) + ODOO_SHARED_MB
+
+    @staticmethod
+    def cpus(workers: int) -> float:
+        return min(max(1, workers) * ODOO_CPUS_PER_WORKER, float(os.cpu_count() or 1))
 
     @staticmethod
     def memory(workers: int) -> str:
@@ -136,6 +147,8 @@ class OdooContainer:
             mem_limit=limits.memory(total_workers),
             memswap_limit=limits.memswap(total_workers),
             cpu_shares=limits.cpu_shares(total_workers),
+            cpus=limits.cpus(total_workers),
+            log_options=dict(CONTAINER_LOG_OPTIONS),
         )
 
     @staticmethod
