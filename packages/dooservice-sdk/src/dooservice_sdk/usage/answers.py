@@ -3,7 +3,8 @@
 Its healthcheck asks `/web/health`, which keeps passing while Odoo cannot open its
 database or load its modules: the container looks healthy and every visitor gets an
 error page. The login page needs both, so it is what is asked. Only production is
-asked, only while its container is up, and only a run of failures counts.
+asked, only while its container is up, and only a run of failures counts. Once it
+counts, only a run of good answers clears it: restarting it proves nothing.
 """
 
 from __future__ import annotations
@@ -17,7 +18,13 @@ from docker.errors import DockerException
 from dooservice_docker.errors import DockerError
 from dooservice_models import EnvironmentMode, EnvironmentState
 
-from .constants import ANSWER_POLL_SECONDS, FAILED_FROM_STATUS, FAILING_AFTER_PROBES, PROBE_COMMAND
+from .constants import (
+    ANSWER_POLL_SECONDS,
+    FAILED_FROM_STATUS,
+    FAILING_AFTER_PROBES,
+    PROBE_COMMAND,
+    RECOVERED_AFTER_PROBES,
+)
 
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
@@ -28,18 +35,49 @@ class OdooAnswers:
     def __init__(self, docker: DockerClient) -> None:
         self.docker = docker
         self.streaks: dict[str, int] = {}
+        self.down: dict[str, int] = {}
 
     async def failing(self, environment: Environment, health: str) -> bool:
-        """Whether it has failed every probe for the last three minutes. `health` is its
-        container's, as just read; a container that is not up is reported as such on its
-        own, so only a running one is probed here."""
+        """Whether it has failed every probe for the last three minutes, and not answered well
+        for three since. `health` is its container's, as just read; a container that is not up
+        is reported as such on its own, so only a running one is probed here."""
         key = str(environment.id)
-        health = health if self.probed(environment) else ""
-        if health not in {"healthy", "unhealthy"} or (health == "healthy" and await self.answers(environment)):
+        if not self.probed(environment):
+            self.streaks.pop(key, None)
+            self.down.pop(key, None)
+            return False
+        verdict = await self.verdict(environment, health)
+        if key in self.down:
+            return self.still_down(key, verdict)
+        if verdict is not False:
             self.streaks.pop(key, None)
             return False
         self.streaks[key] = self.streaks.get(key, 0) + 1
-        return self.streaks[key] >= FAILING_AFTER_PROBES
+        if self.streaks[key] < FAILING_AFTER_PROBES:
+            return False
+        self.streaks.pop(key, None)
+        self.down[key] = 0
+        return True
+
+    def still_down(self, key: str, verdict: bool | None) -> bool:
+        """A good answer counts toward recovery, a failure starts it over, and nothing, as while
+        Odoo starts after a restart, leaves it where it was."""
+        if verdict is False:
+            self.down[key] = 0
+        elif verdict:
+            self.down[key] += 1
+            if self.down[key] >= RECOVERED_AFTER_PROBES:
+                del self.down[key]
+                return False
+        return True
+
+    async def verdict(self, environment: Environment, health: str) -> bool | None:
+        """True answering, False failing, None when its container is not up or still starting."""
+        if health == "unhealthy":
+            return False
+        if health != "healthy":
+            return None
+        return await self.answers(environment)
 
     @staticmethod
     def probed(environment: Environment) -> bool:
@@ -79,3 +117,5 @@ class OdooAnswers:
     def forget(self, keys: set[str]) -> None:
         for key in set(self.streaks) - keys:
             del self.streaks[key]
+        for key in set(self.down) - keys:
+            del self.down[key]

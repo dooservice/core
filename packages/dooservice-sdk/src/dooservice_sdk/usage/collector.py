@@ -166,8 +166,8 @@ class UsageCollector:
         failing = await self.answers.failing(environment, health)
         stopped = vitals is not None and vitals.status in STOPPED_STATUSES
         revive = (failing or stopped) and self.answers.probed(environment)
-        if revive and await self.revival.revive(environment, stopped):
-            self.answers.streaks.pop(key, None)
+        if revive:
+            await self.revival.revive(environment, stopped)
         served = self.requests.of(environment.name)
 
         return EnvironmentUsage(

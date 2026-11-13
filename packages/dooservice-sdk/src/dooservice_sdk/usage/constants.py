@@ -18,6 +18,9 @@ FAILED_FROM_STATUS = 500
 #: One probe per heartbeat, every thirty seconds: three minutes of failures before it
 #: counts, so a restart or a deployment never does.
 FAILING_AFTER_PROBES = 6
+#: And three minutes of good answers before one that failed counts as well again: a restart
+#: neither clears it nor, while Odoo starts, fails it.
+RECOVERED_AFTER_PROBES = 6
 
 #: The containers every environment on a server leans on, by the name they are reported under.
 SHARED_CONTAINERS = {
