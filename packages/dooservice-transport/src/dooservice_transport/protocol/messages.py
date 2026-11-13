@@ -92,6 +92,13 @@ class EnvironmentUsage(msgspec.Struct):
     memory_limit_bytes: int = 0
     #: Of one core: 100 is one core busy all the time.
     cpu_percent: float = 0.0
+    #: What the proxy served it over the last hour: requests, those the server failed (5xx),
+    #: and the time 95 in 100 were answered within, in milliseconds.
+    requests: int = 0
+    server_errors: int = 0
+    p95_ms: int = 0
+    #: Restarts the agent gave it this hour because it stopped answering.
+    revived: int = 0
 
 
 class AgentHeartbeat(msgspec.Struct):
