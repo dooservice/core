@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.51.1] — 2026-11-13
+
+### Fixed
+- **An instance that failed stays failing until it answers well again.** Restarting it, which the agent does when it stops answering, cleared its failures, so for three minutes after each restart it reported as well and its alert closed with a "recovered" mail. Now it is cleared only by three minutes of good answers; while Odoo starts, it stays as it was.
+
 ## [3.51.0] — 2026-11-13
 
 ### Added
