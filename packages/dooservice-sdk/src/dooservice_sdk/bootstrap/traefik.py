@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from docker.errors import NotFound
@@ -17,11 +19,12 @@ from dooservice_models import (
     ProxyStatus,
     RestartPolicy,
 )
-from dooservice_models.constants import SPEC_LABEL
+from dooservice_models.constants import CONTAINER_LOG_OPTIONS, SPEC_LABEL
 
 from ..platform.pins import ImagePins
-from ..proxy.constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, MOUNT as CERTIFICATES_MOUNT
+from ..proxy.constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, MOUNT as CERTIFICATES_MOUNT, PROXY_RESPONSE_TIMEOUT
 from ..status.routing import StatusRouting
+from .constants import FINGERPRINT_LENGTH
 
 
 class TraefikProxyService:
@@ -46,6 +49,7 @@ class TraefikProxyService:
             name=config.container_name,
             command=self.build_command(),
             ports={TRAEFIK_HTTP_PORT: config.http_port, TRAEFIK_HTTPS_PORT: config.https_port},
+            udp_ports={TRAEFIK_HTTPS_PORT: config.https_port} if self.http3 else {},
             volumes={
                 "/var/run/docker.sock": "/var/run/docker.sock",
                 str(self.letsencrypt_dir): "/letsencrypt",
@@ -54,7 +58,14 @@ class TraefikProxyService:
             labels=self.build_labels(),
             network=config.network_name,
             restart_policy=RestartPolicy.UNLESS_STOPPED,
+            log_options=dict(CONTAINER_LOG_OPTIONS),
         )
+
+    @property
+    def http3(self) -> bool:
+        """HTTP/3 rides on TLS, so only a server that serves it has it."""
+        tls = self.proxy_config.tls
+        return tls.from_file or tls.from_acme
 
     def build_command(self) -> list[str]:
         config = self.proxy_config
@@ -73,9 +84,15 @@ class TraefikProxyService:
             "--entrypoints.websecure.transport.respondingTimeouts.writeTimeout=0",
             "--entrypoints.websecure.transport.respondingTimeouts.idleTimeout=3700s",
             "--serversTransport.forwardingTimeouts.dialTimeout=30s",
-            "--serversTransport.forwardingTimeouts.responseHeaderTimeout=300s",
+            # Above Odoo's own `limit_time_real`: a long report is ended by Odoo, which says
+            # why, not by the proxy with a 504 while Odoo goes on working.
+            f"--serversTransport.forwardingTimeouts.responseHeaderTimeout={PROXY_RESPONSE_TIMEOUT}",
             "--serversTransport.forwardingTimeouts.idleConnTimeout=90s",
             "--log.level=INFO",
+            # One JSON line per request on the container's own log, which the agent reads to
+            # count each instance's requests, errors and response times.
+            "--accesslog=true",
+            "--accesslog.format=json",
             *StatusRouting(config).command(CERTIFICATES_MOUNT, self.certificates_dir),
         ]
         tls = config.tls
@@ -114,6 +131,11 @@ class TraefikProxyService:
                     f"--certificatesresolvers.{ACME_RESOLVER}.acme.caserver={staging_url}",
                     f"--certificatesresolvers.{ACME_HTTP_RESOLVER}.acme.caserver={staging_url}",
                 ]
+        if self.http3:
+            command += [
+                "--entrypoints.websecure.http3=true",
+                f"--entrypoints.websecure.http3.advertisedport={config.https_port}",
+            ]
         if config.dashboard_enabled:
             command += ["--api.dashboard=true", "--api.insecure=false"]
         return command
@@ -121,7 +143,11 @@ class TraefikProxyService:
     def build_labels(self) -> dict[str, str]:
         config = self.proxy_config
         spec = StatusRouting(config).spec(self.certificates_dir)
-        labels: dict[str, str] = {"traefik.enable": "true", SPEC_LABEL: spec}
+        made = json.dumps([spec, self.build_command(), CONTAINER_LOG_OPTIONS])
+        labels: dict[str, str] = {
+            "traefik.enable": "true",
+            SPEC_LABEL: hashlib.sha256(made.encode()).hexdigest()[:FINGERPRINT_LENGTH],
+        }
         if config.dashboard_enabled:
             host = config.dashboard_host()
             if host:

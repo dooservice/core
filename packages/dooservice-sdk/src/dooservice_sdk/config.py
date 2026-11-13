@@ -53,15 +53,15 @@ class ProxyDefaults:
 
 @dataclass(slots=True)
 class PostgresSettings:
+    """Memory is not here: `PostgresSizing` works it out from the machine."""
+
     #: Empty means this server makes its own: see `Config.superuser_password`.
     superuser_password: str = ""
-    max_connections: int = 450
+    #: Each environment's pool is what its Odoo can ask for, and twenty-three environments
+    #: with two workers ask for 529 between their pools and their bus.
+    max_connections: int = 600
     #: Slots nobody else may take, so somebody can still get in and look when it is full.
     superuser_reserved_connections: int = 5
-    shared_buffers: str = "128MB"
-    effective_cache_size: str = "512MB"
-    work_mem: str = "8MB"
-    maintenance_work_mem: str = "64MB"
     #: Without this each autovacuum worker inherits `maintenance_work_mem`: with eight
     #: workers and 2 GiB, the server can claim 16 GiB at once.
     autovacuum_work_mem: str = "256MB"
@@ -91,12 +91,8 @@ class PostgresSettings:
     def from_env(cls) -> PostgresSettings:
         return cls(
             superuser_password=os.environ.get("DOOSERVICE_PG_SUPERUSER_PASSWORD", ""),
-            max_connections=int(os.environ.get("DOOSERVICE_PG_MAX_CONNECTIONS", "450")),
+            max_connections=int(os.environ.get("DOOSERVICE_PG_MAX_CONNECTIONS", "600")),
             superuser_reserved_connections=int(os.environ.get("DOOSERVICE_PG_SUPERUSER_RESERVED_CONNECTIONS", "5")),
-            shared_buffers=os.environ.get("DOOSERVICE_PG_SHARED_BUFFERS", "128MB"),
-            effective_cache_size=os.environ.get("DOOSERVICE_PG_EFFECTIVE_CACHE_SIZE", "512MB"),
-            work_mem=os.environ.get("DOOSERVICE_PG_WORK_MEM", "8MB"),
-            maintenance_work_mem=os.environ.get("DOOSERVICE_PG_MAINTENANCE_WORK_MEM", "64MB"),
             autovacuum_work_mem=os.environ.get("DOOSERVICE_PG_AUTOVACUUM_WORK_MEM", "256MB"),
             random_page_cost=os.environ.get("DOOSERVICE_PG_RANDOM_PAGE_COST", "1.1"),
             effective_io_concurrency=int(os.environ.get("DOOSERVICE_PG_EFFECTIVE_IO_CONCURRENCY", "200")),
@@ -121,12 +117,8 @@ class PostgresSettings:
     def from_dict(cls, data: dict) -> PostgresSettings:
         return cls(
             superuser_password=data.get("superuser_password", ""),
-            max_connections=int(data.get("max_connections", 450)),
+            max_connections=int(data.get("max_connections", 600)),
             superuser_reserved_connections=int(data.get("superuser_reserved_connections", 5)),
-            shared_buffers=data.get("shared_buffers", "128MB"),
-            effective_cache_size=data.get("effective_cache_size", "512MB"),
-            work_mem=data.get("work_mem", "8MB"),
-            maintenance_work_mem=data.get("maintenance_work_mem", "64MB"),
             autovacuum_work_mem=data.get("autovacuum_work_mem", "256MB"),
             random_page_cost=data.get("random_page_cost", "1.1"),
             effective_io_concurrency=int(data.get("effective_io_concurrency", 200)),

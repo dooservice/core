@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
+
 from docker.errors import NotFound
 
 from dooservice_docker import DockerClient
@@ -15,10 +19,21 @@ from dooservice_models import (
     Healthcheck,
     RestartPolicy,
 )
+from dooservice_models.constants import CONTAINER_LOG_OPTIONS, SPEC_LABEL
 
 from ..config import PostgresSettings
 from ..platform.pins import ImagePins
+from .constants import (
+    FINGERPRINT_LENGTH,
+    OBSERVABILITY,
+    POSTGRES_OOM_SCORE_ADJ,
+    POSTGRES_SHM_SIZE,
+    TEMPLATE_EXTENSIONS,
+)
+from .postgres_sizing import PostgresSizing
 from .service_status import ServiceStatus
+
+log = logging.getLogger(__name__)
 
 
 class SharedPostgresService:
@@ -39,10 +54,7 @@ class SharedPostgresService:
         params: dict[str, str] = {
             "max_connections": str(pg.max_connections),
             "superuser_reserved_connections": str(pg.superuser_reserved_connections),
-            "shared_buffers": pg.shared_buffers,
-            "effective_cache_size": pg.effective_cache_size,
-            "work_mem": pg.work_mem,
-            "maintenance_work_mem": pg.maintenance_work_mem,
+            **PostgresSizing(pg.max_connections).settings(),
             "autovacuum_work_mem": pg.autovacuum_work_mem,
             "random_page_cost": pg.random_page_cost,
             "effective_io_concurrency": str(pg.effective_io_concurrency),
@@ -60,6 +72,7 @@ class SharedPostgresService:
             "idle_session_timeout": pg.idle_session_timeout,
             "statement_timeout": pg.statement_timeout,
             "password_encryption": "md5",
+            **OBSERVABILITY,
         }
         args = ["postgres"]
         for key, value in params.items():
@@ -86,7 +99,30 @@ class SharedPostgresService:
                 start_period_seconds=3,
             ),
             restart_policy=RestartPolicy.UNLESS_STOPPED,
+            labels={SPEC_LABEL: self.fingerprint()},
+            shm_size=POSTGRES_SHM_SIZE,
+            oom_score_adj=POSTGRES_OOM_SCORE_ADJ,
+            log_options=dict(CONTAINER_LOG_OPTIONS),
         )
+
+    def fingerprint(self) -> str:
+        """What the container is made with, short: a container made otherwise is replaced in
+        the server's maintenance window, since PostgreSQL reads its settings when it starts."""
+        made = json.dumps([self.pg_args(), POSTGRES_SHM_SIZE, POSTGRES_OOM_SCORE_ADJ, CONTAINER_LOG_OPTIONS])
+        return hashlib.sha256(made.encode()).hexdigest()[:FINGERPRINT_LENGTH]
+
+    async def ensure_extensions(self) -> None:
+        """`pg_stat_statements` where the platform reads it, and the extensions every new
+        database starts with. Asked again whenever the container is made: nothing changes
+        when they are there already."""
+        statements = [("postgres", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements")]
+        statements += [("template1", f"CREATE EXTENSION IF NOT EXISTS {name}") for name in TEMPLATE_EXTENSIONS]
+        for database, statement in statements:
+            result = await self.docker.run_command(
+                POSTGRES_CONTAINER_NAME, ["psql", "-U", POSTGRES_SUPERUSER, "-d", database, "-qc", statement]
+            )
+            if result.exit_code != 0:
+                log.warning("PostgreSQL did not take %r in %s: %s", statement, database, result.output.strip())
 
     async def ensure_running(self) -> None:
         await self.docker.ensure_network(self.network_name)

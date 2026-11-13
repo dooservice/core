@@ -67,9 +67,12 @@ class InfrastructureUpdate:
         return states
 
     async def same_settings(self, spec: ContainerSpec) -> bool:
-        """Whether the container was made with the settings this agent would make it with now."""
-        labels = await self.docker.labels_of(spec.name)
-        return not labels or labels.get(SPEC_LABEL, "") == spec.labels.get(SPEC_LABEL, "")
+        """Whether the container was made with the settings this agent would make it with now.
+        One made before its spec carried a fingerprint has none, and is made again."""
+        wanted = spec.labels.get(SPEC_LABEL, "")
+        if not wanted:
+            return True
+        return (await self.docker.labels_of(spec.name)).get(SPEC_LABEL, "") == wanted
 
     async def outdated(self) -> list[str]:
         """What runs something other than its pin and has a container to replace."""
@@ -84,3 +87,5 @@ class InfrastructureUpdate:
         await self.swap.replace(
             component, spec, INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS, stop_seconds, self.port_of(component)
         )
+        if component == "postgres":
+            await self.bootstrap.postgres.ensure_extensions()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from docker.errors import NotFound
@@ -22,9 +24,17 @@ from dooservice_models import (
     Healthcheck,
     RestartPolicy,
 )
+from dooservice_models.constants import CONTAINER_LOG_OPTIONS, SPEC_LABEL
 
 from ..config import PgDogSettings
+from ..environments.constants import (
+    CONNECTIONS_PER_PROCESS,
+    CONNECTIONS_PER_WORKER,
+    GEVENT_CONNECTIONS,
+    RESERVED_FOR_MAINTENANCE,
+)
 from ..platform.pins import ImagePins
+from .constants import FINGERPRINT_LENGTH
 from .service_status import ServiceStatus
 
 
@@ -61,28 +71,45 @@ class PgDogService:
                 start_period_seconds=3,
             ),
             restart_policy=RestartPolicy.UNLESS_STOPPED,
+            labels={SPEC_LABEL: self.fingerprint()},
+            log_options=dict(CONTAINER_LOG_OPTIONS),
         )
 
+    def general(self) -> dict[str, str | int]:
+        """The pooler's own settings, as this version writes them."""
+        pg = self.settings
+        return {
+            "host": "0.0.0.0",
+            "port": PGDOG_PORT,
+            "workers": pg.workers,
+            "pooler_mode": pg.pooler_mode,
+            "default_pool_size": pg.default_pool_size,
+            "min_pool_size": pg.min_pool_size,
+            "auth_type": "md5",
+            "connect_timeout": pg.connect_timeout,
+            "checkout_timeout": pg.checkout_timeout,
+            "idle_timeout": pg.idle_timeout,
+            "server_lifetime": pg.server_lifetime,
+        }
+
+    def fingerprint(self) -> str:
+        made = json.dumps([self.general(), CONTAINER_LOG_OPTIONS], sort_keys=True)
+        return hashlib.sha256(made.encode()).hexdigest()[:FINGERPRINT_LENGTH]
+
     def write_initial_config(self) -> None:
+        """`[general]` is written every time, so a server set up by an older version takes
+        the settings this one writes; the databases and users beside it are kept."""
         self.config_dir.mkdir(parents=True, exist_ok=True)
         pgdog_toml = self.config_dir / "pgdog.toml"
         users_toml = self.config_dir / "users.toml"
-        if not pgdog_toml.exists():
-            pg = self.settings
-            pgdog_toml.write_text(
-                f"[general]\n"
-                f'host = "0.0.0.0"\n'
-                f"port = {PGDOG_PORT}\n"
-                f"workers = {pg.workers}\n"
-                f'pooler_mode = "{pg.pooler_mode}"\n'
-                f"default_pool_size = {pg.default_pool_size}\n"
-                f"min_pool_size = {pg.min_pool_size}\n"
-                f'auth_type = "md5"\n'
-                f"connect_timeout = {pg.connect_timeout}\n"
-                f"checkout_timeout = {pg.checkout_timeout}\n"
-                f"idle_timeout = {pg.idle_timeout}\n"
-                f"server_lifetime = {pg.server_lifetime}\n"
-            )
+        config = parse(pgdog_toml.read_text()) if pgdog_toml.exists() else document()
+        general = config.get("general")
+        if general is None:
+            general = table()
+            config["general"] = general
+        for key, value in self.general().items():
+            general[key] = value
+        pgdog_toml.write_text(dumps(config))
         if not users_toml.exists():
             users_toml.write_text("")
 
@@ -144,23 +171,24 @@ class PgDogConfig:
     def pool_size_for_workers(self, workers: int) -> int:
         """How many connections one environment may hold against its own database.
 
-        Counted per process rather than guessed: an HTTP worker serves one request at a
-        time and uses one or two, the cron worker holds its listen plus the job it runs,
-        the websocket process opens its own and the master a stray one. Two per worker on
-        a floor of ten, and the floor is what leaves an environment with no workers —one
-        that serves in threads— with something to work with.
-
-        Eight per worker was the old number, and with twenty-three environments it asked
-        for four times the connections the server has: a pool that does not fit shares
-        nothing out, it only moves the failure to whoever arrives first.
+        The same count Odoo's own ceilings add up to: `CONNECTIONS_PER_WORKER` for each
+        worker and for the cron, the websocket process's own, and what is left for a dump
+        or a restore. An Odoo whose processes could ask for more than its pool held filled
+        it by itself: one instance waited on its own pooler for three minutes. A threaded
+        Odoo, with no workers, is one process with its own ceiling.
         """
-        return max(self.default_pool_size, workers * 2 + 10)
+        if workers <= 0:
+            return max(self.default_pool_size, CONNECTIONS_PER_PROCESS + RESERVED_FOR_MAINTENANCE)
+        return (workers + 1) * CONNECTIONS_PER_WORKER + GEVENT_CONNECTIONS + RESERVED_FOR_MAINTENANCE
 
-    def set_user_pool_size(self, users_doc, user: str, db_name: str, pool_size: int) -> None:
+    def set_user_pool_size(self, users_doc, user: str, db_name: str, pool_size: int) -> bool:
+        """Whether that user's pool changed; one the pooler does not serve changes nothing."""
         for entry in self.aot(users_doc, "users"):
             if entry.get("name") == user and entry.get("database") == db_name:
+                changed = entry.get("pool_size") != pool_size
                 entry["pool_size"] = pool_size
-                return
+                return changed
+        return False
 
     async def add_database(self, database: str, user: str, password: str, workers: int = 1) -> None:
         tenant_pool = self.pool_size_for_workers(workers)
@@ -246,8 +274,10 @@ class PgDogConfig:
         """Recalculate and apply pool_size after a worker count change."""
         tenant_pool = self.pool_size_for_workers(workers)
         users = self.load(self.users_toml)
-        self.set_user_pool_size(users, user, database, tenant_pool)
-        self.set_user_pool_size(users, user, "postgres", self.maintenance_pool_size)
+        changed = self.set_user_pool_size(users, user, database, tenant_pool)
+        changed = self.set_user_pool_size(users, user, "postgres", self.maintenance_pool_size) or changed
+        if not changed:
+            return
         self.save(self.users_toml, users)
         await self.reload()
 
