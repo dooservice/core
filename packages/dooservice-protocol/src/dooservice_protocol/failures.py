@@ -39,6 +39,7 @@ class FailureCode(StrEnum):
     ODOO_ANSWER_TOO_LARGE = "odoo_answer_too_large"
     PRODUCTION_READ_ONLY = "production_read_only"
     WORKSPACE_NOT_FOUND = "workspace_not_found"
+    DEPLOY_ROLLED_BACK = "deploy_rolled_back"
     WORKSPACE_PATH_REFUSED = "workspace_path_refused"
     WORKSPACE_FILE_TOO_LARGE = "workspace_file_too_large"
     WORKSPACE_NOTHING_TO_PUBLISH = "workspace_nothing_to_publish"

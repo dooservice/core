@@ -8,6 +8,8 @@ asked, only while its container is up, and only a run of failures counts.
 
 from __future__ import annotations
 
+import asyncio
+import time
 from typing import TYPE_CHECKING
 
 from docker.errors import DockerException
@@ -15,7 +17,7 @@ from docker.errors import DockerException
 from dooservice_docker.errors import DockerError
 from dooservice_models import EnvironmentMode, EnvironmentState
 
-from .constants import FAILED_FROM_STATUS, FAILING_AFTER_PROBES, PROBE_COMMAND
+from .constants import ANSWER_POLL_SECONDS, FAILED_FROM_STATUS, FAILING_AFTER_PROBES, PROBE_COMMAND
 
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
@@ -55,6 +57,24 @@ class OdooAnswers:
             return True
         status = result.output.strip()
         return not status.isdigit() or 0 < int(status) < FAILED_FROM_STATUS
+
+    async def answering(self, container_id: str) -> bool:
+        """Whether its login page answers now. Strict: a probe that cannot run is no answer."""
+        try:
+            result = await self.docker.run_command(container_id, PROBE_COMMAND)
+        except (DockerError, DockerException):
+            return False
+        status = result.output.strip()
+        return status.isdigit() and 0 < int(status) < FAILED_FROM_STATUS
+
+    async def wait(self, container_id: str, seconds: int) -> bool:
+        """Whether it answered within that long, asked every few seconds."""
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if await self.answering(container_id):
+                return True
+            await asyncio.sleep(ANSWER_POLL_SECONDS)
+        return False
 
     def forget(self, keys: set[str]) -> None:
         for key in set(self.streaks) - keys:

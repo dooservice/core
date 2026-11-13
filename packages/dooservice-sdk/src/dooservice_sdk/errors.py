@@ -297,3 +297,14 @@ class WorkspaceGitFailedError(CoreError):
 
     def __init__(self, said: str) -> None:
         super().__init__(f"git in the workspace failed: {said}")
+
+
+class DeployRolledBackError(CoreError):
+    code = FailureCode.DEPLOY_ROLLED_BACK
+
+    def __init__(self, commit: str, previous: str) -> None:
+        self.commit = commit
+        super().__init__(
+            f"production did not answer on commit {commit[:12]}; it is back on {previous[:12]}",
+            {"commit": commit[:7], "previous": previous[:7]},
+        )

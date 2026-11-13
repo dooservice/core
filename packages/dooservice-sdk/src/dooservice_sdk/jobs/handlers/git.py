@@ -9,7 +9,7 @@ from dooservice_git.errors import UnreadableAddressError
 import msgspec
 
 from dooservice_db_agent import DeploymentRepository, EnvironmentRepository, ProjectRepository
-from dooservice_models import DeploymentState, EnvironmentDeployment
+from dooservice_models import DeploymentState, Environment, EnvironmentDeployment, EnvironmentMode
 from dooservice_protocol import (
     FailureCode,
     GitdFreeSpaceArgs,
@@ -24,6 +24,9 @@ from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.pre_deploy import PreDeployBackup
+from ...errors import DeployRolledBackError
+from ...usage.answers import OdooAnswers
+from ...usage.constants import DEPLOY_ANSWER_SECONDS
 from ..constants import GIT_REFUSALS
 from ..context import JobContext
 
@@ -167,6 +170,7 @@ class GitPull:
 
             await ctx.progress("Restarting container", 85)
             await ctx.sdk.environment_images.restart(env)
+            await self.answered(ctx, env, project.name, new_commit)
 
             await EnvironmentRepository.update_git(env_id, branch=branch, commit=new_commit)
             await DeploymentRepository.update_status(
@@ -184,6 +188,35 @@ class GitPull:
                 "submodules": await backend.submodules.describe(project.name, env.name),
             }
 
+        except DeployRolledBackError as rolled:
+            await DeploymentRepository.update_status(deployment.id, DeploymentState.FAILED, commit_after=rolled.commit)
+            raise
         except Exception:
             await DeploymentRepository.update_status(deployment.id, DeploymentState.FAILED)
             raise
+
+    async def answered(self, ctx: JobContext, env: Environment, project_name: str, new_commit: str) -> None:
+        """Production must answer on the new commit; when it does not within five minutes it
+        goes back to the commit it ran, which answered, and the deployment fails saying so.
+        Modules are not updated here: that stays a person's call. A development environment
+        is left on the new commit, where its error is what its developer came to see."""
+        previous = env.commit
+        if env.mode != EnvironmentMode.PRODUCTION or not previous or previous == new_commit:
+            return
+        await ctx.progress("Waiting for Odoo to answer", 90)
+        answers = OdooAnswers(ctx.sdk.docker)
+        running = await EnvironmentRepository.get(env.id)
+        if await answers.wait(running.container_id or "", DEPLOY_ANSWER_SECONDS):
+            return
+        await ctx.progress("Odoo did not answer: going back", 92)
+        backend = await ctx.sdk.git.backend()
+        await backend.fetch.checkout(project_name, env.name, previous, ctx.reading())
+        env_root = ctx.sdk.config.projects_dir / project_name / env.name
+        OdooConf.write(
+            env_root / "config" / "odoo.conf",
+            env,
+            ModuleScan.scan_environment(env_root),
+            ctx.sdk.config.pgdog.default_pool_size,
+        )
+        await ctx.sdk.environment_images.restart(running)
+        raise DeployRolledBackError(new_commit, previous)
