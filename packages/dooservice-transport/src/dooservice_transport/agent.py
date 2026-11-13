@@ -199,6 +199,7 @@ class AgentTransport:
         gitd: GitdState | None = None,
         platform: PlatformState | None = None,
         running_jobs: list[str] | None = None,
+        infrastructure: dict[str, str] | None = None,
     ) -> None:
         assert self.nc is not None
         await self.nc.publish(
@@ -225,6 +226,7 @@ class AgentTransport:
                     gitd=gitd or GitdState(),
                     platform=platform or PlatformState(),
                     running_jobs=running_jobs,
+                    infrastructure=infrastructure,
                 )
             ),
         )

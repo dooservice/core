@@ -26,7 +26,8 @@ from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER, Envir
 from dooservice_models.constants import ODOO_DATA_DIR
 
 from .answers import OdooAnswers
-from .constants import MEASUREMENT_TTL_SECONDS
+from .constants import MEASUREMENT_TTL_SECONDS, SHARED_CONTAINERS
+from .load import ContainerLoad, LoadMeter
 
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
@@ -79,6 +80,7 @@ class UsageCollector:
         self.docker = docker
         self.gauge = SlowGauge(ttl_seconds)
         self.answers = OdooAnswers(docker)
+        self.load = LoadMeter()
 
     async def collect(self) -> list[EnvironmentUsage]:
         environments = await EnvironmentRepository.list_all()
@@ -91,7 +93,13 @@ class UsageCollector:
                 usage.append(await self.measure(environment))
             except Exception:
                 log.exception("Failed to measure usage for environment %s", environment.id)
+        self.load.end_round()
         return usage
+
+    async def infrastructure(self) -> dict[str, str]:
+        """Each shared container's health, or its state when it has no healthcheck; empty
+        when it is not there."""
+        return {name: await self.docker.health_of(container) for name, container in SHARED_CONTAINERS.items()}
 
     async def measure(self, environment: Environment) -> EnvironmentUsage:
         key = str(environment.id)
@@ -101,6 +109,9 @@ class UsageCollector:
 
         backups = await BackupRepository.bytes_by_storage(environment.id)
         kept_files = await FilestoreBlobRepository.weight(environment.id)
+        vitals = await self.docker.vitals_of(environment.container_id) if environment.container_id else None
+        load = self.load.read(vitals.id) if vitals is not None and vitals.status == "running" else ContainerLoad()
+        health = (vitals.health or vitals.status) if vitals is not None else ""
 
         return EnvironmentUsage(
             environment_id=key,
@@ -118,19 +129,27 @@ class UsageCollector:
             backup_local_bytes=backups.get(StorageType.LOCAL.value, 0),
             backup_remote_bytes=backups.get(StorageType.S3.value, 0) + kept_files,
             measured_at=self.gauge.measured_at(f"{key}:db"),
-            failing=await self.answers.failing(environment),
+            failing=await self.answers.failing(environment, health),
+            container_status=vitals.status if vitals is not None else "",
+            health=vitals.health if vitals is not None else "",
+            restart_count=vitals.restart_count if vitals is not None else 0,
+            oom_killed=vitals.oom_killed if vitals is not None else False,
+            memory_bytes=load.memory_bytes,
+            memory_limit_bytes=vitals.memory_limit_bytes if vitals is not None else 0,
+            cpu_percent=load.cpu_percent,
         )
 
     async def database_bytes(self, environment: Environment) -> int:
         """Asked of Postgres itself. `pg_database_size` counts what the cluster has
         allocated — indexes and bloat included — which is what occupies the disk we
-        are paying for, not the logical size of the rows."""
+        are paying for, not the logical size of the rows. A database that is gone weighs
+        nothing; it is not an error to log every half minute."""
         database = environment.config.pg_db_name
         if not database:
             return 0
+        query = f"SELECT coalesce(sum(pg_database_size(datname)), 0) FROM pg_database WHERE datname = '{database}'"
         result = await self.docker.run_command(
-            POSTGRES_CONTAINER_NAME,
-            ["psql", "-U", POSTGRES_SUPERUSER, "-d", "postgres", "-tAc", f"SELECT pg_database_size('{database}')"],
+            POSTGRES_CONTAINER_NAME, ["psql", "-U", POSTGRES_SUPERUSER, "-d", "postgres", "-tAc", query]
         )
         if result.exit_code != 0:
             raise RuntimeError(f"pg_database_size failed for {database}: {result.output.strip()}")

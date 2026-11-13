@@ -79,6 +79,19 @@ class EnvironmentUsage(msgspec.Struct):
     #: A production Odoo that has answered nothing but errors for three minutes while its
     #: container runs: its database unreachable, or its modules failing to load.
     failing: bool = False
+    #: The container as Docker has it (`running`, `restarting`, `exited`…), or empty when
+    #: it has none. Empty too on agents older than the field, which says nothing.
+    container_status: str = ""
+    #: Its healthcheck's verdict: `healthy`, `unhealthy`, `starting`, or empty.
+    health: str = ""
+    #: Times Docker restarted it since it was created. It grows on a crash loop.
+    restart_count: int = 0
+    #: Whether the kernel killed it for memory the last time it stopped.
+    oom_killed: bool = False
+    memory_bytes: int = 0
+    memory_limit_bytes: int = 0
+    #: Of one core: 100 is one core busy all the time.
+    cpu_percent: float = 0.0
 
 
 class AgentHeartbeat(msgspec.Struct):
@@ -119,3 +132,7 @@ class AgentHeartbeat(msgspec.Struct):
     #: running and this list leaves out was cut off by a restart. None on agents older
     #: than the field, whose silence says nothing.
     running_jobs: list[str] | None = None
+    #: Each shared container (Postgres, pgdog, Traefik) by name, with its health or, when
+    #: it has no healthcheck, its state; empty for one that is not there. None on agents
+    #: older than the field.
+    infrastructure: dict[str, str] | None = None
