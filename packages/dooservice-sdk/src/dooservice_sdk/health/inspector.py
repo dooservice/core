@@ -17,7 +17,13 @@ from typing import TYPE_CHECKING
 from dooservice_models import POSTGRES_CONTAINER_NAME, POSTGRES_SUPERUSER
 
 from .checks import CHECKS
-from .constants import SEPARATOR, TOP_TABLES_SQL
+from .constants import (
+    SCANNED_TABLES_SQL,
+    SEPARATOR,
+    SLOW_STATEMENTS_SQL,
+    STATEMENT_SEPARATOR,
+    TOP_TABLES_SQL,
+)
 
 if TYPE_CHECKING:
     from dooservice_docker import DockerClient
@@ -62,7 +68,39 @@ class DatabaseHealth:
             log.exception("could not inspect %s", database)
             report["error"] = str(error)
 
+        report["slow_statements"] = []
+        report["scanned_tables"] = []
+        try:
+            report["slow_statements"] = await self.slow_statements(database)
+            report["scanned_tables"] = await self.scanned_tables(database)
+        except Exception as error:
+            log.warning("could not read the statements of %s: %s", database, error)
+            report["statements_error"] = str(error)
+
         return report
+
+    async def slow_statements(self, database: str) -> list[dict]:
+        """What took this database's time, heaviest first. Empty until PostgreSQL runs with
+        `pg_stat_statements`, which its next swap in the maintenance window brings."""
+        rows = await self.query("postgres", SLOW_STATEMENTS_SQL.format(database=database), STATEMENT_SEPARATOR)
+        return [
+            {
+                "total_ms": int(row[0]),
+                "calls": int(row[1]),
+                "mean_ms": float(row[2]),
+                "rows": int(row[3]),
+                "query": row[4],
+            }
+            for row in rows
+            if len(row) >= 5
+        ]
+
+    async def scanned_tables(self, database: str) -> list[dict]:
+        return [
+            {"name": row[0], "seq_scans": int(row[1]), "index_scans": int(row[2]), "rows": int(row[3])}
+            for row in await self.query(database, SCANNED_TABLES_SQL)
+            if len(row) >= 4
+        ]
 
     @staticmethod
     def empty(database: str, error: str) -> dict:
@@ -118,7 +156,7 @@ class DatabaseHealth:
         rows = await self.query(database, f"SELECT to_regclass('public.{table}') IS NOT NULL")
         return bool(rows and rows[0] and rows[0][0] == "t")
 
-    async def query(self, database: str, sql: str) -> list[list[str]]:
+    async def query(self, database: str, sql: str, separator: str = SEPARATOR) -> list[list[str]]:
         """Runs one statement and returns its rows, already split into columns.
 
         `-t` drops the header, `-A` the alignment padding — and unaligned output
@@ -131,8 +169,8 @@ class DatabaseHealth:
         """
         result = await self.docker.run_command(
             POSTGRES_CONTAINER_NAME,
-            ["psql", "--no-psqlrc", "-U", POSTGRES_SUPERUSER, "-d", database, "-tA", "-c", sql],
+            ["psql", "--no-psqlrc", "-U", POSTGRES_SUPERUSER, "-d", database, "-tA", "-F", separator, "-c", sql],
         )
         if result.exit_code != 0:
             raise RuntimeError(result.output.strip() or f"psql exited {result.exit_code}")
-        return [line.split(SEPARATOR) for line in result.output.splitlines() if line.strip()]
+        return [line.split(separator) for line in result.output.splitlines() if line.strip()]
