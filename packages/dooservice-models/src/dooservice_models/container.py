@@ -44,6 +44,7 @@ class ContainerSpec(msgspec.Struct):
     name: str
     env: dict[str, str] = msgspec.field(default_factory=dict)
     ports: dict[int, int] = msgspec.field(default_factory=dict)
+    udp_ports: dict[int, int] = msgspec.field(default_factory=dict)
     volumes: dict[str, str] = msgspec.field(default_factory=dict)
     labels: dict[str, str] = msgspec.field(default_factory=dict)
     network: str | None = None
@@ -55,6 +56,10 @@ class ContainerSpec(msgspec.Struct):
     mem_limit: str | None = None  # e.g. "1920m"
     memswap_limit: str | None = None  # set equal to mem_limit to disable swap
     cpu_shares: int | None = None  # relative CPU weight (default Docker = 1024)
+    cpus: float | None = None  # hard ceiling, in cores
+    shm_size: str | None = None  # e.g. "1g"; Docker's own is 64 MB
+    oom_score_adj: int | None = None  # below zero, the kernel kills it after the others
+    log_options: dict[str, str] | None = None  # json-file options, e.g. max-size and max-file
 
 
 class ContainerInfo(msgspec.Struct):

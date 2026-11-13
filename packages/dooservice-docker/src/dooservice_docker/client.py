@@ -21,7 +21,7 @@ from dooservice_models import (
     ExecStatus,
 )
 
-from .constants import UNIX_SCHEME
+from .constants import EPHEMERAL_CPU_SHARES, UNIX_SCHEME
 from .errors import CommandGaveNoResultError, DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
 from .payload import ContainerPayload
@@ -170,7 +170,10 @@ class DockerClient(ContainerImages):
         network: str | None = None,
         volumes: dict[str, str] | None = None,
     ) -> ExecResult:
-        """Spawn a one-shot container, wait for it, return exit + logs, remove it."""
+        """Spawn a one-shot container, wait for it, return exit + logs, remove it.
+
+        Dumps, restores and builds run this way, beside instances serving people: they get
+        a quarter of an instance's weight of CPU, which only matters when CPU is short."""
         await self.ensure_image(image)
         volume_bindings = ContainerPayload.volumes_to_payload(volumes or {})
         container = await asyncio.to_thread(
@@ -181,6 +184,7 @@ class DockerClient(ContainerImages):
             network=network,
             volumes=volume_bindings or None,
             detach=True,
+            cpu_shares=EPHEMERAL_CPU_SHARES,
         )
         try:
             wait_result = await asyncio.to_thread(container.wait)
@@ -298,6 +302,12 @@ class DockerClient(ContainerImages):
         """Every container carrying a label, running or not, with all its labels."""
         found = await asyncio.to_thread(self.docker.containers.list, all=True, filters={"label": label})
         return [(container.attrs["Id"], dict(container.labels)) for container in found]
+
+    async def logs_since(self, container_id: str, since: int, until: int) -> str:
+        """What the container wrote to its standard output between those two Unix times."""
+        container = await self.fetch_container(container_id)
+        output = await asyncio.to_thread(container.logs, stdout=True, stderr=False, since=since, until=until)
+        return output.decode("utf-8", errors="replace")
 
     async def read_logs(self, container_id: str, tail: int = 100) -> str:
         container = await self.fetch_container(container_id)

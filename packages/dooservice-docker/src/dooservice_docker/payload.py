@@ -7,7 +7,7 @@ from dooservice_models import (
     Healthcheck,
 )
 
-from .constants import NANOSECONDS_PER_SECOND, READ_ONLY
+from .constants import NANO_CPUS_PER_CORE, NANOSECONDS_PER_SECOND, READ_ONLY
 
 
 class ContainerPayload:
@@ -24,8 +24,11 @@ class ContainerPayload:
         }
 
     @staticmethod
-    def ports_to_payload(ports: dict[int, int]) -> dict[str, int]:
-        return {f"{container_port}/tcp": host_port for container_port, host_port in ports.items()}
+    def ports_to_payload(ports: dict[int, int], udp_ports: dict[int, int] | None = None) -> dict[str, int]:
+        published = {f"{container_port}/tcp": host_port for container_port, host_port in ports.items()}
+        return published | {
+            f"{container_port}/udp": host_port for container_port, host_port in (udp_ports or {}).items()
+        }
 
     @staticmethod
     def volumes_to_payload(volumes: dict[str, str]) -> dict[str, dict[str, str]]:
@@ -44,7 +47,7 @@ class ContainerPayload:
             "image": spec.image,
             "name": spec.name,
             "environment": spec.env,
-            "ports": ContainerPayload.ports_to_payload(spec.ports),
+            "ports": ContainerPayload.ports_to_payload(spec.ports, spec.udp_ports),
             "volumes": ContainerPayload.volumes_to_payload(spec.volumes),
             "labels": spec.labels,
             "restart_policy": {"Name": spec.restart_policy.value},
@@ -66,4 +69,12 @@ class ContainerPayload:
             kwargs["memswap_limit"] = spec.memswap_limit
         if spec.cpu_shares:
             kwargs["cpu_shares"] = spec.cpu_shares
+        if spec.cpus:
+            kwargs["nano_cpus"] = int(spec.cpus * NANO_CPUS_PER_CORE)
+        if spec.shm_size:
+            kwargs["shm_size"] = spec.shm_size
+        if spec.oom_score_adj is not None:
+            kwargs["oom_score_adj"] = spec.oom_score_adj
+        if spec.log_options:
+            kwargs["log_config"] = {"type": "json-file", "config": dict(spec.log_options)}
         return kwargs
