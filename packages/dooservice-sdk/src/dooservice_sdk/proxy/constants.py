@@ -18,7 +18,6 @@ COMPRESSION_EXCLUDED_MIME = [
     "image/gif",
     "image/webp",
     "image/avif",
-    "image/svg+xml",
     "video/mp4",
     "video/mpeg",
     "video/webm",
@@ -31,3 +30,7 @@ COMPRESSION_EXCLUDED_MIME = [
     "application/x-rar-compressed",
     "application/x-7z-compressed",
 ]
+#: The codings offered to a browser that asks for them, the best first.
+COMPRESSION_ENCODINGS = "zstd,br,gzip"
+#: How long the proxy waits for Odoo to start answering: above its `limit_time_real` of 600 s.
+PROXY_RESPONSE_TIMEOUT = "660s"

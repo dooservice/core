@@ -1,8 +1,10 @@
 """Traefik routing labels for Odoo environment containers (Traefik v3.6).
 
-Two services (main + longpolling when workers >= 1), three shared
-middlewares (headers, buffer, compress), and routers per domain (primary
-+ optional verified custom domain).
+Two services (main + longpolling when workers >= 1), one middleware
+(compress), and routers per domain (primary + optional verified custom
+domain). Nothing buffers: a report or an export streams to the browser as
+Odoo writes it, and uploads are bounded by Odoo's own limit. Traefik sets
+`X-Forwarded-Proto` itself.
 
 Routing modes — switched by `tls_enabled`:
   - tls_enabled=False → HTTP-only routers on the `web` entrypoint, no
@@ -30,7 +32,7 @@ from __future__ import annotations
 from dooservice_models import DomainState, Environment, EnvironmentMode
 
 from ..status.constants import FAILURE_MIDDLEWARE
-from .constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, COMPRESSION_EXCLUDED_MIME
+from .constants import ACME_HTTP_RESOLVER, ACME_RESOLVER, COMPRESSION_ENCODINGS, COMPRESSION_EXCLUDED_MIME
 
 
 class OdooRoutingLabels:
@@ -53,7 +55,7 @@ class OdooRoutingLabels:
         self.multi_worker = (environment.config.base_workers + environment.config.extra_workers) >= 1
         self.main_service = f"{self.name}-svc"
         self.longpolling_service = f"{self.name}-lp-svc" if self.multi_worker else None
-        self.main_middlewares = f"{self.name}-headers,{self.name}-buffer,{self.name}-compress"
+        self.main_middlewares = f"{self.name}-compress"
         if failure_page and environment.mode == EnvironmentMode.PRODUCTION:
             self.main_middlewares += f",{FAILURE_MIDDLEWARE}@file"
         self.static_middlewares = f"{self.name}-compress"
@@ -77,12 +79,8 @@ class OdooRoutingLabels:
             "traefik.docker.network": self.proxy_network,
             f"traefik.http.services.{self.main_service}.loadbalancer.server.port": "8069",
             f"traefik.http.services.{self.main_service}.loadbalancer.responseForwarding.flushInterval": "100ms",
-            f"traefik.http.middlewares.{name}-headers.headers.customrequestheaders.X-Forwarded-Proto": "https"
-            if self.tls_enabled
-            else "http",
-            f"traefik.http.middlewares.{name}-buffer.buffering.maxRequestBodyBytes": "10485760",
-            f"traefik.http.middlewares.{name}-buffer.buffering.maxResponseBodyBytes": "0",
             f"traefik.http.middlewares.{name}-compress.compress": "true",
+            f"traefik.http.middlewares.{name}-compress.compress.encodings": COMPRESSION_ENCODINGS,
             f"traefik.http.middlewares.{name}-compress.compress.excludedContentTypes": ",".join(
                 COMPRESSION_EXCLUDED_MIME
             ),
