@@ -39,3 +39,5 @@ POSTGRES_OOM_SCORE_ADJ = -900
 TEMPLATE_EXTENSIONS = ("unaccent", "pg_trgm")
 #: Characters of a settings fingerprint kept on the container.
 FINGERPRINT_LENGTH = 16
+#: Twenty-three environments of two workers ask for 529 connections between their pools and their bus.
+MIN_MAX_CONNECTIONS = 600

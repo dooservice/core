@@ -25,6 +25,7 @@ from ..config import PostgresSettings
 from ..platform.pins import ImagePins
 from .constants import (
     FINGERPRINT_LENGTH,
+    MIN_MAX_CONNECTIONS,
     OBSERVABILITY,
     POSTGRES_OOM_SCORE_ADJ,
     POSTGRES_SHM_SIZE,
@@ -52,9 +53,9 @@ class SharedPostgresService:
     def pg_args(self) -> list[str]:
         pg = self.settings
         params: dict[str, str] = {
-            "max_connections": str(pg.max_connections),
+            "max_connections": str(self.max_connections),
             "superuser_reserved_connections": str(pg.superuser_reserved_connections),
-            **PostgresSizing(pg.max_connections).settings(),
+            **PostgresSizing(self.max_connections).settings(),
             "autovacuum_work_mem": pg.autovacuum_work_mem,
             "random_page_cost": pg.random_page_cost,
             "effective_io_concurrency": str(pg.effective_io_concurrency),
@@ -78,6 +79,12 @@ class SharedPostgresService:
         for key, value in params.items():
             args += ["-c", f"{key}={value}"]
         return args
+
+    @property
+    def max_connections(self) -> int:
+        """Never below what the pools of a full server add up to: a server set up when the
+        pools were smaller may still say 300 in its own configuration."""
+        return max(self.settings.max_connections, MIN_MAX_CONNECTIONS)
 
     def build_spec(self) -> ContainerSpec:
         return ContainerSpec(

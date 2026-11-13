@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.50.1] — 2026-11-13
+
+### Fixed
+- `max_connections` is never below 600, whatever a server's own configuration says: servers set up from the agent's old template say 300, and the pools of 3.50.0 add up to more on a full server.
+
 ## [3.50.0] — 2026-11-13
 
 ### Added
