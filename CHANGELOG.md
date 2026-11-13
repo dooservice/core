@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.51.0] — 2026-11-13
+
+### Added
+- **The slow statements of a database** (performance plan, phases 1 and 3): `query.db_health` also reports `slow_statements`, the twenty statements of that database that took the most time according to `pg_stat_statements`, with their calls, mean time and rows, and `scanned_tables`, the large tables read whole more often than through an index. Both are empty, with `statements_error`, until PostgreSQL runs with the extension.
+
 ## [3.50.1] — 2026-11-13
 
 ### Fixed
