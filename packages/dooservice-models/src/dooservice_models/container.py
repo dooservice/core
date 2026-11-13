@@ -66,6 +66,18 @@ class ContainerInfo(msgspec.Struct):
     health: HealthStatus = HealthStatus.NONE
 
 
+class ContainerVitals(msgspec.Struct, frozen=True):
+    """How a container is doing, as Docker sees it: whether it runs, how often it was
+    restarted, and whether the kernel last killed it for memory."""
+
+    id: str
+    status: str
+    health: str = ""
+    restart_count: int = 0
+    oom_killed: bool = False
+    memory_limit_bytes: int = 0
+
+
 class ExecResult(msgspec.Struct):
     exit_code: int
     output: str

@@ -16,6 +16,7 @@ from dooservice_models import (
     ContainerInfo,
     ContainerSpec,
     ContainerState,
+    ContainerVitals,
     ExecResult,
     ExecStatus,
 )
@@ -314,6 +315,23 @@ class DockerClient(ContainerImages):
             image=container.image.tags[0] if container.image and container.image.tags else "",
             state=ContainerState(container.status),
             status=container.status,
+        )
+
+    async def vitals_of(self, container_id: str) -> ContainerVitals | None:
+        """None when there is no such container."""
+        try:
+            container = await self.fetch_container(container_id)
+        except NotFound:
+            return None
+        attrs = container.attrs
+        state = attrs.get("State") or {}
+        return ContainerVitals(
+            id=attrs.get("Id", ""),
+            status=state.get("Status", ""),
+            health=(state.get("Health") or {}).get("Status", ""),
+            restart_count=int(attrs.get("RestartCount") or 0),
+            oom_killed=bool(state.get("OOMKilled")),
+            memory_limit_bytes=int((attrs.get("HostConfig") or {}).get("Memory") or 0),
         )
 
     async def ensure_network(self, name: str) -> None:
