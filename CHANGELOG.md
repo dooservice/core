@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.50.0] — 2026-11-13
+
+### Added
+- **Requests per instance** (performance plan, phase 1): Traefik writes its access log as JSON to its own log, and `RequestLog` reads it on every heartbeat. `EnvironmentUsage` gains `requests`, `server_errors` (5xx) and `p95_ms` over the last hour, counted in buckets per instance; websockets and long polls are counted but not timed.
+- **An instance that stops answering is restarted** (phase 2): a production Odoo failing for three minutes, or a container Docker left stopped while it should run, is restarted by the agent, waiting 5, 10 and 20 minutes between tries and giving up after three in an hour. `EnvironmentUsage.revived` counts them.
+- **pgdog is asked for a query** (phase 3): its own healthcheck only opens its port, so `UsageCollector.infrastructure` reports `unreachable` when a query through it, as an instance's own user, does not reach PostgreSQL.
+- **Production deployments go back by themselves** (phase 4): after the restart, production must answer its login page within five minutes; otherwise it returns to the commit it ran and the job fails with `deploy_rolled_back`. Modules are never updated by a deployment. Development is left on the new commit.
+- `ContainerSpec.cpus`, `shm_size`, `oom_score_adj`, `log_options` and `udp_ports`; `DockerClient.logs_since`.
+
+### Changed
+- **Odoo recycles its own workers before the kernel kills them** (phase 2): `limit_memory_soft` 640 MB and `limit_memory_hard` 1280 MB per process, `limit_request` 8192. The container holds every worker and the cron at the soft size, one at the hard size, and 512 MB for the master and the websocket process: 2432 MB with one worker, 3072 MB with two, 4352 MB with four. A CPU ceiling of two cores a worker, never above the server's. Every container's log rotates at 50 MB, three files.
+- **Connections add up** (phase 3): with workers, each Odoo process takes at most 4 connections and its pool is `(workers + 1) × 4 + 6 + 2`, so an instance cannot fill its own pool; `max_connections` defaults to 600. Pools are sized again when the agent starts.
+- **PostgreSQL sized from the machine** (phase 3): `PostgresSizing` works out `shared_buffers` (a quarter of the RAM, up to 16 GB), `effective_cache_size`, `maintenance_work_mem` and `work_mem`; `PostgresSettings` no longer has them, so the code, the template and the installer cannot disagree. `pg_stat_statements` is loaded, statements over a second, lock waits and long vacuums are logged, `/dev/shm` is 1 GB and the kernel kills an Odoo before PostgreSQL.
+- **Shared containers carry a fingerprint of what they are made with**, so a change of settings replaces PostgreSQL, pgdog or Traefik in the server's maintenance window. pgdog's `[general]` is written every time it starts.
+- **The web path** (phases 2 and 5): Traefik waits 660 s for Odoo, above its `limit_time_real`; HTTP/3 on servers with TLS; nothing buffers a response, so reports and exports stream (uploads are bounded by Odoo's own limit); compression offers zstd, brotli and gzip, SVG included; no duplicate `X-Forwarded-Proto`. One-shot containers (dumps, restores) get a quarter of an instance's CPU weight.
+
 ## [3.49.0] — 2026-11-13
 
 ### Added
