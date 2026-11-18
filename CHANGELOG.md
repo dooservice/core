@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.51.2] — 2026-11-18
+
+### Fixed
+- **Odoo with workers no longer recycles every worker as it starts.** 3.50.0 wrote `limit_memory_soft` at 640 MB and `limit_memory_hard` at 1.25 GB, but Odoo compares them with a process's virtual memory, far above what it holds: an Odoo of some 250 modules is near 1 GB virtual just started, so its workers left as soon as they were born and it never answered. `odoo.conf` carries Odoo's own defaults again, 2048 MB and 2560 MB; the container's memory is still sized from what each process holds.
+
 ## [3.51.1] — 2026-11-13
 
 ### Fixed
