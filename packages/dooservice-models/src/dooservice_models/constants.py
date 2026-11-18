@@ -61,11 +61,15 @@ ODOO_GEVENT_PORT = 8072
 
 #: A development environment: Odoo threaded, in one process, with no limits of its own.
 ODOO_DEVELOPMENT_MB = 1280
-#: What each Odoo process (every worker and the cron) may keep after a request before Odoo
-#: recycles it, and what it may never pass during one. Odoo's own defaults, 2048 and 2560,
-#: were above the whole container, so the kernel killed first.
+#: The memory each Odoo process (every worker and the cron) is given room for in its
+#: container: what it keeps between requests, and the most one request may add.
 ODOO_PROCESS_SOFT_MB = 640
 ODOO_PROCESS_HARD_MB = 1280
+#: Odoo's `limit_memory_soft` and `limit_memory_hard`, its own defaults. They are measured
+#: against a process's virtual memory, far above what it holds: an Odoo of some 250 modules
+#: is near 1 GB virtual just started, so lower values recycle every worker as it is born.
+ODOO_VIRTUAL_SOFT_MB = 2048
+ODOO_VIRTUAL_HARD_MB = 2560
 #: The master and the websocket process.
 ODOO_SHARED_MB = 512
 #: Each worker's ceiling of CPU, in cores: one instance cannot take the whole server.

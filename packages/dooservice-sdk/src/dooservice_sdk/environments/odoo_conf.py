@@ -20,7 +20,7 @@ import configparser
 from io import StringIO
 from pathlib import Path
 
-from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, ODOO_PROCESS_HARD_MB, ODOO_PROCESS_SOFT_MB, Environment
+from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, ODOO_VIRTUAL_HARD_MB, ODOO_VIRTUAL_SOFT_MB, Environment
 
 from .constants import (
     CONNECT_KEY_FILE,
@@ -73,8 +73,8 @@ class OdooConf:
         options["db_maxconn"] = str(OdooConf.how_many_connections(total_workers, pool_size))
         if total_workers >= 1:
             options["workers"] = str(total_workers)
-            options["limit_memory_soft"] = str(ODOO_PROCESS_SOFT_MB * MEGABYTE)
-            options["limit_memory_hard"] = str(ODOO_PROCESS_HARD_MB * MEGABYTE)
+            options["limit_memory_soft"] = str(ODOO_VIRTUAL_SOFT_MB * MEGABYTE)
+            options["limit_memory_hard"] = str(ODOO_VIRTUAL_HARD_MB * MEGABYTE)
             options["limit_request"] = str(LIMIT_REQUEST)
             options["gevent_port"] = str(ODOO_GEVENT_PORT)
             # There is one websocket process, it serves with gevent and it holds the bus's
