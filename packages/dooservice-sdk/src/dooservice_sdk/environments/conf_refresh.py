@@ -20,6 +20,7 @@ from dooservice_models import Environment, EnvironmentMode, LifecycleState
 from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
+from .conf_file import ConfFile
 from .service import EnvironmentService
 
 log = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ class ConfRefresh:
         project = await ProjectRepository.get_by_id(environment.project_id)
         root = projects_dir / project.name / environment.name
         path = root / "config" / "odoo.conf"
-        if not path.exists():
+        if not path.is_symlink() and not path.exists():
             return False
         await self.pool(environment)
         wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size, OdooConf.kept(path))
@@ -77,6 +78,6 @@ class ConfRefresh:
     @staticmethod
     def unchanged(path: Path, wanted: str) -> bool:
         try:
-            return path.read_text() == wanted
+            return ConfFile.text(path) == wanted
         except OSError:
             return False

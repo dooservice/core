@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 
+from ..environments.conf_file import ConfFile
 from ..environments.constants import CONNECT_KEY_FILE, CONNECT_KEY_OPTION, CONNECT_SERVER_WIDE, SERVER_WIDE_OPTION
 
 
@@ -56,11 +57,11 @@ class ConnectConfiguration:
         for environment in await EnvironmentRepository.list_all():
             project = await ProjectRepository.get_by_id(environment.project_id)
             path = self.projects_dir / project.name / environment.name / "config" / "odoo.conf"
-            if not path.exists() or self.has(path.read_text(), key):
+            if not ConfFile.present(path):
                 continue
-            staged = path.with_suffix(path.suffix + ".tmp")
-            staged.write_text(self.rewritten(path.read_text(), key))
-            staged.chmod(path.stat().st_mode)
-            staged.replace(path)
+            text = ConfFile.text(path)
+            if self.has(text, key):
+                continue
+            ConfFile.replace(path, self.rewritten(text, key))
             written += 1
         return written

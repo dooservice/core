@@ -22,6 +22,7 @@ from pathlib import Path
 
 from dooservice_models import ODOO_DATA_DIR, ODOO_GEVENT_PORT, ODOO_VIRTUAL_HARD_MB, ODOO_VIRTUAL_SOFT_MB, Environment
 
+from .conf_file import ConfFile
 from .constants import (
     CONNECT_KEY_FILE,
     CONNECT_KEY_OPTION,
@@ -110,18 +111,16 @@ class OdooConf:
     @staticmethod
     def write(path: Path, env: Environment, addons_paths: list[str], pool_size: int = 0) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(OdooConf.render(env, addons_paths, pool_size, OdooConf.kept(path)))
-        tmp.replace(path)
+        ConfFile.replace(path, OdooConf.render(env, addons_paths, pool_size, OdooConf.kept(path)))
 
     @staticmethod
     def kept(path: Path) -> dict[str, str]:
         """What the platform wrote into this file on its own, carried into the next one."""
         kept = OdooConf.remembered(path)
-        if not path.exists():
+        if not ConfFile.present(path):
             return kept
         cfg = configparser.ConfigParser(interpolation=None)
-        cfg.read(path)
+        cfg.read_string(ConfFile.text(path))
         return kept | {name: cfg.get("options", name) for name in KEPT_OPTIONS if cfg.has_option("options", name)}
 
     @staticmethod
@@ -136,10 +135,10 @@ class OdooConf:
 
     @staticmethod
     def read_addons_path(path: Path) -> list[str]:
-        if not path.exists():
+        if not ConfFile.present(path):
             return []
         cfg = configparser.ConfigParser(interpolation=None)
-        cfg.read(path)
+        cfg.read_string(ConfFile.text(path))
         raw = cfg.get("options", "addons_path", fallback="")
         items = [p.strip() for p in raw.split(",") if p.strip()]
         return [p for p in items if p != ODOO_BUILTIN_ADDONS]

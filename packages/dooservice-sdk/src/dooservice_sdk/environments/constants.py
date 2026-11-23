@@ -6,6 +6,10 @@ MANIFESTS = ("__manifest__.py", "__openerp__.py")
 
 ODOO_CONFIG_DIR = "/etc/odoo"
 ODOO_CONFIG_FILE = f"{ODOO_CONFIG_DIR}/odoo.conf"
+#: How the folder is mounted in a container: Odoo reads it, only the agent writes it.
+ODOO_CONFIG_MOUNT = f"{ODOO_CONFIG_DIR}:ro"
+#: A new `odoo.conf`, which holds the database password: its owner and group only.
+ODOO_CONF_MODE = 0o640
 
 ODOO_BUILTIN_ADDONS = "/usr/lib/python3/dist-packages/odoo/addons"
 #: The platform's own modules inside the image, last so a customer's module of the same
