@@ -29,6 +29,7 @@ from .constants import (
     CONNECT_SERVER_WIDE,
     CONNECTIONS_PER_PROCESS,
     CONNECTIONS_PER_WORKER,
+    ENVIRONMENT_OPTION,
     GEVENT_CONNECTIONS,
     KEPT_OPTIONS,
     LIMIT_REQUEST,
@@ -69,6 +70,7 @@ class OdooConf:
             "unaccent": "True",
             "data_dir": ODOO_DATA_DIR,
             MASTER_OPTION: MasterPassword.sealed(),
+            ENVIRONMENT_OPTION: str(env.id),
         }
         total_workers = env.config.base_workers + env.config.extra_workers
         options["db_maxconn"] = str(OdooConf.how_many_connections(total_workers, pool_size))

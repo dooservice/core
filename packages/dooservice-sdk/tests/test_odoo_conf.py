@@ -69,6 +69,7 @@ def test_only_options_odoo_knows_are_written() -> None:
         "websocket_rate_limit_delay",
         "limit_memory_soft",
         "limit_memory_hard",
+        "dooservice_environment_id",
         "limit_request",
     }
 

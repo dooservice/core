@@ -19,6 +19,8 @@ PLATFORM_ADDONS = "/opt/dooservice/addons"
 #: server-wide module that serves it: loaded from odoo.conf, never installed in a database.
 CONNECT_KEY_OPTION = "dooservice_connect_key"
 SERVER_WIDE_OPTION = "server_wide_modules"
+#: Which environment this Odoo is: Connect opens only a link signed for it.
+ENVIRONMENT_OPTION = "dooservice_environment_id"
 CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
 #: Beside the projects directory: the last key the platform gave, for an odoo.conf written
 #: before the next round reaches it, so a new environment takes Connect from its first start.
