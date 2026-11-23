@@ -74,6 +74,9 @@ ODOO_VIRTUAL_HARD_MB = 2560
 ODOO_SHARED_MB = 512
 #: Each worker's ceiling of CPU, in cores: one instance cannot take the whole server.
 ODOO_CPUS_PER_WORKER = 2.0
+#: Processes and threads one Odoo may hold, so a runaway module cannot exhaust the server's.
+#: Far above what its workers, their threads and a report's browser use.
+ODOO_PIDS_LIMIT = 2048
 #: Every container's log, rotated: a talkative instance does not fill the disk.
 CONTAINER_LOG_OPTIONS = {"max-size": "50m", "max-file": "3"}
 #

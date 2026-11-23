@@ -32,6 +32,15 @@ class ContainerImages(ImageListing, LeftoverListing):
             return ""
         return container.attrs.get("Image", "")
 
+    async def confined(self, container_id: str) -> bool:
+        """Whether it runs without capabilities and cannot gain privileges."""
+        try:
+            container = await asyncio.to_thread(self.docker.containers.get, container_id)
+        except NotFound:
+            return False
+        host = container.attrs.get("HostConfig") or {}
+        return "ALL" in (host.get("CapDrop") or []) and "no-new-privileges" in (host.get("SecurityOpt") or [])
+
     async def writes_to(self, container_id: str, destination: str) -> bool:
         """Whether this container has the folder at `destination` mounted for writing."""
         try:

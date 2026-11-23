@@ -60,6 +60,8 @@ class ContainerSpec(msgspec.Struct):
     shm_size: str | None = None  # e.g. "1g"; Docker's own is 64 MB
     oom_score_adj: int | None = None  # below zero, the kernel kills it after the others
     log_options: dict[str, str] | None = None  # json-file options, e.g. max-size and max-file
+    confined: bool = False  # no capabilities, no gaining privileges
+    pids_limit: int | None = None  # processes and threads it may hold
 
 
 class ContainerInfo(msgspec.Struct):

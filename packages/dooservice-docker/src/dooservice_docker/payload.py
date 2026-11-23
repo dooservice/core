@@ -7,7 +7,7 @@ from dooservice_models import (
     Healthcheck,
 )
 
-from .constants import NANO_CPUS_PER_CORE, NANOSECONDS_PER_SECOND, READ_ONLY
+from .constants import CONFINED_OPTIONS, NANO_CPUS_PER_CORE, NANOSECONDS_PER_SECOND, READ_ONLY
 
 
 class ContainerPayload:
@@ -77,4 +77,8 @@ class ContainerPayload:
             kwargs["oom_score_adj"] = spec.oom_score_adj
         if spec.log_options:
             kwargs["log_config"] = {"type": "json-file", "config": dict(spec.log_options)}
+        if spec.confined:
+            kwargs |= CONFINED_OPTIONS
+        if spec.pids_limit:
+            kwargs["pids_limit"] = spec.pids_limit
         return kwargs
