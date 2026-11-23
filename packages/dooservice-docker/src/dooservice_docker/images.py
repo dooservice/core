@@ -32,6 +32,15 @@ class ContainerImages(ImageListing, LeftoverListing):
             return ""
         return container.attrs.get("Image", "")
 
+    async def writes_to(self, container_id: str, destination: str) -> bool:
+        """Whether this container has the folder at `destination` mounted for writing."""
+        try:
+            container = await asyncio.to_thread(self.docker.containers.get, container_id)
+        except NotFound:
+            return False
+        mounts = container.attrs.get("Mounts") or []
+        return any(mount.get("Destination") == destination and mount.get("RW") for mount in mounts)
+
     async def health_of(self, container_id: str) -> str:
         """`healthy`, `unhealthy` or `starting` from its healthcheck; `running` or
         another state when it has none; nothing when there is no container."""

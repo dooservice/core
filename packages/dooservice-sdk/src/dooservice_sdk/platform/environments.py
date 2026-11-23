@@ -5,7 +5,8 @@ where a restart was coming anyway — a deploy — or in the server's window, on
 has waited long enough for a deploy to take it, or sooner when the platform marks it
 urgent, or when somebody asks. A production environment is backed up first. One that
 does not come up on the new image goes back to the one it had, and that image is not
-tried on it again.
+tried on it again. A container made when Odoo could still write its configuration folder
+is due in the next window, whatever its image: that folder is shared with the agent.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from dooservice_models.constants import ENVIRONMENT_HEALTH_TIMEOUT_SECONDS, ENVI
 
 from ..backup import BackupService
 from ..environments import EnvironmentService
+from ..environments.constants import ODOO_CONFIG_DIR
 from .constants import SECONDS_PER_DAY
 from .health import ContainerHealth
 from .pins import ImagePins
@@ -38,6 +40,7 @@ class EnvironmentImages:
         self.backups = backups
         self.pins = pins
         self.containers = ContainerRecreation(docker, environments)
+        self.exposed: set[str] = set()
 
     async def pending(self) -> list[Environment]:
         """Live environments whose container runs something other than their version's pin."""
@@ -51,7 +54,13 @@ class EnvironmentImages:
     async def is_pending(self, environment: Environment) -> bool:
         container = await self.environments.live_container(environment)
         wanted = await self.docker.image_id(self.pins.odoo(environment.odoo_version))
-        return bool(container and wanted) and await self.docker.running_image(container) != wanted
+        if not container or not wanted:
+            return False
+        if await self.docker.writes_to(container, ODOO_CONFIG_DIR):
+            self.exposed.add(str(environment.id))
+            return True
+        self.exposed.discard(str(environment.id))
+        return await self.docker.running_image(container) != wanted
 
     async def restart(self, environment: Environment) -> None:
         """What a deploy does at its end: a restart, or the new image when one is waiting —
@@ -65,9 +74,11 @@ class EnvironmentImages:
         return self.pins.rejected(str(environment.id), environment.odoo_version)
 
     def due(self, environment: Environment, urgent: bool) -> bool:
-        """Whether the window may take it now: waited long enough, or urgent."""
+        """Whether the window may take it now: waited long enough, urgent, or exposed."""
         if self.rejecting(environment):
             return False
+        if str(environment.id) in self.exposed:
+            return True
         waited = time.time() - self.pins.odoo_since(environment.odoo_version)
         return urgent or waited >= ENVIRONMENT_IMAGE_GRACE_DAYS * SECONDS_PER_DAY
 
