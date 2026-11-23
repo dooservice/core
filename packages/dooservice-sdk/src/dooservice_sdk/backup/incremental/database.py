@@ -100,7 +100,7 @@ class PostgresTools:
         foreign = "|".join(PRIVILEGED_EXTENSIONS)
         script = (
             f"set -e; pg_restore -l {inside} | grep -vE 'COMMENT - EXTENSION ({foreign})' > /tmp/wanted.list; "
-            f"pg_restore --no-owner --jobs={jobs} -L /tmp/wanted.list --dbname={name} {inside}"
+            f"pg_restore --no-owner --no-privileges --jobs={jobs} -L /tmp/wanted.list --dbname={name} {inside}"
         )
         if copy:
             script += f"; psql -q -v ON_ERROR_STOP=1 -d {name} -c {shlex.quote(NEW_IDENTITY)}"

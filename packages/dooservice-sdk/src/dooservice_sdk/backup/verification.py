@@ -18,7 +18,7 @@ import msgspec
 
 from dooservice_models import POSTGRES_IMAGE, Backup
 
-from .constants import HARMLESS, SANDBOX_ENV, SCRIPT, SHOWN_ERRORS, WORK_DIR
+from .constants import ABSENT_ROLE, HARMLESS, SANDBOX_ENV, SCRIPT, SHOWN_ERRORS, WORK_DIR
 from .restore_test_dump import RestoreTestDump
 from .service import BackupService
 
@@ -59,7 +59,7 @@ class BackupVerification:
         name = f"verify_{uuid.uuid4().hex[:12]}"
         result = await self.backups.docker.run_sealed(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
-            command=["sh", "-c", script.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],
+            command=["sh", "-c", script.format(name=name, harmless=HARMLESS, absent=ABSENT_ROLE, shown=SHOWN_ERRORS)],
             env=SANDBOX_ENV,
             volumes={str(work): f"{WORK_DIR}:ro"},
         )

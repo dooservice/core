@@ -37,6 +37,9 @@ WORK_DIR = "/work"
 #: platform's PostgreSQL (16): a `SET` of a setting 16 does not have. Odoo's own restore
 #: goes past it, as `psql` does without ON_ERROR_STOP, so it says nothing about the backup.
 HARMLESS = 'unrecognized configuration parameter "transaction_timeout"'
+#: A test's PostgreSQL has none of the server's roles, so a dump's `GRANT` to one of them says
+#: nothing about the backup.
+ABSENT_ROLE = 'ERROR:  role ".*" does not exist'
 SHOWN_ERRORS = 3
 #: Where a test's own PostgreSQL listens and who it signs in as: nothing of the server's.
 SANDBOX_ENV = {"PGHOST": "/tmp", "PGUSER": "postgres"}
@@ -57,7 +60,7 @@ SANDBOX_COUNT = (
 )
 SCRIPT = (
     SANDBOX_START + "gosu postgres psql -q -d {name} < /work/dump.sql 2> /tmp/errors.txt > /dev/null; "
-    "grep -F 'ERROR:' /tmp/errors.txt | grep -vF '{harmless}' > /tmp/failed.txt; " + SANDBOX_COUNT
+    "grep -F 'ERROR:' /tmp/errors.txt | grep -vF '{harmless}' | grep -vE '{absent}' > /tmp/failed.txt; " + SANDBOX_COUNT
 )
 
 #: Parts of one upload in flight at once: each is read into memory, fifty megabytes apiece.
@@ -65,7 +68,8 @@ PARTS_IN_FLIGHT = 4
 #: The same check for a backup made of a dump and a file list: `pg_restore` instead of
 #: `psql`, and its errors counted the same way.
 DUMP_SCRIPT = (
-    SANDBOX_START + "gosu postgres pg_restore --no-owner -d {name} < /work/base.dump 2> /tmp/errors.txt; "
+    SANDBOX_START
+    + "gosu postgres pg_restore --no-owner --no-privileges -d {name} < /work/base.dump 2> /tmp/errors.txt; "
     "grep -F 'error:' /tmp/errors.txt | grep -vF 'errors ignored on restore' > /tmp/failed.txt; " + SANDBOX_COUNT
 )
 
