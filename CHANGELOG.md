@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.58.0] — 2026-11-23
+
+### Changed
+- **Retention for backups every four hours.** Every scheduled backup stays 24 hours; after that the last of each of the environment's own days goes on into the 7 daily, 4 weekly and 3 monthly windows. A new one is in before an old one leaves.
+
+### Fixed
+- **A backup before an image renewal or a rebuild is no longer a manual one.** They took the three places of the manual backups and pushed out the ones people had made.
+
 ## [3.57.0] — 2026-11-23
 
 ### Security
