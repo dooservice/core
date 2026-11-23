@@ -36,6 +36,9 @@ POSTGRES_SHM_SIZE = "1g"
 #: The kernel kills an Odoo before PostgreSQL, which every Odoo on the server depends on.
 POSTGRES_OOM_SCORE_ADJ = -900
 #: Extensions every new database starts with: `template1` is what `createdb` copies.
+#: What the proxy may ask Docker: reading containers and networks and following events. Every
+#: other section is closed by the image's own defaults, and `POST` closes all writing.
+DOCKER_API_ALLOWED = {"CONTAINERS": "1", "NETWORKS": "1", "EVENTS": "1", "VERSION": "1", "PING": "1", "POST": "0"}
 #: Temporary files one session of an environment may hold: a runaway query fails by itself
 #: instead of filling the disk under every instance. Set per role, so nothing restarts.
 ROLE_TEMP_FILE_LIMIT = "16GB"

@@ -11,7 +11,7 @@ from __future__ import annotations
 from dooservice_transport.protocol.server_state import ComponentState
 
 from dooservice_docker import DockerClient
-from dooservice_models import ContainerSpec
+from dooservice_models import DOCKER_API_CONTAINER_NAME, DOCKER_API_PORT, ContainerSpec
 from dooservice_models.constants import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
     INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS,
@@ -21,6 +21,8 @@ from dooservice_models.constants import (
 )
 
 from ..bootstrap import Bootstrap
+from ..errors import PlatformStepFailedError
+from .health import ContainerHealth
 from .postgres_major import PostgresMajor
 from .swap import ContainerSwap
 
@@ -39,6 +41,8 @@ class InfrastructureUpdate:
                 return self.bootstrap.pgdog.build_spec()
             case "status":
                 return self.bootstrap.status_page.build_spec()
+            case "docker-api":
+                return self.bootstrap.docker_api.build_spec()
             case _:
                 self.bootstrap.proxy.ensure_acme_storage()
                 return self.bootstrap.proxy.build_spec()
@@ -74,6 +78,20 @@ class InfrastructureUpdate:
             return True
         return (await self.docker.labels_of(spec.name)).get(SPEC_LABEL, "") == wanted
 
+    async def docker_api_ready(self) -> None:
+        """Up before the proxy moves onto it: without it the proxy would route nothing."""
+        await self.bootstrap.docker_api.ensure_running()
+        if not await ContainerHealth(self.docker).wait(
+            DOCKER_API_CONTAINER_NAME, INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS
+        ):
+            raise PlatformStepFailedError("docker-api", "not healthy")
+
+    async def proxy_reads_docker(self) -> bool:
+        """A proxy that listens but cannot read Docker answers 404 for every instance."""
+        url = f"http://{DOCKER_API_CONTAINER_NAME}:{DOCKER_API_PORT}/_ping"
+        result = await self.docker.run_command(self.bootstrap.proxy_config.container_name, ["wget", "-qO-", url])
+        return result.exit_code == 0 and "OK" in result.output
+
     async def outdated(self) -> list[str]:
         """What runs something other than its pin and has a container to replace."""
         states = await self.states()
@@ -83,9 +101,16 @@ class InfrastructureUpdate:
         spec = self.spec_of(component)
         if component == "postgres":
             await PostgresMajor(self.docker, self.bootstrap.pins).check()
+        if component == "traefik":
+            await self.docker_api_ready()
         stop_seconds = POSTGRES_STOP_TIMEOUT_SECONDS if component == "postgres" else CONTAINER_STOP_TIMEOUT_SECONDS
         await self.swap.replace(
-            component, spec, INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS, stop_seconds, self.port_of(component)
+            component,
+            spec,
+            INFRASTRUCTURE_HEALTH_TIMEOUT_SECONDS,
+            stop_seconds,
+            self.port_of(component),
+            self.proxy_reads_docker if component == "traefik" else None,
         )
         if component == "postgres":
             await self.bootstrap.postgres.ensure_extensions()

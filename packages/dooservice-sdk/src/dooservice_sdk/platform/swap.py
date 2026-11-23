@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 import logging
 
 from dooservice_docker import DockerClient
@@ -24,8 +25,15 @@ class ContainerSwap:
         self.health = ContainerHealth(docker)
 
     async def replace(
-        self, step: str, spec: ContainerSpec, timeout_seconds: int, stop_seconds: int, port: int = 0
+        self,
+        step: str,
+        spec: ContainerSpec,
+        timeout_seconds: int,
+        stop_seconds: int,
+        port: int = 0,
+        works: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
+        """`works` is a further question for a container whose port answering proves little."""
         name = spec.name
         aside = f"{name}{PREVIOUS_CONTAINER_SUFFIX}"
         await self.docker.remove_container(aside, force=True, volumes=False)
@@ -36,6 +44,7 @@ class ContainerSwap:
             container = await self.docker.create_container(spec)
             await self.docker.start_container(container)
             healthy = await self.health.wait(name, timeout_seconds, port)
+            healthy = healthy and (works is None or await works())
         except Exception as failed:
             await self.restore(name, aside, stop_seconds)
             raise PlatformStepFailedError(step, str(failed)) from failed

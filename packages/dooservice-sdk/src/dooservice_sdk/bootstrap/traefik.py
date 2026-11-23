@@ -10,6 +10,9 @@ from docker.errors import NotFound
 
 from dooservice_docker import DockerClient
 from dooservice_models import (
+    DOCKER_API_CONTAINER_NAME,
+    DOCKER_API_NETWORK_NAME,
+    DOCKER_API_PORT,
     TRAEFIK_HTTP_PORT,
     TRAEFIK_HTTPS_PORT,
     TRAEFIK_IMAGE,
@@ -51,12 +54,12 @@ class TraefikProxyService:
             ports={TRAEFIK_HTTP_PORT: config.http_port, TRAEFIK_HTTPS_PORT: config.https_port},
             udp_ports={TRAEFIK_HTTPS_PORT: config.https_port} if self.http3 else {},
             volumes={
-                "/var/run/docker.sock": "/var/run/docker.sock",
                 str(self.letsencrypt_dir): "/letsencrypt",
                 str(self.certificates_dir): CERTIFICATES_MOUNT,
             },
             labels=self.build_labels(),
             network=config.network_name,
+            more_networks=[DOCKER_API_NETWORK_NAME],
             restart_policy=RestartPolicy.UNLESS_STOPPED,
             log_options=dict(CONTAINER_LOG_OPTIONS),
         )
@@ -71,6 +74,7 @@ class TraefikProxyService:
         config = self.proxy_config
         command = [
             "--providers.docker=true",
+            f"--providers.docker.endpoint=tcp://{DOCKER_API_CONTAINER_NAME}:{DOCKER_API_PORT}",
             "--providers.docker.exposedbydefault=false",
             f"--providers.docker.network={config.network_name}",
             f"--entrypoints.web.address=:{TRAEFIK_HTTP_PORT}",

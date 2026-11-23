@@ -17,6 +17,7 @@ from dooservice_models import (
 
 from ..config import Config
 from ..platform.pins import ImagePins
+from .docker_api import DockerApiService
 from .pgdog import PgDogService
 from .postgres import SharedPostgresService
 from .service_status import ServiceStatus
@@ -49,6 +50,7 @@ class Bootstrap:
         postgres = replace(config.postgres, superuser_password=config.superuser_password())
         self.postgres = SharedPostgresService(docker, postgres, network_name, self.pins)
         self.pgdog = PgDogService(docker, config.pgdog_config_dir, config.pgdog, network_name, self.pins)
+        self.docker_api = DockerApiService(docker, self.pins)
         self.status_page = StatusPageService(docker, config.status_dir, network_name, self.pins)
         self.proxy = TraefikProxyService(
             docker,
@@ -103,6 +105,7 @@ class Bootstrap:
     async def ensure_running(self) -> None:
         await self.ensure_databases()
         await self.status_page.ensure_running()
+        await self.docker_api.ensure_running()
         await self.proxy.ensure_running()
         await self.forget_capture()
 
@@ -129,6 +132,7 @@ class Bootstrap:
 
     async def stop(self) -> None:
         await self.proxy.stop()
+        await self.docker_api.stop()
         await self.status_page.stop()
         await self.pgdog.stop()
         await self.postgres.stop()
