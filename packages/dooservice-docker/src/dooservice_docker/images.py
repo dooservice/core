@@ -32,6 +32,11 @@ class ContainerImages(ImageListing, LeftoverListing):
             return ""
         return container.attrs.get("Image", "")
 
+    async def root_dir(self) -> str:
+        """Where Docker keeps images, volumes and so PostgreSQL's data; it may be its own disk."""
+        info = await asyncio.to_thread(self.docker.info)
+        return str(info.get("DockerRootDir") or "")
+
     async def confined(self, container_id: str) -> bool:
         """Whether it runs without capabilities and cannot gain privileges."""
         try:
