@@ -212,6 +212,7 @@ class EnvironmentService:
         )
         if init_result.exit_code != 0:
             raise DatabaseInitializationFailedError(init_result.exit_code, init_result.output.strip())
+        await self.pg.isolate(environment.config.pg_db_name, environment.config.pg_db_user)
 
     async def create_container(
         self,
@@ -437,6 +438,7 @@ class EnvironmentService:
         (temp_dir / temp_filename).unlink(missing_ok=True)
         if load_result.exit_code != 0:
             raise CloneFailedError("load", load_result.output.strip())
+        await self.pg.isolate(target.config.pg_db_name, target.config.pg_db_user)
 
     async def addons_mount(self, environment: Environment) -> tuple[Path | None, list[str]]:
         """The tree this environment loads from, and the paths inside it.

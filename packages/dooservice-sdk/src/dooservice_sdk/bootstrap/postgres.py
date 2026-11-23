@@ -165,6 +165,14 @@ class PostgresProvisioning:
     async def provision_environment(self, role: str, password: str) -> None:
         await self.sql(f"CREATE ROLE {role} WITH LOGIN CREATEDB PASSWORD '{password}'")
 
+    async def isolate(self, database: str, role: str) -> None:
+        """Only its own role may connect to a database, with whoever was granted it by name.
+        PostgreSQL lets every role connect to every database unless told otherwise."""
+        if not await self.rows(f"SELECT 1 FROM pg_database WHERE datname = '{database}'"):
+            return
+        await self.sql(f'GRANT CONNECT ON DATABASE "{database}" TO "{role}"')
+        await self.sql(f'REVOKE CONNECT ON DATABASE "{database}" FROM PUBLIC')
+
     async def deprovision_environment(self, database: str, role: str) -> None:
         await self.sql(
             f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity "

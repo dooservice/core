@@ -168,6 +168,7 @@ class PostgresTools:
         exists = f"SELECT 1 FROM pg_database WHERE datname = '{real}'"
         aside = f'ALTER DATABASE "{real}" RENAME TO "{replaced}"'
         into = f'ALTER DATABASE "{staged}" RENAME TO "{real}"'
+        closed = f'REVOKE CONNECT ON DATABASE "{real}" FROM PUBLIC'
         psql = "psql -q -v ON_ERROR_STOP=1 -d postgres"
         script = (
             f"set -e; dropdb --if-exists --force {replaced}; "
@@ -175,6 +176,7 @@ class PostgresTools:
             f"{psql} -o /dev/null -c {shlex.quote(leave)}; "
             f"{psql} -1 -c {shlex.quote(aside)} -c {shlex.quote(into)}; "
             f"else {psql} -c {shlex.quote(into)}; fi; "
+            f"{psql} -c {shlex.quote(closed)}; "
             f"dropdb --if-exists --force {replaced} || true"
         )
         result = await self.run(environment, folder, script, self.direct(environment))
