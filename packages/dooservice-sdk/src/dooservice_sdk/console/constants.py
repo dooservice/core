@@ -49,3 +49,12 @@ SHARED_BITS = stat.S_ISUID | stat.S_ISGID | stat.S_IWGRP | stat.S_IWOTH
 DEFAULT_FETCH = "+refs/heads/*:refs/remotes/origin/*"
 REDIRECTIONS = ("commondir", "config.worktree", "worktrees", "objects/info/http-alternates")
 ALTERNATES = "objects/info/alternates"
+
+#: The file that declares a repository's submodules, and how deep in a tree it is looked for.
+GITMODULES_FILE = ".gitmodules"
+GITMODULES_DEPTH = 4
+#: Repositories a console's `.gitmodules` may ask to see; more are ignored.
+POOLS_MOST_DECLARED = 64
+#: The one host asked whether a repository is public, and how long it is given to answer.
+PUBLIC_REPO_HOST = "github.com"
+PUBLIC_REPO_TIMEOUT_SECONDS = 5

@@ -18,7 +18,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from dooservice_git.checkout import Layout
 import msgspec
 
 from dooservice_docker import DockerClient
@@ -80,6 +79,7 @@ class OperatorWorkspace(msgspec.Struct):
     history_dir: str | None = None
     resume: bool = True
     image: str = ""
+    pools: list[str] = msgspec.field(default_factory=list)
 
     @property
     def has_repository(self) -> bool:
@@ -179,9 +179,8 @@ class OperatorSidecar:
         }
         if workspace.addons_dir is not None:
             volumes[workspace.addons_dir] = {"bind": ODOO_ADDONS_DIR, "mode": "rw"}
-            pools = Layout.containing(Path(workspace.addons_dir)).pools_dir
-            if pools.is_dir():
-                volumes[str(pools)] = {"bind": str(pools), "mode": "ro"}
+            for pool in workspace.pools:
+                volumes[pool] = {"bind": pool, "mode": "ro"}
         if workspace.history_dir is not None:
             volumes[workspace.history_dir] = {"bind": OPERATOR_HISTORY, "mode": "rw"}
         return volumes

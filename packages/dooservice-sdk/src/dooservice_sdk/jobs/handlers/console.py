@@ -21,6 +21,7 @@ from ...code import CodePublisher, PublishInput, PublishResult
 from ...console import OperatorWorkspace
 from ...console.control import Publish, PublishRequest
 from ...console.history import ConversationHistory
+from ...console.pool_mounts import PoolMounts
 from ...console.production_access import ProductionAccess
 from ...console.read_role import ConsoleReadRole
 from ...environments.odoo_conf import OdooConf
@@ -125,6 +126,7 @@ class ConsoleOpen:
             and (addons_dir / ".git").is_dir()
         )
         remote_url = f"git@github.com:{project.repo_full_name}.git" if project.repo_full_name else None
+        pools = await PoolMounts(ctx.sdk.git.where).of(project.name, remote_url, addons_dir) if has_repository else []
         workspace = OperatorWorkspace(
             environment_id=str(environment.id),
             environment_name=environment.name,
@@ -144,6 +146,7 @@ class ConsoleOpen:
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),
             image=ctx.sdk.pins.operator(environment.odoo_version),
+            pools=pools,
         )
         return workspace, remote_url
 
