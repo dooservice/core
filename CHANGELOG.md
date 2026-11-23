@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.53.0] — 2026-11-22
+
+### Security
+- **Odoo runs confined:** no Linux capabilities, no gaining privileges through a setuid program, and a ceiling of 2048 processes. A container made without this is renewed in the next maintenance window, with a backup first when it is production.
+- **A database opens only to its own role.** PostgreSQL lets every role connect to every database by default. New and restored databases are closed as they are made; `DatabaseIsolation` closes the existing ones when the agent starts. Roles granted by name, as a console's read role, keep their access.
+
 ## [3.52.1] — 2026-11-22
 
 ### Fixed
