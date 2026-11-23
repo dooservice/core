@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.55.0] — 2026-11-22
+
+### Security
+- **A console sees only the repositories its project can read.** Every console mounted all of gitd's pools, so it could read other projects' private repositories on the same server. It now gets its own repository, those its project holds a key for, and the ones its `.gitmodules` names only when GitHub serves them without credentials.
+
 ## [3.54.0] — 2026-11-22
 
 ### Added
