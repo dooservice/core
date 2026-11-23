@@ -38,16 +38,26 @@ WORK_DIR = "/work"
 #: goes past it, as `psql` does without ON_ERROR_STOP, so it says nothing about the backup.
 HARMLESS = 'unrecognized configuration parameter "transaction_timeout"'
 SHOWN_ERRORS = 3
-SCRIPT = (
-    "dropdb --if-exists {name} && createdb {name} && "
-    "psql -q -d {name} -f /work/dump.sql 2> /work/errors.txt > /dev/null; "
-    "grep -F 'ERROR:' /work/errors.txt | grep -vF '{harmless}' > /work/failed.txt; "
-    "echo errors=$(wc -l < /work/failed.txt); "
-    "head -n {shown} /work/failed.txt | sed 's/^/error: /'; "
-    "psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
+#: Where a test's own PostgreSQL listens and who it signs in as: nothing of the server's.
+SANDBOX_ENV = {"PGHOST": "/tmp", "PGUSER": "postgres"}
+#: A PostgreSQL that lives and dies with the test's container. What a backup holds runs as
+#: its superuser, and a backup can be uploaded by anybody who can deploy.
+SANDBOX_START = (
+    "gosu postgres initdb -A trust -U postgres -E UTF8 --locale=C -D /tmp/pg > /dev/null && "
+    "gosu postgres pg_ctl -D /tmp/pg -w -t 120 -l /tmp/pg.log -o "
+    "\"-c listen_addresses='' -c unix_socket_directories=/tmp -c fsync=off -c full_page_writes=off\" "
+    "start > /dev/null && gosu postgres createdb {name} && "
+)
+SANDBOX_COUNT = (
+    "echo errors=$(wc -l < /tmp/failed.txt); "
+    "head -n {shown} /tmp/failed.txt | sed 's/^/error: /'; "
+    "gosu postgres psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
     "where table_schema = 'public'\"; "
-    "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
-    "dropdb --if-exists {name}"
+    "gosu postgres psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\""
+)
+SCRIPT = (
+    SANDBOX_START + "gosu postgres psql -q -d {name} < /work/dump.sql 2> /tmp/errors.txt > /dev/null; "
+    "grep -F 'ERROR:' /tmp/errors.txt | grep -vF '{harmless}' > /tmp/failed.txt; " + SANDBOX_COUNT
 )
 
 #: Parts of one upload in flight at once: each is read into memory, fifty megabytes apiece.
@@ -55,15 +65,8 @@ PARTS_IN_FLIGHT = 4
 #: The same check for a backup made of a dump and a file list: `pg_restore` instead of
 #: `psql`, and its errors counted the same way.
 DUMP_SCRIPT = (
-    "dropdb --if-exists {name} && createdb {name} && "
-    "pg_restore --no-owner -d {name} /work/base.dump 2> /work/errors.txt; "
-    "grep -F 'error:' /work/errors.txt | grep -vF 'errors ignored on restore' > /work/failed.txt; "
-    "echo errors=$(wc -l < /work/failed.txt); "
-    "head -n {shown} /work/failed.txt | sed 's/^/error: /'; "
-    "psql -tA -d {name} -c \"select 'tables=' || count(*) from information_schema.tables "
-    "where table_schema = 'public'\"; "
-    "psql -tA -d {name} -c \"select 'users=' || count(*) from res_users\"; "
-    "dropdb --if-exists {name}"
+    SANDBOX_START + "gosu postgres pg_restore --no-owner -d {name} < /work/base.dump 2> /tmp/errors.txt; "
+    "grep -F 'error:' /tmp/errors.txt | grep -vF 'errors ignored on restore' > /tmp/failed.txt; " + SANDBOX_COUNT
 )
 
 #: The backups of an environment that was deleted are kept this long after its last one,

@@ -1,8 +1,8 @@
 """Proving a backup restores, without touching the environment it came from.
 
-A backup nobody has restored is a hope. This loads one into a database of its own,
-straight into PostgreSQL rather than through the pooler, counts what came back, and
-drops it. The environment, its database and its filestore are never involved.
+A backup nobody has restored is a hope. This loads one into a PostgreSQL of its own, inside
+a container with no network and no credentials, counts what came back and throws it all
+away. A backup can be uploaded, so what it holds is never run against the server's database.
 
 It needs room: the dump unpacked, and the database it becomes, about three times the
 dump. A server without that room says so and is skipped rather than filled.
@@ -16,16 +16,9 @@ import uuid
 
 import msgspec
 
-from dooservice_models import (
-    DOOSERVICE_NETWORK_NAME,
-    POSTGRES_CONTAINER_NAME,
-    POSTGRES_IMAGE,
-    POSTGRES_SUPERUSER,
-    Backup,
-)
+from dooservice_models import POSTGRES_IMAGE, Backup
 
-from ..bootstrap.postgres import PostgresProvisioning
-from .constants import HARMLESS, SCRIPT, SHOWN_ERRORS, WORK_DIR
+from .constants import HARMLESS, SANDBOX_ENV, SCRIPT, SHOWN_ERRORS, WORK_DIR
 from .restore_test_dump import RestoreTestDump
 from .service import BackupService
 
@@ -41,9 +34,8 @@ class Verdict(msgspec.Struct):
 
 
 class BackupVerification:
-    def __init__(self, backups: BackupService, superuser_password: str) -> None:
+    def __init__(self, backups: BackupService) -> None:
         self.backups = backups
-        self.superuser_password = superuser_password
 
     async def verify(self, backup: Backup) -> Verdict:
         verdict = Verdict(backup_id=str(backup.id))
@@ -63,24 +55,13 @@ class BackupVerification:
         return verdict
 
     async def load(self, work: Path, verdict: Verdict, script: str = SCRIPT) -> None:
-        """Restore the dump into a database of its own, signed in over the network.
-
-        The one connection on the platform that uses the superuser's password, so the
-        role is given the configured password first: a server whose role was created
-        with another one failed every test with "password authentication failed".
-        """
+        """Restore the dump into the test's own PostgreSQL; its folder is only read."""
         name = f"verify_{uuid.uuid4().hex[:12]}"
-        await PostgresProvisioning(self.backups.docker).set_superuser_password(self.superuser_password)
-        result = await self.backups.docker.run_ephemeral(
+        result = await self.backups.docker.run_sealed(
             image=self.backups.pins.infrastructure("postgres", POSTGRES_IMAGE),
             command=["sh", "-c", script.format(name=name, harmless=HARMLESS, shown=SHOWN_ERRORS)],
-            env={
-                "PGHOST": POSTGRES_CONTAINER_NAME,
-                "PGUSER": POSTGRES_SUPERUSER,
-                "PGPASSWORD": self.superuser_password,
-            },
-            network=DOOSERVICE_NETWORK_NAME,
-            volumes={str(work): WORK_DIR},
+            env=SANDBOX_ENV,
+            volumes={str(work): f"{WORK_DIR}:ro"},
         )
         figures = self.figures(result.output)
         verdict.errors = figures.get("errors", 0)

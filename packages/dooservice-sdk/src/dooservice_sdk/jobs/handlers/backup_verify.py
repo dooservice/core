@@ -25,7 +25,7 @@ class BackupVerify:
         if backup is None:
             return msgspec.to_builtins(Verdict(backup_id="", skipped="no completed backup to test"))
         await ctx.progress("Restoring the backup into a database of its own", 10)
-        verification = BackupVerification(ctx.sdk.backups, ctx.sdk.config.superuser_password())
+        verification = BackupVerification(ctx.sdk.backups)
         try:
             verdict = await verification.verify(backup)
         except Exception as error:

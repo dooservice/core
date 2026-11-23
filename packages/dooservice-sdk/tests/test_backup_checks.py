@@ -10,7 +10,6 @@ import httpx
 
 from dooservice_db_agent.repositories import BackupRepository
 from dooservice_models import (
-    POSTGRES_SUPERUSER,
     Backup,
     BackupSource,
     BackupState,
@@ -56,6 +55,7 @@ class Ephemeral(OfflineDocker):
         self.output = output
         self.env: dict[str, str] = {}
         self.command: list[str] = []
+        self.volumes: dict[str, str] = {}
         self.steps: list[str] = []
 
     async def run_command(
@@ -64,45 +64,30 @@ class Ephemeral(OfflineDocker):
         self.steps.append(command[-1])
         return ExecResult(exit_code=0, output="ALTER ROLE")
 
-    async def run_ephemeral(
-        self,
-        image: str,
-        command: list[str],
-        *,
-        env: dict[str, str] | None = None,
-        network: str | None = None,
-        volumes: dict[str, str] | None = None,
-    ) -> ExecResult:
-        self.env = env or {}
+    async def run_sealed(self, image: str, command: list[str], *, env: dict[str, str], volumes: dict[str, str]):
+        self.env = env
+        self.volumes = volumes
         self.command = command
         self.steps.append("restore")
         return ExecResult(exit_code=0, output=self.output)
 
 
 def verification(docker: Ephemeral, tmp_path: Path) -> BackupVerification:
-    return BackupVerification(BackupService(docker, tmp_path, pins=ImagePins(tmp_path)), "secret")
+    return BackupVerification(BackupService(docker, tmp_path, pins=ImagePins(tmp_path)))
 
 
-async def test_a_restore_test_signs_in_as_the_platform_superuser(tmp_path: Path) -> None:
-    """It signed in as `postgres`, a role no server has, and every test failed on Sunday."""
+async def test_a_restore_test_touches_nothing_of_the_server(tmp_path: Path) -> None:
+    """A backup can be uploaded: what it holds runs in its own PostgreSQL, with no password."""
     docker = Ephemeral()
     found = Verdict(backup_id="b")
 
     await verification(docker, tmp_path).load(tmp_path, found)
 
-    assert docker.env["PGUSER"] == POSTGRES_SUPERUSER
+    assert docker.steps == ["restore"], "the server's PostgreSQL is not asked for anything"
+    assert "PGPASSWORD" not in docker.env
+    assert docker.env["PGHOST"] == "/tmp"
+    assert list(docker.volumes.values()) == ["/work:ro"]
     assert found.ok
-
-
-async def test_the_superuser_is_given_the_configured_password_before_the_test_signs_in(tmp_path: Path) -> None:
-    """The role keeps the password its volume was created with; the test signs in with the
-    configured one. A server where the two differed failed every Sunday."""
-    docker = Ephemeral()
-
-    await verification(docker, tmp_path).load(tmp_path, Verdict(backup_id="b"))
-
-    assert docker.steps == [f"ALTER ROLE {POSTGRES_SUPERUSER} PASSWORD 'secret'", "restore"]
-    assert docker.env["PGPASSWORD"] == "secret"
 
 
 class Counting(BackupService):
