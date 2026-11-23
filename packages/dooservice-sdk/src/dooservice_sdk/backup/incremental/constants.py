@@ -25,6 +25,10 @@ DUMP_COMPRESSION = "zstd:3"
 RESTORE_JOBS = 4
 #: An empty database as Odoo creates one.
 PLAIN_DATABASE = "--template=template0 --encoding=UTF8 --lc-collate=C"
+#: A restore loads into a database of this name and takes the real one's place only when
+#: it is whole; the one it replaced goes by the second name until it is dropped.
+RESTORING_PREFIX = "restoring_"
+REPLACED_PREFIX = "replaced_"
 #: What a copy of a database changes so Odoo does not take it for the one it came from.
 NEW_IDENTITY = (
     "UPDATE ir_config_parameter SET value = gen_random_uuid()::text WHERE key = 'database.uuid'; "

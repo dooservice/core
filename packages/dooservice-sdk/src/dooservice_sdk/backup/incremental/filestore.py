@@ -46,8 +46,8 @@ class FilestoreTools:
     async def fill(
         self, environment: Environment, wanted: list[str], work: WorkFiles, source: Environment | None = None
     ) -> tuple[list[str], ExecResult]:
-        """Leave the filestore holding exactly `wanted`, copying what `source` has. Says
-        which files nobody here has, to be brought from the bucket."""
+        """Add `wanted` to the filestore, copying what `source` has. Says which files nobody
+        here has, to be brought from the bucket. Removes nothing: see `prune`."""
         tools = self.tools
         work.write(work.wanted, wanted)
         command = tools.filestore(
@@ -62,6 +62,16 @@ class FilestoreTools:
             work.wanted.unlink(missing_ok=True)
             work.missing.unlink(missing_ok=True)
         return absent, result
+
+    async def prune(self, environment: Environment, wanted: list[str], work: WorkFiles) -> ExecResult:
+        """Remove what `wanted` does not name, once the restore it belongs to has succeeded."""
+        tools = self.tools
+        work.write(work.wanted, wanted)
+        command = tools.filestore("prune", tools.filestore_of(environment), tools.inside(work.wanted))
+        try:
+            return await self.run(environment, command)
+        finally:
+            work.wanted.unlink(missing_ok=True)
 
     async def transfer(
         self, environment: Environment, action: str, signed: dict[str, str], work: WorkFiles, root: str = ""

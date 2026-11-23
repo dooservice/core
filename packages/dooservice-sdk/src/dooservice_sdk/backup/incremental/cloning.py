@@ -58,6 +58,7 @@ class DirectClone:
         finally:
             work.dump.unlink(missing_ok=True)
         await self.load.fill(target, list(listing), source, project_name, work, source)
+        await self.load.prune(target, list(listing), work)
         if neutralize:
             await self.neutralize(target)
 

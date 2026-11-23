@@ -1,14 +1,16 @@
 """Putting a backup made of a dump and a file list into an environment.
 
-The database is dropped and restored from the dump. The filestore is then made to hold
-exactly the files the backup names: those already there stay, those `source` has are
-copied, those added since the backup are removed, and the rest come from the bucket.
-So a backup of last week brings back last week's files and no others.
+The dump is restored beside the real database and the backup's files are added to the
+filestore: those already there stay, those `source` has are copied and the rest come from
+the bucket. Only when all of that worked does the restored database take the real one's
+place and the files added since the backup go. A restore that fails leaves the environment
+as it was, so a backup of last week brings back last week's data or changes nothing.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 import uuid
 
@@ -24,6 +26,8 @@ from .output import ContainerOutput
 from .place import BackupPlace
 from .remote import FilestoreRemote
 from .work_files import WorkFiles
+
+log = logging.getLogger(__name__)
 
 
 class ArchiveLoad:
@@ -48,13 +52,31 @@ class ArchiveLoad:
         manifest = await asyncio.to_thread(packed.manifest)
         try:
             await asyncio.to_thread(packed.extract_dump, work.dump)
-            loaded = await self.postgres.load(environment, work.dump, copy=copy)
-            if loaded.exit_code != 0:
-                raise RestoreFailedError(loaded.output.strip())
+            staged = await self.postgres.stage(environment, work.dump, copy=copy)
+            if staged.exit_code != 0:
+                raise RestoreFailedError(staged.output.strip())
         finally:
             work.dump.unlink(missing_ok=True)
-        if manifest.with_filestore:
-            await self.fill(environment, list(manifest.files), owner, project_name, work, source)
+        wanted = list(manifest.files) if manifest.with_filestore else []
+        try:
+            if manifest.with_filestore:
+                await self.fill(environment, wanted, owner, project_name, work, source)
+        except Exception:
+            await self.postgres.discard(environment, archive.parent)
+            raise
+        swapped = await self.postgres.swap(environment, archive.parent)
+        if swapped.exit_code != 0:
+            raise RestoreFailedError(swapped.output.strip())
+        await self.prune(environment, wanted, work)
+
+    async def prune(self, environment: Environment, wanted: list[str], work: WorkFiles) -> None:
+        """Files left over only take room, so failing here does not fail what already worked.
+        An empty list says nothing about the files there, so it removes none."""
+        if not wanted:
+            return
+        result = await self.files.prune(environment, wanted, work)
+        if result.exit_code != 0:
+            log.warning("could not remove the files added since the backup of %s", environment.name)
 
     async def fill(
         self,

@@ -1,9 +1,10 @@
 """List, put back and pack an Odoo filestore, run inside the environment's container.
 
 `list DIR OUT` writes `digest<TAB>size` for every file Odoo named after its content.
-`fill DIR WANTED MISSING [SOURCE]` leaves DIR holding exactly the digests in WANTED:
-what is there stays, what SOURCE has is copied, what nobody has goes to MISSING, and
-what WANTED does not name is removed. `pack ZIP DUMP WANTED DIR SPARE` writes the zip
+`fill DIR WANTED MISSING [SOURCE]` adds the digests in WANTED to DIR: what is there stays,
+what SOURCE has is copied and what nobody has goes to MISSING. Nothing is removed, so a
+restore that fails halfway has lost nothing. `prune DIR WANTED` then removes what WANTED
+does not name. `pack ZIP DUMP WANTED DIR SPARE` writes the zip
 Odoo restores from a plain dump and those files, taken from DIR or else from SPARE.
 """
 
@@ -62,11 +63,14 @@ class Filestore:
                 copied += 1
             else:
                 missing.append(digest)
+        print(f"copied={copied} missing={len(missing)}")
+        return missing
+
+    def prune(self, wanted: set[str]) -> None:
         extra = [digest for digest in self.digests() if digest not in wanted]
         for digest in extra:
             self.path(digest).unlink()
-        print(f"copied={copied} removed={len(extra)} missing={len(missing)}")
-        return missing
+        print(f"removed={len(extra)}")
 
     def pack(self, archive: str, dump: str, wanted: list[str], spare: Filestore) -> None:
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as packed:
@@ -90,6 +94,8 @@ class Command:
             source = Filestore(args[4]) if len(args) > 4 else None
             missing = root.fill(set(cls.lines(args[2])), source)
             Path(args[3]).write_text("".join(f"{digest}\n" for digest in missing))
+        elif action == "prune":
+            root.prune(set(cls.lines(args[2])))
         elif action == "pack":
             Filestore(args[4]).pack(args[1], args[2], cls.lines(args[3]), Filestore(args[5]))
 
