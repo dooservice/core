@@ -13,3 +13,13 @@ HEADER_END = b"\r\n\r\n"
 NANO_CPUS_PER_CORE = 1_000_000_000
 #: The CPU weight of a one-shot container, against the 1024 Docker gives by default.
 EPHEMERAL_CPU_SHARES = 256
+#: A one-shot container running what somebody else wrote: no network, none of root's powers
+#: but dropping to another user and reading its input, and a ceiling on what it can take.
+SEALED_OPTIONS = {
+    "network_mode": "none",
+    "cap_drop": ["ALL"],
+    "cap_add": ["SETUID", "SETGID", "DAC_READ_SEARCH"],
+    "security_opt": ["no-new-privileges"],
+    "pids_limit": 256,
+    "mem_limit": "2g",
+}

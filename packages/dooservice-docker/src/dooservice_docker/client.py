@@ -21,7 +21,7 @@ from dooservice_models import (
     ExecStatus,
 )
 
-from .constants import EPHEMERAL_CPU_SHARES, UNIX_SCHEME
+from .constants import EPHEMERAL_CPU_SHARES, SEALED_OPTIONS, UNIX_SCHEME
 from .errors import CommandGaveNoResultError, DockerError, DockerSocketUnavailableError, ImagePullFailedError
 from .images import ContainerImages
 from .payload import ContainerPayload
@@ -174,6 +174,17 @@ class DockerClient(ContainerImages):
 
         Dumps, restores and builds run this way, beside instances serving people: they get
         a quarter of an instance's weight of CPU, which only matters when CPU is short."""
+        return await self.one_shot(image, command, env, volumes, {"network": network})
+
+    async def run_sealed(
+        self, image: str, command: list[str], *, env: dict[str, str], volumes: dict[str, str]
+    ) -> ExecResult:
+        """The same for content nobody vouches for: it reaches nothing outside itself."""
+        return await self.one_shot(image, command, env, volumes, SEALED_OPTIONS)
+
+    async def one_shot(
+        self, image: str, command: list[str], env: dict[str, str] | None, volumes: dict[str, str] | None, options: dict
+    ) -> ExecResult:
         await self.ensure_image(image)
         volume_bindings = ContainerPayload.volumes_to_payload(volumes or {})
         container = await asyncio.to_thread(
@@ -181,10 +192,10 @@ class DockerClient(ContainerImages):
             image,
             command=command,
             environment=env or {},
-            network=network,
             volumes=volume_bindings or None,
             detach=True,
             cpu_shares=EPHEMERAL_CPU_SHARES,
+            **options,
         )
         try:
             wait_result = await asyncio.to_thread(container.wait)
