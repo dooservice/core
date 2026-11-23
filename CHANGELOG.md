@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.54.0] — 2026-11-22
+
+### Added
+- `DockerClient.root_dir`: where Docker keeps images and volumes, which may be a disk of its own.
+
+### Fixed
+- **A backup or a query cannot fill the disk under every instance.** A backup checks first that it fits, from the size of the last good one plus 2 GB left free, and fails with the reason otherwise. A restore test checks before it unpacks. Each environment's role may hold at most 16 GB of temporary files, set per role so nothing restarts.
+
 ## [3.53.0] — 2026-11-22
 
 ### Security
