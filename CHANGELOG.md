@@ -3,6 +3,20 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.52.0] — 2026-11-23
+
+### Security
+- **`odoo.conf` cannot be used to reach the host.** The agent no longer follows links when it reads or replaces it, its staged file has an unguessable name, and Odoo mounts the folder read only. A container that can still write there is renewed in the next maintenance window, with a backup first when it is production.
+- **A restore test runs in its own PostgreSQL**, in a container with no network and no credentials. It used to load the backup into the server's PostgreSQL as superuser, and a backup can be uploaded.
+- **`odoo.conf` says which environment it is**, so Connect opens only a link signed for it.
+
+### Fixed
+- **A restore replaces the data only once it is whole.** The dump loads beside the real database and the files beside the real filestore; both take the real names at the end. A restore that fails leaves the environment as it was. Odoo zips no longer go through `odoo db load --force`, which dropped everything first, and their SQL cannot run commands in the container.
+- **Backups holding pgvector restore.** The extension is created by the superuser, from a fixed list, before the load.
+
+### Operator notes
+- A restore connects directly to PostgreSQL, because the pooler only knows the environment's own database.
+
 ## [3.51.2] — 2026-11-18
 
 ### Fixed
