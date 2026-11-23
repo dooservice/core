@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.56.0] — 2026-11-22
+
+### Security
+- **Traefik no longer holds Docker's socket.** It faces the internet, so a flaw in it was root on the server. `dooservice-docker-api`, a new shared container on an internal network only Traefik joins, answers the reads routing needs and refuses every write. Traefik moves onto it in the maintenance window; the move checks that Traefik can read Docker through it and puts the previous container back when it cannot.
+
 ## [3.55.0] — 2026-11-22
 
 ### Security
