@@ -3,6 +3,14 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.57.0] — 2026-11-23
+
+### Security
+- **Each environment on a network of its own.** On the shared network every Odoo could open a connection to every other, past the proxy, and to PostgreSQL itself. An Odoo now shares a network only with the pooler and the proxy. The networks use addresses of their own, from the first range that overlaps nothing on the machine, since Docker's ranges run out at about thirty. Existing containers move in the next maintenance window.
+
+### Changed
+- A renewal that does not come up goes back to the image and the network it had, and the rest of the server's environments wait for the next round.
+
 ## [3.56.0] — 2026-11-22
 
 ### Security
