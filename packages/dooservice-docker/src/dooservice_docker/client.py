@@ -81,6 +81,8 @@ class DockerClient(ContainerImages):
         await self.ensure_image(spec.image)
         kwargs = ContainerPayload.container_spec_to_kwargs(spec)
         container = await asyncio.to_thread(self.docker.containers.create, **kwargs)
+        for name in spec.more_networks:
+            await self.connect_container(name, container.attrs["Id"])
         return container.attrs["Id"]
 
     async def start_container(self, container_id: str) -> None:
@@ -359,6 +361,12 @@ class DockerClient(ContainerImages):
         existing = await asyncio.to_thread(self.docker.networks.list, names=[name])
         if not existing:
             await asyncio.to_thread(self.docker.networks.create, name=name)
+
+    async def ensure_internal_network(self, name: str) -> None:
+        """A bridge with no way out: only what is joined to it can talk over it."""
+        existing = await asyncio.to_thread(self.docker.networks.list, names=[name])
+        if not existing:
+            await asyncio.to_thread(self.docker.networks.create, name=name, driver="bridge", internal=True)
 
     async def remove_network(self, name: str) -> None:
         try:

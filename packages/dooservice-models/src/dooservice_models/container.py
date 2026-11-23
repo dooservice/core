@@ -48,6 +48,7 @@ class ContainerSpec(msgspec.Struct):
     volumes: dict[str, str] = msgspec.field(default_factory=dict)
     labels: dict[str, str] = msgspec.field(default_factory=dict)
     network: str | None = None
+    more_networks: list[str] = msgspec.field(default_factory=list)  # joined before it starts
     command: list[str] | None = None
     entrypoint: list[str] | None = None
     working_dir: str | None = None

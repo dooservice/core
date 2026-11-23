@@ -12,6 +12,12 @@ CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
 HTTP_TIMEOUT_SECS = 30
 
 DOOSERVICE_NETWORK_NAME = "dooservice-shared-network"
+#: What stands between the proxy and Docker: it answers only the reads routing needs, on a
+#: network of its own that no instance is on.
+DOCKER_API_CONTAINER_NAME = "dooservice-docker-api"
+DOCKER_API_NETWORK_NAME = "dooservice-docker-api-network"
+DOCKER_API_IMAGE = "tecnativa/docker-socket-proxy:v0.4.2"
+DOCKER_API_PORT = 2375
 
 POSTGRES_IMAGE = "ghcr.io/dooservice/dooservice-postgres:16"
 POSTGRES_CONTAINER_NAME = "dooservice-postgres-backend"
@@ -156,7 +162,7 @@ ENVIRONMENT_HEALTH_TIMEOUT_SECONDS = 300
 HEALTH_POLL_SECONDS = 3
 POSTGRES_STOP_TIMEOUT_SECONDS = 60
 PREVIOUS_CONTAINER_SUFFIX = "-previous"
-INFRASTRUCTURE_ORDER = ("status", "pgdog", "traefik", "postgres")
+INFRASTRUCTURE_ORDER = ("status", "pgdog", "docker-api", "traefik", "postgres")
 
 CASE_READ_ONLY_ROLE_PREFIX = "ro_"
 
