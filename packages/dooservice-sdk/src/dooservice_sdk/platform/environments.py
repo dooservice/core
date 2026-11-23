@@ -6,7 +6,7 @@ has waited long enough for a deploy to take it, or sooner when the platform mark
 urgent, or when somebody asks. A production environment is backed up first. One that
 does not come up on the new image goes back to the one it had, and that image is not
 tried on it again. A container made when Odoo could still write its configuration folder
-is due in the next window, whatever its image: that folder is shared with the agent.
+or with more than it needs of root is due in the next window, whatever its image.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ class EnvironmentImages:
         wanted = await self.docker.image_id(self.pins.odoo(environment.odoo_version))
         if not container or not wanted:
             return False
-        if await self.docker.writes_to(container, ODOO_CONFIG_DIR):
+        if await self.docker.writes_to(container, ODOO_CONFIG_DIR) or not await self.docker.confined(container):
             self.exposed.add(str(environment.id))
             return True
         self.exposed.discard(str(environment.id))

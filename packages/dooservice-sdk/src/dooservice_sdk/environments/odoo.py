@@ -19,6 +19,7 @@ from dooservice_models import (
     ODOO_DATA_DIR,
     ODOO_DEVELOPMENT_MB,
     ODOO_IMAGE,
+    ODOO_PIDS_LIMIT,
     ODOO_PROCESS_HARD_MB,
     ODOO_PROCESS_SOFT_MB,
     ODOO_SHARED_MB,
@@ -149,6 +150,8 @@ class OdooContainer:
             cpu_shares=limits.cpu_shares(total_workers),
             cpus=limits.cpus(total_workers),
             log_options=dict(CONTAINER_LOG_OPTIONS),
+            confined=True,
+            pids_limit=ODOO_PIDS_LIMIT,
         )
 
     @staticmethod
