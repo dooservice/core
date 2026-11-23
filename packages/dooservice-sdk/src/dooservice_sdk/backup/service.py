@@ -40,6 +40,7 @@ from ..errors import (
 from ..platform.pins import ImagePins
 from .checksum import Fingerprint
 from .clock import StepClock
+from .disk_room import DiskRoom
 from .incremental.archive import BackupArchive
 from .incremental.collection import BlobCollection
 from .incremental.creation import IncrementalBackup
@@ -113,6 +114,7 @@ class BackupService:
 
         clock = StepClock()
         try:
+            await DiskRoom.ensure(host_dir, environment.id)
             path, vault_due = await self.made(backup, environment, host_dir, clock, offsite)
             size = path.stat().st_size
             backup.size_bytes = size

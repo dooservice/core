@@ -36,6 +36,9 @@ POSTGRES_SHM_SIZE = "1g"
 #: The kernel kills an Odoo before PostgreSQL, which every Odoo on the server depends on.
 POSTGRES_OOM_SCORE_ADJ = -900
 #: Extensions every new database starts with: `template1` is what `createdb` copies.
+#: Temporary files one session of an environment may hold: a runaway query fails by itself
+#: instead of filling the disk under every instance. Set per role, so nothing restarts.
+ROLE_TEMP_FILE_LIMIT = "16GB"
 TEMPLATE_EXTENSIONS = ("unaccent", "pg_trgm")
 #: Characters of a settings fingerprint kept on the container.
 FINGERPRINT_LENGTH = 16

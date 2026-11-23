@@ -27,12 +27,11 @@ class RestoreTestDump:
 
     @staticmethod
     async def from_archive(path: Path, work: Path) -> tuple[str, str]:
-        work.mkdir(exist_ok=True)
-        dump = work / ARCHIVE_DUMP
-        await asyncio.to_thread(BackupArchive(path).extract_dump, dump)
-        needed = dump.stat().st_size * DUMP_ROOM_NEEDED
+        needed = path.stat().st_size * DUMP_ROOM_NEEDED
         if shutil.disk_usage(path.parent).free < needed:
             return DUMP_SCRIPT, f"needs {needed // 1024**3 + 1} GB free"
+        work.mkdir(exist_ok=True)
+        await asyncio.to_thread(BackupArchive(path).extract_dump, work / ARCHIVE_DUMP)
         return DUMP_SCRIPT, ""
 
     @staticmethod

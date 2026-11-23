@@ -29,6 +29,7 @@ from .constants import (
     OBSERVABILITY,
     POSTGRES_OOM_SCORE_ADJ,
     POSTGRES_SHM_SIZE,
+    ROLE_TEMP_FILE_LIMIT,
     TEMPLATE_EXTENSIONS,
 )
 from .postgres_sizing import PostgresSizing
@@ -172,6 +173,7 @@ class PostgresProvisioning:
             return
         await self.sql(f'GRANT CONNECT ON DATABASE "{database}" TO "{role}"')
         await self.sql(f'REVOKE CONNECT ON DATABASE "{database}" FROM PUBLIC')
+        await self.sql(f"ALTER ROLE \"{role}\" SET temp_file_limit = '{ROLE_TEMP_FILE_LIMIT}'")
 
     async def deprovision_environment(self, database: str, role: str) -> None:
         await self.sql(

@@ -28,6 +28,11 @@ ACCEPTED_AFTER = 3
 
 UPLOAD_RETRY_WINDOW = timedelta(hours=24)
 
+#: Free disk a backup always leaves: PostgreSQL stops every instance on the server when its
+#: disk fills, and a backup that fills it would be the cause.
+BACKUP_RESERVE_BYTES = 2 * 1024**3
+#: What the next backup is expected to take over the size of the last one.
+BACKUP_GROWTH = 1.2
 ROOM_NEEDED = 3
 #: A custom-format dump is compressed to about a quarter of the SQL it holds, so the room
 #: a test needs is counted from it four times over.
