@@ -181,9 +181,20 @@ class PostgresProvisioning:
             f"WHERE datname = '{database}' AND pid <> pg_backend_pid()"
         )
         await self.sql(f"DROP DATABASE IF EXISTS {database}")
-        await self.sql(f"DROP ROLE IF EXISTS {role}")
+        await self.drop_role(role)
 
     async def drop_role(self, role: str) -> None:
+        """Permissions it was given in other databases are let go first: they stopped the role
+        from dropping and left a deleted project half removed. Anything it owns elsewhere is
+        not ours to remove, so the drop then fails and says so."""
+        query = (
+            "SELECT DISTINCT d.datname FROM pg_shdepend s JOIN pg_database d ON d.oid = s.dbid "
+            "JOIN pg_roles r ON r.oid = s.refobjid "
+            f"WHERE r.rolname = '{role}' AND s.deptype = 'a' AND NOT EXISTS ("
+            "SELECT 1 FROM pg_shdepend o WHERE o.refobjid = s.refobjid AND o.dbid = s.dbid AND o.deptype = 'o')"
+        )
+        for (database,) in await self.rows(query):
+            await self.sql(f'DROP OWNED BY "{role}"', database)
         await self.sql(f"DROP ROLE IF EXISTS {role}")
 
     async def drop_database(self, database: str) -> None:
