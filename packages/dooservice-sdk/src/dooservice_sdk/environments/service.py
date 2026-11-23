@@ -474,7 +474,7 @@ class EnvironmentService:
 
         volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
         if config_dir is not None:
-            volumes[config_dir] = odoo.ODOO_CONFIG_DIR
+            volumes[config_dir] = odoo.ODOO_CONFIG_MOUNT
         if addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
         return volumes, addons_paths

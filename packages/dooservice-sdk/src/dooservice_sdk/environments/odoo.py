@@ -29,7 +29,7 @@ from dooservice_models import (
 )
 
 from ..proxy.labels import OdooRoutingLabels
-from .constants import ODOO_BUILTIN_ADDONS, ODOO_CONFIG_DIR, ODOO_CONFIG_FILE
+from .constants import ODOO_BUILTIN_ADDONS, ODOO_CONFIG_FILE, ODOO_CONFIG_MOUNT
 
 
 class OdooResourceLimits:
@@ -119,7 +119,7 @@ class OdooContainer:
         if addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
         if config_dir is not None:
-            volumes[str(config_dir)] = ODOO_CONFIG_DIR
+            volumes[str(config_dir)] = ODOO_CONFIG_MOUNT
 
         total_workers = environment.config.base_workers + environment.config.extra_workers
         limits = OdooResourceLimits
