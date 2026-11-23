@@ -12,6 +12,15 @@ CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
 HTTP_TIMEOUT_SECS = 30
 
 DOOSERVICE_NETWORK_NAME = "dooservice-shared-network"
+#: Each environment's own network, with only its Odoo, the pooler and the proxy on it. The name
+#: sorts after the shared network on purpose: Docker takes a container's default route from the
+#: first of its networks by name, and the proxy and the pooler must keep the shared one.
+TENANT_NETWORK_PREFIX = "dooservice-tenant-"
+TENANT_NETWORK_LABEL = "sh.dooservice.tenant-network"
+#: Where those networks are carved from: the first range that touches nothing on the machine.
+TENANT_NETWORK_POOLS = ("10.213.0.0/16", "10.214.0.0/16", "10.215.0.0/16", "10.216.0.0/16", "10.217.0.0/16")
+#: Sixteen addresses each: Odoo, the pooler, the proxy and the one-shot containers of a job.
+TENANT_SUBNET_PREFIX = 28
 #: What stands between the proxy and Docker: it answers only the reads routing needs, on a
 #: network of its own that no instance is on.
 DOCKER_API_CONTAINER_NAME = "dooservice-docker-api"

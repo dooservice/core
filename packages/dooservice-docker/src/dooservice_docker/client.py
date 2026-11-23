@@ -10,6 +10,7 @@ import os
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
 from docker.models.containers import Container
+from docker.types import IPAMConfig, IPAMPool
 from docker.utils import parse_host
 
 from dooservice_models import (
@@ -367,6 +368,38 @@ class DockerClient(ContainerImages):
         existing = await asyncio.to_thread(self.docker.networks.list, names=[name])
         if not existing:
             await asyncio.to_thread(self.docker.networks.create, name=name, driver="bridge", internal=True)
+
+    async def create_subnet_network(self, name: str, subnet: str, labels: dict[str, str]) -> None:
+        """A bridge on the addresses given, where Docker's own ranges would run out."""
+        ipam = IPAMConfig(pool_configs=[IPAMPool(subnet=subnet)])
+        await asyncio.to_thread(self.docker.networks.create, name=name, driver="bridge", ipam=ipam, labels=labels)
+
+    async def networks_labelled(self, label: str) -> list[str]:
+        found = await asyncio.to_thread(self.docker.networks.list, filters={"label": label})
+        return [network.name for network in found if network.name]
+
+    async def subnets(self) -> list[str]:
+        """Every range a Docker network holds on this machine."""
+        found = await asyncio.to_thread(self.docker.networks.list)
+        return [
+            entry["Subnet"]
+            for network in found
+            for entry in (network.attrs.get("IPAM") or {}).get("Config") or []
+            if entry.get("Subnet")
+        ]
+
+    async def networks_of(self, container_id: str) -> set[str]:
+        """The networks a container is on; none when there is no such container."""
+        try:
+            container = await asyncio.to_thread(self.docker.containers.get, container_id)
+        except NotFound:
+            return set()
+        return set((container.attrs.get("NetworkSettings") or {}).get("Networks") or {})
+
+    async def members_of(self, network_name: str) -> set[str]:
+        network = await asyncio.to_thread(self.docker.networks.get, network_name)
+        await asyncio.to_thread(network.reload)
+        return {entry["Name"] for entry in (network.attrs.get("Containers") or {}).values()}
 
     async def remove_network(self, name: str) -> None:
         try:
