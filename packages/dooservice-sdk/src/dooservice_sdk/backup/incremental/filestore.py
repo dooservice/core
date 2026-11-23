@@ -7,6 +7,8 @@ environment's own image, with the programs of `scripts` copied next to the backu
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from dooservice_docker import DockerClient
 from dooservice_models import Environment, ExecResult
 
@@ -72,6 +74,24 @@ class FilestoreTools:
             return await self.run(environment, command)
         finally:
             work.wanted.unlink(missing_ok=True)
+
+    async def unpack(self, environment: Environment, archive: Path) -> ExecResult:
+        """An Odoo zip's files into a folder beside the filestore."""
+        tools = self.tools
+        command = tools.filestore("unpack", tools.staged_filestore_of(environment), tools.inside(archive))
+        return await self.run(environment, command)
+
+    async def exchange(self, environment: Environment, action: str) -> ExecResult:
+        """`take`: the unpacked folder becomes the filestore. `untake` undoes it, `settle` drops what it replaced,
+        `clear` drops what was unpacked."""
+        tools = self.tools
+        command = tools.filestore(
+            action,
+            tools.filestore_of(environment),
+            tools.staged_filestore_of(environment),
+            tools.replaced_filestore_of(environment),
+        )
+        return await self.run(environment, command)
 
     async def transfer(
         self, environment: Environment, action: str, signed: dict[str, str], work: WorkFiles, root: str = ""

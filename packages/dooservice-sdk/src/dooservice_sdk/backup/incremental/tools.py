@@ -14,6 +14,8 @@ from dooservice_models import DOOSERVICE_NETWORK_NAME, ODOO_BACKUPS_DIR, ODOO_DA
 from .constants import (
     FILESTORE_ROOT,
     FILESTORE_SCRIPT,
+    REPLACED_PREFIX,
+    RESTORING_PREFIX,
     SCRIPTS_PACKAGE,
     SOURCE_DATA_DIR,
     TOOLS_MOUNT,
@@ -47,6 +49,14 @@ class ContainerTools:
     @staticmethod
     def filestore_of(environment: Environment) -> str:
         return f"{FILESTORE_ROOT}/{environment.config.pg_db_name}"
+
+    @staticmethod
+    def staged_filestore_of(environment: Environment) -> str:
+        return f"{FILESTORE_ROOT}/{RESTORING_PREFIX}{environment.id.hex}"
+
+    @staticmethod
+    def replaced_filestore_of(environment: Environment) -> str:
+        return f"{FILESTORE_ROOT}/{REPLACED_PREFIX}{environment.id.hex}"
 
     @staticmethod
     def source_filestore_of(environment: Environment) -> str:

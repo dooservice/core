@@ -29,6 +29,9 @@ PLAIN_DATABASE = "--template=template0 --encoding=UTF8 --lc-collate=C"
 #: it is whole; the one it replaced goes by the second name until it is dropped.
 RESTORING_PREFIX = "restoring_"
 REPLACED_PREFIX = "replaced_"
+#: Extensions a backup may hold that only a superuser can create. Only these are created for
+#: it: the name comes from a file somebody may have uploaded.
+PRIVILEGED_EXTENSIONS = ("vector",)
 #: What a copy of a database changes so Odoo does not take it for the one it came from.
 NEW_IDENTITY = (
     "UPDATE ir_config_parameter SET value = gen_random_uuid()::text WHERE key = 'database.uuid'; "

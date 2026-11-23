@@ -51,6 +51,7 @@ from .incremental.restoring import ArchiveLoad
 from .incremental.tools import ContainerTools
 from .incremental.vault_zip import VaultZip
 from .incremental.work_files import WorkFiles
+from .incremental.zip_load import ZipLoad
 from .local_copies import LocalCopies
 from .orchestrated import OrchestratorStorage
 from .retention import Retention
@@ -363,25 +364,13 @@ class BackupService:
             finally:
                 await self.docker.start_container(environment.container())
             return
-        container_path = f"{ODOO_BACKUPS_DIR}/{filename}"
-        command = OdooContainer.build_load_cmd(environment, container_path)
-        if backup.backup_type == BackupType.DATABASE:
-            command = OdooContainer.keeping_the_filestore(environment, command)
         await self.docker.stop_container(environment.container())
         try:
-            result = await self.docker.run_ephemeral(
-                image=self.pins.odoo(environment.odoo_version),
-                command=command,
-                network=DOOSERVICE_NETWORK_NAME,
-                volumes={
-                    f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR,
-                    str(host_dir): ODOO_BACKUPS_DIR,
-                },
+            await ZipLoad(self.postgres_tools, self.filestore_tools(host_dir)).into(
+                environment, host_dir / filename, keep_files=backup.backup_type == BackupType.DATABASE
             )
         finally:
             await self.docker.start_container(environment.container())
-        if result.exit_code != 0:
-            raise RestoreFailedError(result.output.strip())
 
     async def get(self, backup_id: UUID) -> Backup:
         backup = await BackupRepository.get(backup_id)

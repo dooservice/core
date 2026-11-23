@@ -4,7 +4,9 @@
 `fill DIR WANTED MISSING [SOURCE]` adds the digests in WANTED to DIR: what is there stays,
 what SOURCE has is copied and what nobody has goes to MISSING. Nothing is removed, so a
 restore that fails halfway has lost nothing. `prune DIR WANTED` then removes what WANTED
-does not name. `pack ZIP DUMP WANTED DIR SPARE` writes the zip
+does not name. `unpack STAGED ZIP` writes an Odoo zip's files into a folder of their own;
+`take DIR STAGED REPLACED` makes it the filestore, `untake` undoes that, `settle` drops what
+it replaced and `clear` drops what was unpacked. `pack ZIP DUMP WANTED DIR SPARE` writes the zip
 Odoo restores from a plain dump and those files, taken from DIR or else from SPARE.
 """
 
@@ -13,6 +15,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
+import stat
 import string
 import sys
 import zipfile
@@ -80,6 +83,59 @@ class Filestore:
                 packed.write(found, f"filestore/{digest[:2]}/{digest}", zipfile.ZIP_STORED)
 
 
+class Exchange:
+    """A filestore replaced by renaming folders, so it is whole before and after."""
+
+    def __init__(self, real: str, staged: str, replaced: str) -> None:
+        self.real = Path(real)
+        self.staged = Path(staged)
+        self.replaced = Path(replaced)
+
+    def take(self) -> None:
+        shutil.rmtree(self.replaced, ignore_errors=True)
+        if self.real.exists():
+            os.rename(self.real, self.replaced)
+        if self.staged.exists():
+            os.rename(self.staged, self.real)
+
+    def untake(self) -> None:
+        if self.real.exists():
+            os.rename(self.real, self.staged)
+        if self.replaced.exists():
+            os.rename(self.replaced, self.real)
+
+    def settle(self) -> None:
+        shutil.rmtree(self.replaced, ignore_errors=True)
+
+    def clear(self) -> None:
+        shutil.rmtree(self.staged, ignore_errors=True)
+
+
+class Unpacking:
+    """Only what is under `filestore/`, and nothing that would land outside the folder:
+    the zip may have been uploaded."""
+
+    @staticmethod
+    def into(root: Path, archive: str) -> None:
+        shutil.rmtree(root, ignore_errors=True)
+        root.mkdir(parents=True)
+        written = 0
+        with zipfile.ZipFile(archive) as packed:
+            for member in packed.infolist():
+                parts = Path(member.filename).parts
+                if member.is_dir() or len(parts) < 2 or parts[0] != "filestore":
+                    continue
+                is_link = stat.S_ISLNK(member.external_attr >> 16)
+                if member.filename.startswith("/") or ".." in parts or is_link:
+                    raise ValueError(f"unsafe path in the backup: {member.filename}")
+                target = root.joinpath(*parts[1:])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with packed.open(member) as source, open(target, "wb") as copied:
+                    shutil.copyfileobj(source, copied)
+                written += 1
+        print(f"unpacked={written}")
+
+
 class Command:
     @staticmethod
     def lines(path: str) -> list[str]:
@@ -96,6 +152,10 @@ class Command:
             Path(args[3]).write_text("".join(f"{digest}\n" for digest in missing))
         elif action == "prune":
             root.prune(set(cls.lines(args[2])))
+        elif action == "unpack":
+            Unpacking.into(Path(args[1]), args[2])
+        elif action in ("take", "untake", "settle", "clear"):
+            getattr(Exchange(args[1], args[2], args[3]), action)()
         elif action == "pack":
             Filestore(args[4]).pack(args[1], args[2], cls.lines(args[3]), Filestore(args[5]))
 

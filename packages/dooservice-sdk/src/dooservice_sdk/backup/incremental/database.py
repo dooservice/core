@@ -11,6 +11,7 @@ of the backups folder the container mounts.
 from __future__ import annotations
 
 from pathlib import Path
+import secrets
 import shlex
 
 from dooservice_docker import DockerClient
@@ -19,12 +20,21 @@ from dooservice_models import (
     POSTGRES_CONTAINER_NAME,
     POSTGRES_IMAGE,
     POSTGRES_PORT,
+    POSTGRES_SUPERUSER,
     Environment,
     ExecResult,
 )
 
 from ...platform.pins import ImagePins
-from .constants import DUMP_COMPRESSION, NEW_IDENTITY, PLAIN_DATABASE, REPLACED_PREFIX, RESTORE_JOBS, RESTORING_PREFIX
+from .constants import (
+    DUMP_COMPRESSION,
+    NEW_IDENTITY,
+    PLAIN_DATABASE,
+    PRIVILEGED_EXTENSIONS,
+    REPLACED_PREFIX,
+    RESTORE_JOBS,
+    RESTORING_PREFIX,
+)
 from .tools import ContainerTools
 
 
@@ -79,18 +89,74 @@ class PostgresTools:
     async def stage(self, environment: Environment, dump: Path, *, copy: bool) -> ExecResult:
         """Restore into a database beside the real one, which nothing here touches. A copy gets
         an identity of its own, as Odoo gives one to every database it duplicates."""
+        inside = shlex.quote(ContainerTools.inside(dump))
+        asked = f"pg_restore -l {inside} | sed -n 's/.* EXTENSION - \\([a-z0-9_]*\\).*/\\1/p'"
+        prepared = await self.prepared(environment, dump.parent, asked)
+        if prepared.exit_code != 0:
+            return prepared
         name = shlex.quote(f"{RESTORING_PREFIX}{environment.id.hex}")
         workers = environment.config.base_workers + environment.config.extra_workers
         jobs = max(1, min(RESTORE_JOBS, workers))
+        foreign = "|".join(PRIVILEGED_EXTENSIONS)
         script = (
-            f"set -e; dropdb --if-exists --force {name}; createdb {PLAIN_DATABASE} {name}; "
-            f"pg_restore --no-owner --jobs={jobs} --dbname={name} {shlex.quote(ContainerTools.inside(dump))}"
+            f"set -e; pg_restore -l {inside} | grep -vE 'COMMENT - EXTENSION ({foreign})' > /tmp/wanted.list; "
+            f"pg_restore --no-owner --jobs={jobs} -L /tmp/wanted.list --dbname={name} {inside}"
         )
         if copy:
             script += f"; psql -q -v ON_ERROR_STOP=1 -d {name} -c {shlex.quote(NEW_IDENTITY)}"
         result = await self.run(environment, dump.parent, script, self.direct(environment))
         if result.exit_code != 0:
             await self.discard(environment, dump.parent)
+        return result
+
+    async def stage_plain(self, environment: Environment, sql: Path) -> ExecResult:
+        """The same from the SQL script of an Odoo zip. Like Odoo's own restore it goes past
+        statements that fail, so what decides is whether Odoo's tables came back. `\\restrict`
+        keeps a script from running commands in this container."""
+        inside = shlex.quote(ContainerTools.inside(sql))
+        asked = f"sed -n 's/^CREATE EXTENSION \\(IF NOT EXISTS \\)\\{{0,1\\}}\\([a-z0-9_]*\\).*/\\2/p' {inside}"
+        prepared = await self.prepared(environment, sql.parent, asked)
+        if prepared.exit_code != 0:
+            return prepared
+        name = shlex.quote(f"{RESTORING_PREFIX}{environment.id.hex}")
+        guard = shlex.quote(f"\\restrict {secrets.token_hex()}")
+        check = shlex.quote("SELECT to_regclass('public.res_users') IS NOT NULL")
+        script = (
+            f"psql -q -d {name} -c {guard} -f {inside} > /dev/null 2> /tmp/errors.txt; "
+            f'if [ "$(psql -d {name} -tAc {check})" != t ]; then tail -n 5 /tmp/errors.txt; exit 1; fi'
+        )
+        result = await self.run(environment, sql.parent, script, self.direct(environment))
+        if result.exit_code != 0:
+            await self.discard(environment, sql.parent)
+        return result
+
+    async def prepared(self, environment: Environment, folder: Path, asked: str) -> ExecResult:
+        """The empty database to restore into, with the extensions the backup needs from a superuser."""
+        name = f"{RESTORING_PREFIX}{environment.id.hex}"
+        quoted = shlex.quote(name)
+        script = f"set -e; dropdb --if-exists --force {quoted}; createdb {PLAIN_DATABASE} {quoted}; {asked}"
+        result = await self.run(environment, folder, script, self.direct(environment))
+        if result.exit_code != 0:
+            await self.discard(environment, folder)
+            return result
+        for extension in sorted(set(result.output.split()) & set(PRIVILEGED_EXTENSIONS)):
+            created = await self.docker.run_command(
+                POSTGRES_CONTAINER_NAME,
+                [
+                    "psql",
+                    "-U",
+                    POSTGRES_SUPERUSER,
+                    "-d",
+                    name,
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-qc",
+                    f"CREATE EXTENSION IF NOT EXISTS {extension}",
+                ],
+            )
+            if created.exit_code != 0:
+                await self.discard(environment, folder)
+                return created
         return result
 
     async def swap(self, environment: Environment, folder: Path) -> ExecResult:

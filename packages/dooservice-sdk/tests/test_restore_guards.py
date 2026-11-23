@@ -161,8 +161,9 @@ async def test_a_database_only_restore_puts_the_filestore_back(tmp_path: Path) -
 
     assert safety is not None
     assert restorer.safety_taken == 1
-    assert docker.calls == ["stop", "run", "start"]
-    [command] = docker.commands
-    assert command[:2] == ["sh", "-c"]
-    assert "/filestore/shop" in command[2]
-    assert "load --force" in command[2]
+    assert docker.calls[0] == "stop"
+    assert docker.calls[-1] == "start"
+    scripts = [" ".join(command) for command in docker.commands]
+    assert not any("load --force" in script for script in scripts), "nothing is dropped before the copy is in"
+    assert any("RENAME TO" in script for script in scripts)
+    assert not any("unpack" in script or " take " in script for script in scripts), "its filestore stays"
