@@ -16,7 +16,14 @@ import time
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_docker import DockerClient
-from dooservice_models import DOOSERVICE_NETWORK_NAME, BackupType, Environment, EnvironmentMode, LifecycleState
+from dooservice_models import (
+    DOOSERVICE_NETWORK_NAME,
+    BackupSource,
+    BackupType,
+    Environment,
+    EnvironmentMode,
+    LifecycleState,
+)
 from dooservice_models.constants import ENVIRONMENT_HEALTH_TIMEOUT_SECONDS, ENVIRONMENT_IMAGE_GRACE_DAYS
 
 from ..backup import BackupService
@@ -97,7 +104,11 @@ class EnvironmentImages:
         if backup and environment.mode == EnvironmentMode.PRODUCTION:
             project = await ProjectRepository.get_by_id(environment.project_id)
             await self.backups.create(
-                environment, project.name, backup_type=BackupType.FULL, description="Before the new Odoo image"
+                environment,
+                project.name,
+                backup_type=BackupType.FULL,
+                description="Before the new Odoo image",
+                source=BackupSource.PRE_DEPLOY,
             )
         await self.containers.recreate(environment, container, "", was_running)
         if not was_running:

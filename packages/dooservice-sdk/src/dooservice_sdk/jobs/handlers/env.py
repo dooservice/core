@@ -6,7 +6,14 @@ from uuid import UUID
 import msgspec
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyConfigRepository
-from dooservice_models import CONTAINER_STOP_TIMEOUT_SECONDS, BackupType, Environment, EnvironmentMode, EnvironmentState
+from dooservice_models import (
+    CONTAINER_STOP_TIMEOUT_SECONDS,
+    BackupSource,
+    BackupType,
+    Environment,
+    EnvironmentMode,
+    EnvironmentState,
+)
 from dooservice_protocol import (
     EnvCloneArgs,
     EnvDeleteArgs,
@@ -197,7 +204,11 @@ class EnvRebuild:
         if env.mode == EnvironmentMode.PRODUCTION:
             await ctx.progress("Taking a backup before rebuilding", 2)
             await ctx.sdk.backups.create(
-                env, project.name, backup_type=BackupType.FULL, description="Before rebuilding the environment"
+                env,
+                project.name,
+                backup_type=BackupType.FULL,
+                description="Before rebuilding the environment",
+                source=BackupSource.PRE_DEPLOY,
             )
         await ctx.progress("Stopping container", 5)
         if env.container_id:
