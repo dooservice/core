@@ -4,9 +4,9 @@ Recreating an environment's container cuts off whoever is using it, so it happen
 where a restart was coming anyway — a deploy — or in the server's window, once the image
 has waited long enough for a deploy to take it, or sooner when the platform marks it
 urgent, or when somebody asks. A production environment is backed up first. One that
-does not come up on the new image goes back to the one it had, and that image is not
-tried on it again. A container made when Odoo could still write its configuration folder
-or with more than it needs of root is due in the next window, whatever its image.
+does not come up on the new image goes back to the one it had, on the network it had, and
+that image is not tried on it again. A container made when Odoo could still write its configuration folder
+with more than it needs of root, or on the shared network is due in the next window, whatever its image.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import time
 
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_docker import DockerClient
-from dooservice_models import BackupType, Environment, EnvironmentMode, LifecycleState
+from dooservice_models import DOOSERVICE_NETWORK_NAME, BackupType, Environment, EnvironmentMode, LifecycleState
 from dooservice_models.constants import ENVIRONMENT_HEALTH_TIMEOUT_SECONDS, ENVIRONMENT_IMAGE_GRACE_DAYS
 
 from ..backup import BackupService
@@ -56,7 +56,11 @@ class EnvironmentImages:
         wanted = await self.docker.image_id(self.pins.odoo(environment.odoo_version))
         if not container or not wanted:
             return False
-        if await self.docker.writes_to(container, ODOO_CONFIG_DIR) or not await self.docker.confined(container):
+        if (
+            await self.docker.writes_to(container, ODOO_CONFIG_DIR)
+            or not await self.docker.confined(container)
+            or not await self.environments.networks.is_on_its_own(environment, container)
+        ):
             self.exposed.add(str(environment.id))
             return True
         self.exposed.discard(str(environment.id))
@@ -89,6 +93,7 @@ class EnvironmentImages:
             return False
         previous = await self.docker.running_image(container)
         was_running = await self.environments.is_running(container)
+        apart = await self.environments.networks.is_on_its_own(environment, container)
         if backup and environment.mode == EnvironmentMode.PRODUCTION:
             project = await ProjectRepository.get_by_id(environment.project_id)
             await self.backups.create(
@@ -106,7 +111,8 @@ class EnvironmentImages:
             return True
         log.warning("%s did not come up on its new image; putting back the one it had", environment.name)
         self.pins.reject(str(environment.id), self.pinned_digest(environment))
-        await self.containers.recreate(environment, environment.container(), previous, start=True)
+        back_on = "" if apart else DOOSERVICE_NETWORK_NAME
+        await self.containers.recreate(environment, environment.container(), previous, start=True, network=back_on)
         return False
 
     def pinned_digest(self, environment: Environment) -> str:

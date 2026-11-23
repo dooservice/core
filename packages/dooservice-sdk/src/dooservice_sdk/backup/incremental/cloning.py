@@ -68,7 +68,7 @@ class DirectClone:
         result = await self.backups.docker.run_ephemeral(
             image=self.backups.pins.odoo(target.odoo_version),
             command=OdooContainer.build_connected_neutralize_cmd(target, addons_paths),
-            network=self.files.tools.network(),
+            network=await self.environments.networks.ensure(target),
             volumes=volumes,
         )
         if result.exit_code != 0:

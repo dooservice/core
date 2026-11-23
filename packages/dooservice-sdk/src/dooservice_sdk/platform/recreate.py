@@ -16,11 +16,13 @@ class ContainerRecreation:
         self.docker = docker
         self.environments = environments
 
-    async def recreate(self, environment: Environment, container: str, image: str, start: bool) -> None:
+    async def recreate(
+        self, environment: Environment, container: str, image: str, start: bool, network: str = ""
+    ) -> None:
         await self.docker.stop_container(container, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
         await self.docker.remove_container(container, volumes=False)
         proxy_config = await ProxyConfigRepository.get_or_default()
-        environment = await self.environments.create_container(environment, proxy_config, image)
+        environment = await self.environments.create_container(environment, proxy_config, image, network)
         await EnvironmentRepository.update_container_id(environment.id, environment.container())
         if start:
             await self.environments.start_container(environment)

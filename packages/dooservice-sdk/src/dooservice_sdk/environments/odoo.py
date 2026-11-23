@@ -8,7 +8,6 @@ import shlex
 
 from dooservice_models import (
     CONTAINER_LOG_OPTIONS,
-    DOOSERVICE_NETWORK_NAME,
     LABEL_ENVIRONMENT_ID,
     LABEL_MANAGED,
     LABEL_PROJECT_ID,
@@ -31,6 +30,7 @@ from dooservice_models import (
 
 from ..proxy.labels import OdooRoutingLabels
 from .constants import ODOO_BUILTIN_ADDONS, ODOO_CONFIG_FILE, ODOO_CONFIG_MOUNT
+from .tenant_network import TenantNetworks
 
 
 class OdooResourceLimits:
@@ -98,6 +98,7 @@ class OdooContainer:
         config_dir: Path | None = None,
         image: str = "",
         failure_page: bool = False,
+        network: str = "",
     ) -> ContainerSpec:
         labels = {
             LABEL_MANAGED: "true",
@@ -105,7 +106,7 @@ class OdooContainer:
             LABEL_ENVIRONMENT_ID: str(environment.id),
             LABEL_TYPE: "odoo",
         }
-        proxy_network = environment.config.proxy_network_name or DOOSERVICE_NETWORK_NAME
+        proxy_network = network or TenantNetworks.name_of(environment)
         labels.update(
             OdooRoutingLabels(
                 environment,
@@ -136,7 +137,7 @@ class OdooContainer:
             command=OdooContainer.build_cmd(),
             labels=labels,
             volumes=volumes,
-            network=DOOSERVICE_NETWORK_NAME,
+            network=proxy_network,
             healthcheck=Healthcheck(
                 test=["CMD-SHELL", "curl -f http://$(hostname):8069/web/health"],
                 interval_seconds=10,

@@ -21,6 +21,7 @@ from dooservice_models.constants import (
 )
 
 from ..bootstrap import Bootstrap
+from ..environments.tenant_network import TenantNetworks
 from ..errors import PlatformStepFailedError
 from .health import ContainerHealth
 from .postgres_major import PostgresMajor
@@ -103,6 +104,8 @@ class InfrastructureUpdate:
             await PostgresMajor(self.docker, self.bootstrap.pins).check()
         if component == "traefik":
             await self.docker_api_ready()
+        if component in ("traefik", "pgdog"):
+            spec.more_networks = [*spec.more_networks, *await TenantNetworks(self.docker).names()]
         stop_seconds = POSTGRES_STOP_TIMEOUT_SECONDS if component == "postgres" else CONTAINER_STOP_TIMEOUT_SECONDS
         await self.swap.replace(
             component,

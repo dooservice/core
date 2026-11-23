@@ -48,6 +48,21 @@ class MountingDocker(OfflineDocker):
         self.started: list[str] = []
         self.created = 0
 
+    async def networks_labelled(self, label: str) -> list[str]:
+        return []
+
+    async def subnets(self) -> list[str]:
+        return []
+
+    async def create_subnet_network(self, name: str, subnet: str, labels: dict[str, str]) -> None:
+        return None
+
+    async def networks_of(self, container_id: str) -> set[str]:
+        return set()
+
+    async def connect_container(self, network_name: str, container_id: str) -> None:
+        return None
+
     async def container_present(self, container_id: str) -> bool:
         return container_id in self.mounts
 

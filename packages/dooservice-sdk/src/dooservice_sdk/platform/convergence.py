@@ -98,6 +98,8 @@ class PlatformConvergence:
                     try:
                         if not await images.renew(environment):
                             self.state.failed_step = f"environment {environment.name}"
+                            log.warning("%s did not come up; the others wait for the next round", environment.name)
+                            return False
                     finally:
                         self.sdk.status.release(addresses)
             except EnvironmentHeldError:

@@ -44,6 +44,7 @@ from ..status.routing import StatusRouting
 from . import odoo
 from .removal import EnvironmentRemoval
 from .removal_steps import RemovalSteps
+from .tenant_network import TenantNetworks
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +78,7 @@ class EnvironmentService:
         self.projects_dir = projects_dir
         self.pins = pins or ImagePins()
         self.proxy_files_dir = proxy_files_dir
+        self.networks = TenantNetworks(docker)
 
     @staticmethod
     def build_environment(
@@ -204,6 +206,7 @@ class EnvironmentService:
             image=self.pins.odoo(environment.odoo_version),
         )
         await self.make_room_for(spec.image)
+        await self.networks.ensure(environment)
         init_result = await self.docker.run_ephemeral(
             image=spec.image,
             command=OdooContainer.build_db_init_command(environment),
@@ -219,8 +222,10 @@ class EnvironmentService:
         environment: Environment,
         proxy_config: ProxyConfig,
         image: str = "",
+        network: str = "",
     ) -> Environment:
-        """On the Odoo image the platform pins, or on `image` when one is given: the one an
+        """On its own network, or on `network` when going back to the one it had. On the Odoo
+        image the platform pins, or on `image` when one is given: the one an
         environment ran before, when it did not come up on the new one."""
         addons_dir: Path | None = None
         config_dir: Path | None = None
@@ -248,7 +253,10 @@ class EnvironmentService:
             config_dir=config_dir,
             image=image or self.pins.odoo(environment.odoo_version),
             failure_page=self.proxy_files_dir is not None and StatusRouting.written(self.proxy_files_dir),
+            network=network,
         )
+        if not network:
+            await self.networks.ensure(environment)
         environment.container_id = await self.docker.create_container(spec)
         return environment
 
@@ -432,7 +440,7 @@ class EnvironmentService:
             command=OdooContainer.build_load_cmd(
                 target, container_path, neutralize=neutralize, addons_paths=addons_paths
             ),
-            network=DOOSERVICE_NETWORK_NAME,
+            network=await self.networks.ensure(target),
             volumes=volumes,
         )
         (temp_dir / temp_filename).unlink(missing_ok=True)
@@ -487,7 +495,7 @@ class EnvironmentService:
         result = await self.docker.run_ephemeral(
             image=self.pins.odoo(environment.odoo_version),
             command=OdooContainer.build_db_neutralize_cmd(environment, addons_paths),
-            network=DOOSERVICE_NETWORK_NAME,
+            network=await self.networks.ensure(environment),
             volumes=volumes,
         )
         if result.exit_code != 0:
