@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.52.1] — 2026-11-22
+
+### Fixed
+- **A grant to a role that is not there no longer fails a restore or its test.** Dumps carry grants to a retired role. The sealed restore test of 3.52.0 has none of the server's roles and reported good backups as failed, and a real restore could have stopped on them. Restores skip a dump's grants; the restored objects belong to the environment's role.
+
 ## [3.52.0] — 2026-11-23
 
 ### Security
