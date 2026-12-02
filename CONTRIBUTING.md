@@ -1,32 +1,20 @@
 # Contributing to dooservice core
 
-Thanks for your interest in contributing! This guide will help you get started.
+## Before you start
 
-## Table of Contents
+- **Bugs**: open an [issue](https://github.com/dooservice/core/issues/new) with the version,
+  what you did, what you expected and what happened, and the relevant logs.
+- **Changes**: for anything beyond a small fix, open an issue first so we can agree on the
+  approach.
+- **Vulnerabilities**: never in an issue. See [SECURITY.md](SECURITY.md).
 
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Development Workflow](#development-workflow)
-- [Submitting Changes](#submitting-changes)
-- [Reporting Bugs](#reporting-bugs)
-- [Suggesting Features](#suggesting-features)
-- [Coding Standards](#coding-standards)
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report unacceptable
+behaviour to <support@dooservice.sh>.
 
-## Code of Conduct
+## Setup
 
-This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md).
-Please report unacceptable behavior to <support@dooservice.sh>.
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.13+
-- [uv](https://docs.astral.sh/uv/) package manager
-- Docker
-- Git
-
-### Setup
+You need Python 3.13+, [uv](https://docs.astral.sh/uv/), Git, and Docker for the tests
+that start real containers.
 
 ```bash
 git clone https://github.com/dooservice/core.git dooservice-core
@@ -34,122 +22,60 @@ cd dooservice-core
 make install
 ```
 
-This installs all dependencies and sets up pre-commit hooks.
-
-## Development Workflow
-
-### Running tests
+## Checks
 
 ```bash
-make test          # All tests with coverage
-make test-fast     # Quick tests, stop on first failure
-make test-verbose  # Verbose output
+make lint          # ruff check
+make lint-fix      # ruff check --fix
+make format        # ruff format
+make typecheck     # basedpyright
+make test          # pytest, in parallel
+make check         # everything CI runs: lint, format check, types and tests
+uv run pytest -m docker    # the tests that need a Docker daemon
 ```
 
-### Code quality
+## Making a change
 
-```bash
-make lint          # Run ruff linter
-make lint-fix      # Auto-fix linting issues
-make format        # Format code with ruff
-make check         # Run all quality checks
+1. Create a branch from `main`.
+2. Keep each pull request to one change, with its tests.
+3. Run `make check`.
+4. Open the pull request and say what the change does and why.
+
+A change to a type in `dooservice-models`, `dooservice-protocol` or `dooservice-transport`
+reaches the agent, the orchestrator and the relay: say in the pull request what it breaks,
+if anything.
+
+## Commit messages
+
+[Conventional Commits](https://www.conventionalcommits.org/), in English, one line that says
+what the change does:
+
+```
+fix(backup): a restore that runs out of disk leaves the database it had
 ```
 
-### Type checking
+Types: `feat`, `fix`, `perf`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`. The scope
+is the package or the area: `sdk`, `models`, `transport`, `backup`, `environments`, `deps`.
 
-```bash
-make typecheck     # Run basedpyright
-```
+## Code
 
-### Building locally
+The rules every file follows are in [CLAUDE.md](CLAUDE.md): classes over loose functions,
+descriptive names with no leading underscores, one `constants.py` and one `errors.py` per
+package, msgspec structs for domain models, imports at the top, and English everywhere.
 
-```bash
-make compile       # Compile standalone binary with PyInstaller
-```
-
-## Submitting Changes
-
-1. Fork the repository
-2. Create a feature branch from `main`: `git checkout -b feat/my-feature`
-3. Make your changes
-4. Run quality checks: `make check test`
-5. Commit using [Conventional Commits](https://www.conventionalcommits.org/):
-   - `feat: add backup compression support`
-   - `fix: resolve container cleanup on failed creation`
-   - `docs: update CLI usage examples`
-   - `refactor: simplify instance lifecycle state machine`
-6. Push to your fork and open a Pull Request
-
-### PR Guidelines
-
-- Keep PRs focused on a single concern
-- Include tests for new functionality
-- Update documentation if needed
-- Ensure all CI checks pass
-
-## Reporting Bugs
-
-**Security vulnerabilities**: Do NOT open a public issue. Email <support@dooservice.sh> instead.
-
-For regular bugs, open a [GitHub Issue](https://github.com/dooservice/core/issues/new?template=bug_report.md) with:
-
-- Steps to reproduce
-- Expected vs actual behavior
-- Python version, OS, Docker version
-- Relevant logs or error messages
-
-## Suggesting Features
-
-Open a [GitHub Issue](https://github.com/dooservice/core/issues/new?template=feature_request.md) with:
-
-- Description of the feature
-- Use case and motivation
-- Proposed implementation (optional)
-
-## Coding Standards
-
-### Style
-
-- **Formatter/Linter**: [Ruff](https://docs.astral.sh/ruff/) (configured in `pyproject.toml`)
-- **Line length**: 120 characters
-- **Type hints**: Required for all public APIs
-- **Type checker**: [basedpyright](https://github.com/DetachHead/basedpyright) in standard mode
-
-### Architecture
-
-This project uses a **workspace monorepo** with `uv`. Each package in `packages/` has a single responsibility:
+## Packages
 
 | Package | Responsibility |
-|---------|---------------|
-| `dooservice-models` | Domain types (msgspec Structs) |
-| `dooservice-packet` | JWE encrypted protocol |
-| `dooservice-docker` | Docker container management |
-| `dooservice-postgres` | PostgreSQL + PgDog lifecycle |
-| `dooservice-instance` | Instance lifecycle |
-| `dooservice-backup` | Backup/restore operations |
-| `dooservice-addons` | GitHub addon management |
-| `dooservice-dns` | DNS management |
-| `dooservice-health` | Health checks |
-| `dooservice-proxy` | Traefik reverse proxy |
-| `dooservice-s3` | S3/MinIO storage |
-| `dooservice-db-agent` | SQLite persistence |
-| `dooservice-sdk` | Unified async facade |
-| `dooservice-cli` | CLI interface (cyclopts) |
-| `dooservice-agent` | WebSocket agent (main entry) |
-
-### Commit Messages
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<type>(<scope>): <description>
-
-[optional body]
-```
-
-Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `ci`
-
-Scope: package name without `dooservice-` prefix (e.g., `instance`, `backup`, `cli`)
+|---|---|
+| `dooservice-sdk` | Everything the agent does on a server |
+| `dooservice-models` | Domain models, enumerations, constants and errors |
+| `dooservice-db-agent` | The agent's local database |
+| `dooservice-docker` | Async Docker client |
+| `dooservice-git` | Repository identity, `.gitmodules`, clones and pulls |
+| `dooservice-dns` | DNS records and custom domain checks |
+| `dooservice-s3` | S3-compatible storage client |
+| `dooservice-transport` | NATS JetStream transport |
+| `dooservice-protocol` | Job and console messages |
 
 ## License
 
