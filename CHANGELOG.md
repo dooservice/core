@@ -9,6 +9,7 @@ All packages are versioned together under a single `X.Y.Z` tag.
 - **A new database never gets `admin` as its administrator's password.** An environment created without one, through the API, the MCP or a development environment left blank in the panel, had `admin`/`admin` on a public domain. It now gets a random password; the panel's «Conectar» signs in as the administrator, and from there the person sets their own. A database rebuilt from scratch gets one too.
 
 ### Changed
+- dnspython 2.9.2, which fixes excessive memory and CPU use on crafted answers.
 
 ## [3.58.0] — 2026-11-23
 

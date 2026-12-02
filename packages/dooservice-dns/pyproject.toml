@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later"
 dependencies = [
     "dooservice-models",
     "httpx>=0.28",
-    "dnspython>=2.8",
+    "dnspython>=2.9.2",
 ]
 
 [build-system]
