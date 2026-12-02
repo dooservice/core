@@ -1,13 +1,16 @@
 # dooservice core
 
-Shared packages used by the dooservice agent, orchestrator and relay. All packages live in a single uv workspace and are consumed by the other repos via git tag.
+The engine that runs Odoo environments on a server: Docker containers, PostgreSQL and its
+pooler, the Traefik proxy, git checkouts, backups and restores, plus the types and transport
+the dooservice agent, orchestrator and relay share. All packages live in a single uv
+workspace and are consumed by git tag.
 
-| Repo | Description |
+| Component | Role |
 |---|---|
-| [`dooservice/core`](https://github.com/dooservice/core) | **This repo** — shared packages |
-| [`dooservice/orchestrator`](https://github.com/dooservice/orchestrator) | Central API server |
-| [`dooservice/agent`](https://github.com/dooservice/agent) | Agent daemon — runs on each server |
-| [`dooservice/relay`](https://github.com/dooservice/relay) | Tunnel endpoint that gives a private server a public address |
+| **core** (this repo) | Shared packages |
+| orchestrator | Central API server |
+| agent | Daemon that runs on each server, built on `dooservice-sdk` |
+| relay | Tunnel endpoint that gives a private server a public address |
 
 ---
 
@@ -27,6 +30,7 @@ Shared packages used by the dooservice agent, orchestrator and relay. All packag
 - [Consuming this repo](#consuming-this-repo)
 - [Checks](#checks)
 - [Versioning](#versioning)
+- [License](#license)
 
 ---
 
@@ -38,17 +42,20 @@ Unified entry point (`DooServiceSDK`) for everything the agent does on a server.
 
 ```python
 async with DooServiceSDK(config) as sdk:
-    sdk.bootstrap     # Postgres, PgDog, Traefik lifecycle
-    sdk.environments  # Odoo container provisioning and lifecycle
-    sdk.backups       # Backup creation and restore; uploads through URLs the orchestrator signs
-    sdk.projects      # Project folders
-    sdk.domains       # Custom domains, verified by their CNAME
-    sdk.git           # Clones, pulls, submodules and extra addons
-    sdk.proxy         # Traefik configuration
-    sdk.tunnel        # The WireGuard way out to a relay, for a private server
-    sdk.health        # Read-only inspection of an environment's database
-    sdk.usage         # Disk and database sizes for the heartbeat
-    sdk.docker        # Raw Docker client access
+    sdk.bootstrap           # PostgreSQL, PgDog, Traefik and the Docker API proxy
+    sdk.environments        # Odoo container provisioning and lifecycle
+    sdk.environment_images  # Moving environments onto the image the platform pins
+    sdk.backups             # Backup creation and restore; uploads through URLs the orchestrator signs
+    sdk.projects            # Project folders
+    sdk.domains             # Custom domains, verified by their CNAME
+    sdk.git                 # Clones, pulls, submodules and extra addons
+    sdk.proxy               # Traefik configuration
+    sdk.tunnel              # The WireGuard way out to a relay, for a private server
+    sdk.health              # Read-only inspection of an environment's database
+    sdk.usage               # Disk and database sizes for the heartbeat
+    sdk.status              # The status pages Traefik serves when an environment is down
+    sdk.pgdog               # The connection pooler's configuration
+    sdk.docker              # Raw Docker client access
 ```
 
 On `__aenter__` the SDK opens the agent's SQLite database, connects to Docker, and builds PgDog, Postgres provisioning and Bootstrap from the stored proxy config. Using a service that needs them outside the `async with` raises `SdkNotOpenError`.
@@ -74,12 +81,16 @@ msgspec `Struct` domain models and `StrEnum` enumerations shared by all packages
 | `PGDOG_PORT` | `6432` |
 | `POSTGRES_PORT` | `5432` |
 
-**Odoo memory limit**, rounded up to the next GB:
+**Odoo container memory** (`OdooResourceLimits.megabytes` in the SDK): every Odoo process,
+the workers and the cron, at the size Odoo recycles it at, one of them at the size Odoo kills
+a request at, and the master and websocket process. Odoo's own limits act first; the
+container's limit is the last resort. Swap is off.
 
 ```python
-limit_gb = ceil((ODOO_WORKER_BASE_MB + workers * ODOO_WORKER_SIZE_MB) * ODOO_MEMORY_SAFETY / 1024)
-# 1024 MB base, 512 MB per worker, 25% headroom
-# workers=1 → 2 GB, workers=2 → 3 GB, workers=4 → 4 GB, workers=8 → 7 GB
+megabytes = (workers + 1) * ODOO_PROCESS_SOFT_MB + (ODOO_PROCESS_HARD_MB - ODOO_PROCESS_SOFT_MB) + ODOO_SHARED_MB
+# 640 MB a process, 1280 MB for the one serving a heavy request, 512 MB shared
+# workers=1 → 2432 MB, workers=2 → 3072 MB, workers=4 → 4352 MB
+# workers=0 (a development environment, one threaded process) → ODOO_DEVELOPMENT_MB = 1280 MB
 ```
 
 ---
@@ -92,7 +103,7 @@ Stores: projects, environments, backups, deployments, proxy config, agent settin
 
 Repository pattern — `@staticmethod` async methods that raise typed domain errors instead of returning `None`.
 
-The schema goes through migrations in `dooservice_db_agent/migrations/`, applied when the agent starts; a change to a model needs one: `make agent-migration NAME=what_changed`. How servers take new releases: [dooservice-agent/docs/actualizaciones.md](https://github.com/dooservice/agent/blob/main/docs/actualizaciones.md).
+The schema goes through migrations in `dooservice_db_agent/migrations/`, applied when the agent starts; a change to a model needs one: `make agent-migration NAME=what_changed`.
 
 ---
 
@@ -103,7 +114,7 @@ Thin async wrapper around the Python Docker SDK. `DockerClient` provides:
 - Container and volume lifecycle (create, start, stop, remove)
 - Ephemeral container execution — used for Odoo database dump and restore
 - Exec and log streams for consoles
-- Network management (`dooservice-shared-network`)
+- Network management: the shared network and one network of its own for each environment
 
 ---
 
@@ -119,8 +130,8 @@ What an address names and how a repository is fetched.
 
 ### `dooservice-dns`
 
-- `verify_cname_record` — checks that a custom domain points where it should; needs no credentials
-- `DnsManager` protocol, built by `create_dns_manager(provider)`: `CloudflareDnsManager`, or `NoopDnsManager` for HTTP-01 TLS or manual DNS
+- `CnameResolver.verify_cname_record` — checks that a custom domain points where it should; needs no credentials
+- `DnsManager` protocol, built by `DnsManagerFactory.create_dns_manager(provider)`: `CloudflareDnsManager`, or `NoopDnsManager` for HTTP-01 TLS or manual DNS
 
 ---
 
@@ -150,7 +161,7 @@ The arguments of every job (`JobKind`, `*Args` structs) and the console control 
 
 ## Who uses what
 
-Direct imports; the agent also gets `dooservice-dns` through the SDK.
+Direct imports; the agent also gets `dooservice-docker` and `dooservice-dns` through the SDK.
 
 | Package | Orchestrator | Agent | Relay |
 |---|:-:|:-:|:-:|
@@ -172,7 +183,7 @@ Packages are referenced via git tag in `pyproject.toml`:
 
 ```toml
 [tool.uv.sources]
-dooservice-sdk = { git = "https://github.com/dooservice/core", subdirectory = "packages/dooservice-sdk", tag = "2.9.0" }
+dooservice-sdk = { git = "https://github.com/dooservice/core", subdirectory = "packages/dooservice-sdk", tag = "3.59.0" }
 ```
 
 Every package shares the same tag. When updating, change the tag in all `[tool.uv.sources]` entries and run `uv lock`.
@@ -188,11 +199,10 @@ dooservice-sdk = { path = "../dooservice-core/packages/dooservice-sdk", editable
 ## Checks
 
 ```bash
-make check                 # ruff check, basedpyright and pytest — what a release runs
+make install               # every package, editable
+make check                 # ruff check, ruff format --check, basedpyright and pytest — what CI runs
 uv run pytest -m docker    # the tests that start real containers
 ```
-
-Formatting is not enforced: the code aligns assignments and fields by hand, which `ruff format` would undo.
 
 ---
 
