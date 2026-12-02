@@ -1,7 +1,7 @@
 [project]
 name = "dooservice-db-agent"
 version = "0.1.0"
-description = "Agent database layer (new architecture) — Piccolo ORM + aiosqlite"
+description = "The agent's local database: Tortoise ORM models, repositories and migrations on SQLite"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [

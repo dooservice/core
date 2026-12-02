@@ -1,7 +1,7 @@
 [project]
 name = "dooservice-sdk"
 version = "0.1.0"
-description = "dooservice SDK — services + composition root for CLI, API, and integrations"
+description = "Everything the agent does on a server: environments, backups, proxy, git and consoles"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [

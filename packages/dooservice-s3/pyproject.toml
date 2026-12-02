@@ -1,7 +1,7 @@
 [project]
 name = "dooservice-s3"
 version = "0.1.0"
-description = "S3-compatible storage client for dooservice (MinIO / AWS S3)"
+description = "Async client for S3-compatible storage: uploads, downloads, presigned and multipart URLs"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [

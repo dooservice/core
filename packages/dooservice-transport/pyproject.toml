@@ -1,6 +1,7 @@
 [project]
 name = "dooservice-transport"
 version = "0.1.0"
+description = "NATS JetStream transport the agent, the orchestrator and the relay share"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [

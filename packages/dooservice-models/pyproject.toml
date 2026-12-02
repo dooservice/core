@@ -1,7 +1,7 @@
 [project]
 name = "dooservice-models"
 version = "0.1.0"
-description = "Domain models and types for dooservice (new architecture)"
+description = "Domain models, enumerations, constants and errors shared by every package"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [
