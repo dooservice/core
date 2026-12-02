@@ -61,11 +61,11 @@ def test_the_bus_and_the_cron_are_not_recycled() -> None:
 
     assert timedelta(milliseconds=settings.server_lifetime) >= timedelta(days=1)
     assert timedelta(milliseconds=settings.idle_timeout) >= timedelta(hours=12)
-    assert settings.pooler_mode == "session", "el LISTEN es estado de la sesión"
+    assert settings.pooler_mode == "session", "LISTEN is session state"
 
 
 def test_an_environment_says_how_many_cron_threads_it_wants() -> None:
-    """Sin decirlo son dos, y cada uno retiene su escucha mientras viva el contenedor."""
+    """Unsaid, there are two, and each keeps its listener while the container lives."""
     written = OdooConf.render(an_environment(), addons_paths=[])
 
     assert "max_cron_threads = 1" in written

@@ -50,7 +50,7 @@ class DatabaseHealth:
         it" is a failure nobody can act on.
         """
         if not database:
-            return self.empty("", "el entorno no tiene base de datos asignada")
+            return self.empty("", "the environment has no database")
 
         report = {"database": database, "reachable": False, "total_bytes": 0, "tables": [], "findings": []}
 

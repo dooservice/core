@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dooservice_git import GitModules, Repo, Submodule
 
-DECLARED = """# nuestros addons
+DECLARED = """# our addons
 [submodule "web"]
 \tpath = addons/web
 \turl = https://github.com/OCA/web
@@ -32,18 +32,18 @@ def test_it_reads_every_entry_in_the_order_the_file_declares_them() -> None:
 
     assert [one.path for one in entries] == ["addons/web", "addons/queue"]
     assert entries[0].branch == "17.0"
-    assert entries[1].branch == "", "un submodulo sin rama queda clavado a su commit"
+    assert entries[1].branch == "", "a submodule with no branch stays pinned to its commit"
 
 
 def test_a_section_without_a_path_or_a_url_is_not_a_submodule() -> None:
-    """Git no puede traer eso, asi que la plataforma tampoco lo cuenta."""
+    """Git cannot fetch that, so the platform does not count it either."""
     assert GitModules.read('[submodule "roto"]\n\turl = https://github.com/OCA/web\n') == []
     assert GitModules.read('[submodule "roto"]\n\tpath = addons/roto\n') == []
     assert GitModules.read("") == []
 
 
 def test_a_submodule_is_found_by_which_repository_it_is() -> None:
-    """Como lo escribio el cliente es cosa suya, y no algo contra lo que comparar texto."""
+    """How the customer wrote it is theirs, not text to compare against."""
     found = GitModules.find(DECLARED, named("git@github.com:OCA/web.git"))
 
     assert found is not None
@@ -59,7 +59,7 @@ def test_declaring_one_leaves_everything_else_exactly_as_estaba() -> None:
         DECLARED, Submodule(path="addons/mine", url="git@github.com:acme/mine.git", branch="17.0")
     )
 
-    assert written.startswith(DECLARED), "lo que habia se queda, letra por letra"
+    assert written.startswith(DECLARED), "what was there stays, letter for letter"
     assert '[submodule "addons/mine"]' in written
     assert "\turl = git@github.com:acme/mine.git\n" in written
     assert "\tbranch = 17.0\n" in written
@@ -88,7 +88,7 @@ def test_removing_one_takes_its_whole_section_and_leaves_the_others() -> None:
 
     assert [one.path for one in GitModules.read(left)] == ["addons/queue"]
     assert "OCA/web" not in left
-    assert "# nuestros addons" in left, "lo que no era suyo sigue ahi"
+    assert "# our addons" in left, "what was not ours is still there"
 
 
 def test_removing_the_only_one_leaves_an_empty_file_and_not_a_broken_one() -> None:

@@ -91,7 +91,7 @@ def test_an_odoo_never_asks_for_more_connections_than_the_pooler_can_give() -> N
     With workers each process takes four and the pool is sized from the same count; a
     threaded Odoo is one process and keeps the old ceiling, lowered to what the pool gives.
     """
-    assert OdooConf.how_many_connections(workers=4, pool_size=12) == 4, "cuatro por proceso con workers"
-    assert OdooConf.how_many_connections(workers=1, pool_size=64) == 4, "sin importar el pool"
-    assert OdooConf.how_many_connections(workers=0, pool_size=6) == 4, "un Odoo en hilos baja con un pool corto"
-    assert OdooConf.how_many_connections(workers=0, pool_size=0) == 8, "y sin pooler, su techo"
+    assert OdooConf.how_many_connections(workers=4, pool_size=12) == 4, "four a process with workers"
+    assert OdooConf.how_many_connections(workers=1, pool_size=64) == 4, "whatever the pool"
+    assert OdooConf.how_many_connections(workers=0, pool_size=6) == 4, "a threaded Odoo goes down with a short pool"
+    assert OdooConf.how_many_connections(workers=0, pool_size=0) == 8, "and with no pooler, its ceiling"
