@@ -17,5 +17,5 @@ We will acknowledge your report within 48 hours and provide a timeline for a fix
 
 | Version | Supported |
 |---------|-----------|
-| 0.4.x   | Yes       |
-| < 0.4   | No        |
+| Latest release | Yes |
+| Older releases | No  |
