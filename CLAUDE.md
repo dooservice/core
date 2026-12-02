@@ -15,13 +15,13 @@
 - All exceptions inherit from a base error (e.g. `NotFoundError`, `ConflictError`, `DnsError`) so callers can catch by category
 - Error classes encode context in `__init__` and produce a readable message via `super().__init__(...)`
 - Never raise generic `Exception` or `ValueError` for domain failures — always use a named error class
-- Cross-package error mapping lives in its own file (e.g. `cli/errors.py` maps domain errors to exit codes)
+- Mapping errors from another package lives in its own file, never inline where they are raised
 
 ### Constants
 
-- All shared constants live in `dooservice_models/constants.py` — ports, image names, container names, paths, timeouts
+- Each package keeps its constants in one `constants.py`; what several packages share lives in `dooservice_models/constants.py` — ports, image names, container names, paths, timeouts
 - Constants are module-level `UPPER_SNAKE_CASE` variables, not magic numbers scattered through the code
-- Related exit codes or code groups go in a plain class with class-level attributes (e.g. `class ExitCode`)
+- A closed set of values is a `StrEnum`; related codes that are not one go in a plain class with class-level attributes (e.g. `class ExitCode`)
 - Never hardcode values that already exist in `constants.py`
 
 ### Models
