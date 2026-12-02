@@ -220,3 +220,6 @@ Licensed under the [GNU Affero General Public License v3.0 or later](LICENSE)
 (`AGPL-3.0-or-later`). You may use, study, change and share it. If you run a changed
 version as a service that others reach over a network, you must offer them its source
 under the same license.
+
+"Dooservice" and its logo are trademarks and are not covered by the license: see
+[TRADEMARK.md](TRADEMARK.md). Contributions require the [Contributor License Agreement](CLA.md).

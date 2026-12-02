@@ -2,11 +2,15 @@
 
 ## Before you start
 
-- **Bugs**: open an [issue](https://github.com/dooservice/core/issues/new) with the version,
-  what you did, what you expected and what happened, and the relevant logs.
-- **Changes**: for anything beyond a small fix, open an issue first so we can agree on the
-  approach.
-- **Vulnerabilities**: never in an issue. See [SECURITY.md](SECURITY.md).
+- **Pull requests from outside contributors are not accepted for now.** Only maintainers
+  push to this repository, and every change to `main` and to a release tag goes through
+  them.
+- **When contributions open**, every contributor signs the
+  [Contributor License Agreement](CLA.md) before a pull request is reviewed. A pull request
+  from someone who has not signed it is closed without review.
+- **Bugs and ideas**: write to <support@dooservice.sh> with the version, what you did, what
+  you expected and what happened, and the relevant logs.
+- **Vulnerabilities**: see [SECURITY.md](SECURITY.md).
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report unacceptable
 behaviour to <support@dooservice.sh>.
@@ -35,6 +39,8 @@ uv run pytest -m docker    # the tests that need a Docker daemon
 ```
 
 ## Making a change
+
+For maintainers, and for contributors once contributions open and their CLA is signed:
 
 1. Create a branch from `main`.
 2. Keep each pull request to one change, with its tests.
@@ -79,5 +85,7 @@ package, msgspec structs for domain models, imports at the top, and English ever
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the
-[GNU Affero General Public License v3.0 or later](LICENSE), like the rest of the repository.
+Contributions are licensed under the
+[GNU Affero General Public License v3.0 or later](LICENSE), like the rest of the repository,
+and under the terms of the [Contributor License Agreement](CLA.md) their author signed.
+The Dooservice name and logo are not part of the license: see [TRADEMARK.md](TRADEMARK.md).
