@@ -3,6 +3,13 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.59.0] — 2026-12-02
+
+### Security
+- **A new database never gets `admin` as its administrator's password.** An environment created without one, through the API, the MCP or a development environment left blank in the panel, had `admin`/`admin` on a public domain. It now gets a random password; the panel's «Conectar» signs in as the administrator, and from there the person sets their own. A database rebuilt from scratch gets one too.
+
+### Changed
+
 ## [3.58.0] — 2026-11-23
 
 ### Fixed
