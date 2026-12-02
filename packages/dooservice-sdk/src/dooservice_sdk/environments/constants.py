@@ -25,6 +25,8 @@ CONNECT_SERVER_WIDE = "base,web,dooservice_connect"
 #: Beside the projects directory: the last key the platform gave, for an odoo.conf written
 #: before the next round reaches it, so a new environment takes Connect from its first start.
 CONNECT_KEY_FILE = "connect.key"
+#: Random bytes behind the administrator's password of a database nobody gave one for.
+ADMIN_PASSWORD_BYTES = 18
 #: Odoo's master password; once written, every rewrite keeps the one this environment has.
 MASTER_OPTION = "admin_passwd"
 #: Options the platform writes into odoo.conf on its own and every rewrite keeps.

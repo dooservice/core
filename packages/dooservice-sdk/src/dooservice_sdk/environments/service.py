@@ -42,6 +42,7 @@ from ..platform.constants import BYTES_PER_GB
 from ..platform.pins import ImagePins
 from ..status.routing import StatusRouting
 from . import odoo
+from .admin_password import AdminPassword
 from .removal import EnvironmentRemoval
 from .removal_steps import RemovalSteps
 from .tenant_network import TenantNetworks
@@ -105,7 +106,7 @@ class EnvironmentService:
             "pg_db_user": f"usr_{short}",
             "pg_db_password": uuid.uuid4().hex,
             "admin_email": admin_email,
-            "admin_password": admin_password,
+            "admin_password": AdminPassword.given_or_random(admin_password),
             "base_workers": base_workers,
         }
         if timezone:

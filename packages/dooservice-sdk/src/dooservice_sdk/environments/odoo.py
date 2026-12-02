@@ -29,6 +29,7 @@ from dooservice_models import (
 )
 
 from ..proxy.labels import OdooRoutingLabels
+from .admin_password import AdminPassword
 from .constants import ODOO_BUILTIN_ADDONS, ODOO_CONFIG_FILE, ODOO_CONFIG_MOUNT
 from .tenant_network import TenantNetworks
 
@@ -301,6 +302,6 @@ class OdooContainer:
             "init",
             config.pg_db_name,
             f"--username={config.admin_email or 'admin'}",
-            f"--password={config.admin_password or 'admin'}",
+            f"--password={AdminPassword.given_or_random(config.admin_password)}",
             f"--language={config.language}",
         ]
