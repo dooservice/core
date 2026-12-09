@@ -48,7 +48,9 @@ class ReleaseManifest(msgspec.Struct):
     at once whatever its settings, and the orchestrator sends it nothing else. `urgent`
     skips the server's maintenance window. `canary` lists the servers the platform has
     reached by name, `early` whether it has reached the servers that asked to go first, and
-    `rollout_percent` the share of everybody else.
+    `rollout_percent` the share of everybody else. `fleet` is the orchestrator those first two
+    rings belong to: a server that answers to another orchestrator, installed on its own, is
+    in neither, whatever its name, and takes the platform with everybody else.
 
     `companions` are the binaries that travel with this agent, by name — `gitd` — and
     `images` what the server's containers run; both are trusted through this document.
@@ -78,17 +80,27 @@ class ReleaseManifest(msgspec.Struct):
     early: bool = False
     halted: bool = False
     notes: list[ReleaseNote] = msgspec.field(default_factory=list)
+    fleet: str = ""
 
-    def reaches(self, agent_id: str, early_member: bool = False) -> bool:
+    def reaches(self, agent_id: str, early_member: bool = False, orchestrator: str = "") -> bool:
         """Whether the rollout has got as far as this server.
 
-        Each server has a fixed place from 0 to 99, taken from its id, so raising the
-        share only ever adds servers and the same ones go first every time.
+        `orchestrator` is the one the server answers to; the orchestrator asking about its
+        own servers leaves it empty. Each server has a fixed place from 0 to 99, taken from
+        its id, so raising the share only ever adds servers and the same ones go first every
+        time.
         """
-        if agent_id in self.canary or (self.early and early_member):
+        named = agent_id in self.canary or (self.early and early_member)
+        if named and self.in_fleet(orchestrator):
             return True
         place = int(hashlib.sha256(agent_id.encode()).hexdigest()[:8], 16) % ROLLOUT_BUCKETS
         return place < self.rollout_percent
+
+    def in_fleet(self, orchestrator: str) -> bool:
+        """Whether a server answering to `orchestrator` is one of `fleet`'s."""
+        if not self.fleet or not orchestrator:
+            return True
+        return orchestrator.strip().rstrip("/").lower() == self.fleet.strip().rstrip("/").lower()
 
     def made_at(self) -> datetime | None:
         """When this platform was made: its `platform_at`, or the moment an old name says."""

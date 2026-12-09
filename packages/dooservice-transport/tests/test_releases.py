@@ -79,3 +79,14 @@ def test_canaries_go_first_and_the_share_only_adds_servers() -> None:
     assert reached_at[10] <= reached_at[50] <= reached_at[100]
     assert len(reached_at[100]) == 400
     assert 10 < len(reached_at[10]) < 80
+
+
+def test_a_server_of_another_orchestrator_waits_for_everybody_whatever_its_name() -> None:
+    release = msgspec.json.decode(manifest(canary=["canary-1"]), type=ReleaseManifest)
+    release.fleet = "https://api.dooservice.sh"
+    release.early = True
+    assert release.reaches("canary-1", orchestrator="https://api.dooservice.sh/")
+    assert not release.reaches("canary-1", orchestrator="https://orchestrator.example.com")
+    assert not release.reaches("customer-1", early_member=True, orchestrator="https://orchestrator.example.com")
+    release.rollout_percent = 100
+    assert release.reaches("canary-1", orchestrator="https://orchestrator.example.com")
