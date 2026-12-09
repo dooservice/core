@@ -11,7 +11,7 @@ You keep the copyright of your contribution. You grant us and anyone who receive
 from us a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable license to
 reproduce, prepare derivative works of, publicly display, publicly perform, sublicense and
 distribute your contribution and such derivative works, **under any license, including
-licenses other than the GNU Affero General Public License and proprietary licenses**.
+licenses other than the repository's own and proprietary licenses**.
 
 ## 2. Patent license
 
