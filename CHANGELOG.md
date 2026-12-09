@@ -3,7 +3,7 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
-## [Unreleased]
+## [3.62.0] — 2026-12-09
 
 ### Removed
 
