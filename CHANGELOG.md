@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [Unreleased]
+
+### Removed
+
+- `LeftoverKind.HOSTNAME`: only the relay's names were ever collected that way.
+
 ## [3.61.0] — 2026-12-09
 
 ### Removed

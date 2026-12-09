@@ -22,7 +22,6 @@ class LeftoverKind(StrEnum):
     IMAGE = "image"
     CERTIFICATE = "certificate"
     RECORD = "record"
-    HOSTNAME = "hostname"
 
 
 class CollectorTrigger(StrEnum):
