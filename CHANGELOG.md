@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.60.0] — 2026-12-09
+
+### Security
+- **The first rings of a platform are for Dooservice's own servers.** A release manifest names its `fleet`, the orchestrator its `canary` and `early` rings belong to. A server installed on its own, answering to another orchestrator, is in neither ring whatever its name, and takes a platform only once it reaches everybody. Manifests without `fleet` behave as before.
+
 ## [3.59.0] — 2026-12-02
 
 ### Security
