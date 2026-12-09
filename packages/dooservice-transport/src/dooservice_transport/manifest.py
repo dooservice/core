@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from enum import StrEnum
 import hashlib
+from urllib.parse import urlsplit
 
 import msgspec
 
@@ -97,10 +98,11 @@ class ReleaseManifest(msgspec.Struct):
         return place < self.rollout_percent
 
     def in_fleet(self, orchestrator: str) -> bool:
-        """Whether a server answering to `orchestrator` is one of `fleet`'s."""
+        """Whether a server answering to `orchestrator` is one of `fleet`'s: the same host,
+        whatever the scheme, port or path each was written with."""
         if not self.fleet or not orchestrator:
             return True
-        return orchestrator.strip().rstrip("/").lower() == self.fleet.strip().rstrip("/").lower()
+        return urlsplit(orchestrator.strip()).hostname == urlsplit(self.fleet.strip()).hostname
 
     def made_at(self) -> datetime | None:
         """When this platform was made: its `platform_at`, or the moment an old name says."""

@@ -86,6 +86,7 @@ def test_a_server_of_another_orchestrator_waits_for_everybody_whatever_its_name(
     release.fleet = "https://api.dooservice.sh"
     release.early = True
     assert release.reaches("canary-1", orchestrator="https://api.dooservice.sh/")
+    assert release.reaches("canary-1", orchestrator="HTTPS://API.dooservice.sh:443/api/v2")
     assert not release.reaches("canary-1", orchestrator="https://orchestrator.example.com")
     assert not release.reaches("customer-1", early_member=True, orchestrator="https://orchestrator.example.com")
     release.rollout_percent = 100
