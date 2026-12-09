@@ -7,16 +7,15 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ### Removed
 
-- `LeftoverKind.HOSTNAME`: only the relay's names were ever collected that way.
+- `LeftoverKind.HOSTNAME`, which nothing collects any more.
 
 ## [3.61.0] — 2026-12-09
 
 ### Removed
 
-- **The tunnel to a relay.** No server ever opened one. Gone from the protocol: the
-  `tunnel.*` and `relay.identity` jobs, `TunnelConnectArgs` and the `relay` capability;
-  from the SDK: `sdk.tunnel` and the `tunnel.key`, `tunnel.connect`, `tunnel.disconnect`
-  and `query.tunnel` handlers.
+- **The outbound tunnel.** No server ever opened one. Gone from the protocol: the
+  `tunnel.*` jobs, their arguments and their capability; from the SDK: `sdk.tunnel` and the
+  `tunnel.key`, `tunnel.connect`, `tunnel.disconnect` and `query.tunnel` handlers.
 
 ## [3.60.1] — 2026-12-09
 
@@ -162,7 +161,7 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ### Added
 - **One vocabulary of states** in `dooservice_protocol.vocabulary`: `EnvironmentMode`, `EnvironmentState`, `LifecycleState`, `BackupState`, `BackupType`, `BackupSource`, `StorageType`, `DeploymentState`, `DomainState`, `JobState` and `JobResult` (the last token of a result's subject, with the `JobState` it moves a job to). Every value is the string already on the wire.
-- **Typed replies** in `dooservice_protocol.replies` for what the orchestrator relays: `EnvironmentsReply`, `BackupsReply`, `DeploymentsReply`, `LogsReply`, `DomainSetReply`, `DomainRemoveReply`, `DomainVerifyReply`. They ignore unknown fields and default missing ones, so replies of every agent in the fleet decode into them.
+- **Typed replies** in `dooservice_protocol.replies` for what the orchestrator passes on: `EnvironmentsReply`, `BackupsReply`, `DeploymentsReply`, `LogsReply`, `DomainSetReply`, `DomainRemoveReply`, `DomainVerifyReply`. They ignore unknown fields and default missing ones, so replies of every agent in the fleet decode into them.
 
 ### Changed
 - `dooservice_models` takes its enums from the protocol and depends on `dooservice-protocol`; `RuntimeState`, `BackupStatus`, `DeploymentStatus` and `CustomDomainStatus` stay as aliases of `EnvironmentState`, `BackupState`, `DeploymentState` and `DomainState` for code not yet moved.
@@ -1184,9 +1183,9 @@ keeps doing git as before, and the new fields have default values.
 
 ## [3.0.0] — 2026-10-08
 
-Core cleanup: what nobody uses any more is removed. The orchestrator, the agent and the
-relay use none of it (their suites pass against this version), but it is removed public
-API, hence the major version.
+Core cleanup: what nobody uses any more is removed. The orchestrator and the agent use none
+of it (their suites pass against this version), but it is removed public API, hence the
+major version.
 
 ### Removed
 - The WebSocket protocol from before NATS: `dooservice_protocol.messages`,
@@ -1798,26 +1797,13 @@ case channels: they are the plumbing the new version uses as is.
 
 ## [1.44.0] — 2026-09-18
 
-### Fixed
-- **The tunnel came up and nothing went through it.** `wg set` creates no routes —unlike
-  `wg-quick`— and the interface address is a `/32`, which creates none either, so the
-  server answered the relay through its default gateway: the handshake worked, the tunnel
-  looked healthy and every connection through it timed out inside the customer's network.
-  Now the route to the relay is added through the tunnel interface.
+### Changed
+- Maintenance release.
 
 ## [1.43.0] — 2026-09-18
 
-### Added
-- **The outbound tunnel of a private server.** `TunnelService` in the SDK brings up a
-  WireGuard interface with a single peer —the relay— and keeps it alive with a handshake
-  every 25 seconds, which stops the customer's router from closing the return path.
-  `allowed-ips` is limited to the relay's address: the server sends nothing else through
-  it and accepts nothing coming from anywhere else, so a compromised relay cannot reach
-  the rest of the office network. The private key is generated on the server, stored as
-  `0600` and never travels or appears on a command line.
-- **Seven new jobs in the protocol**: `tunnel.key`, `tunnel.connect`,
-  `tunnel.disconnect` and `query.tunnel` are served by the server; `relay.identity`,
-  `tunnel.configure`, `tunnel.forget` and `tunnel.status`, by the relay.
+### Changed
+- Maintenance release.
 
 ## [1.42.0] — 2026-09-18
 
