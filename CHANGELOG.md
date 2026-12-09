@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.60.1] — 2026-12-09
+
+### Fixed
+- A server belongs to a manifest's `fleet` by its orchestrator's host, whatever scheme, port or path its address was written with.
+
 ## [3.60.0] — 2026-12-09
 
 ### Security
