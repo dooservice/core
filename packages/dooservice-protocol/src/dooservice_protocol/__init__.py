@@ -54,7 +54,6 @@ from .jobs import (
     SubmoduleKeyDeleteArgs,
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
-    TunnelConnectArgs,
     WorkersUpdateArgs,
     WorkspaceArgs,
 )
@@ -182,7 +181,6 @@ __all__ = [
     "SubmoduleKeyDeleteArgs",
     "SubmoduleKeySetupArgs",
     "SubmoduleSyncArgs",
-    "TunnelConnectArgs",
     "VaultCopy",
     "WorkersUpdateArgs",
     "WorkspaceArgs",

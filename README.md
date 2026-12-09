@@ -2,7 +2,7 @@
 
 The engine that runs Odoo environments on a server: Docker containers, PostgreSQL and its
 pooler, the Traefik proxy, git checkouts, backups and restores, plus the types and transport
-the dooservice agent, orchestrator and relay share. All packages live in a single uv
+the dooservice agent and orchestrator share. All packages live in a single uv
 workspace and are consumed by git tag.
 
 | Component | Role |
@@ -10,7 +10,6 @@ workspace and are consumed by git tag.
 | **core** (this repo) | Shared packages |
 | orchestrator | Central API server |
 | agent | Daemon that runs on each server, built on `dooservice-sdk` |
-| relay | Tunnel endpoint that gives a private server a public address |
 
 ---
 
@@ -50,7 +49,6 @@ async with DooServiceSDK(config) as sdk:
     sdk.domains             # Custom domains, verified by their CNAME
     sdk.git                 # Clones, pulls, submodules and extra addons
     sdk.proxy               # Traefik configuration
-    sdk.tunnel              # The WireGuard way out to a relay, for a private server
     sdk.health              # Read-only inspection of an environment's database
     sdk.usage               # Disk and database sizes for the heartbeat
     sdk.status              # The status pages Traefik serves when an environment is down
@@ -143,7 +141,7 @@ Async S3 client wrapping `boto3`, used by the orchestrator for backup storage: u
 
 ### `dooservice-transport`
 
-NATS JetStream transport shared by the agent, the orchestrator and the relay.
+NATS JetStream transport shared by the agent and the orchestrator.
 
 - `AgentTransport` — consumes the agent's job inbox and query inbox, reports `JobProgress`, `JobCompleted` and `JobFailed`, and publishes `AgentHeartbeat`
 - `OrchestratorTransport` — dispatches `JobSubmit` to an agent through JetStream, sends request-reply `QueryRequest`, and creates the `JOBS` and `RESULTS` streams with their limits
@@ -163,17 +161,17 @@ The arguments of every job (`JobKind`, `*Args` structs) and the console control 
 
 Direct imports; the agent also gets `dooservice-docker` and `dooservice-dns` through the SDK.
 
-| Package | Orchestrator | Agent | Relay |
-|---|:-:|:-:|:-:|
-| `dooservice-sdk` | | ✓ | |
-| `dooservice-models` | ✓ | ✓ | ✓ |
-| `dooservice-db-agent` | | ✓ | |
-| `dooservice-docker` | | ✓ | |
-| `dooservice-git` | ✓ | ✓ | |
-| `dooservice-dns` | ✓ | ✓ | |
-| `dooservice-s3` | ✓ | | |
-| `dooservice-transport` | ✓ | ✓ | ✓ |
-| `dooservice-protocol` | ✓ | ✓ | |
+| Package | Orchestrator | Agent |
+|---|:-:|:-:|
+| `dooservice-sdk` | | ✓ |
+| `dooservice-models` | ✓ | ✓ |
+| `dooservice-db-agent` | | ✓ |
+| `dooservice-docker` | | ✓ |
+| `dooservice-git` | ✓ | ✓ |
+| `dooservice-dns` | ✓ | ✓ |
+| `dooservice-s3` | ✓ | |
+| `dooservice-transport` | ✓ | ✓ |
+| `dooservice-protocol` | ✓ | ✓ |
 
 ---
 
@@ -208,7 +206,7 @@ uv run pytest -m docker    # the tests that start real containers
 
 ## Versioning
 
-All packages are versioned together under a single `X.Y.Z` tag (`make bump-patch`, `make bump-minor`, `make bump-major`). A tag on this repo is the version the agent, the orchestrator and the relay pin.
+All packages are versioned together under a single `X.Y.Z` tag (`make bump-patch`, `make bump-minor`, `make bump-major`). A tag on this repo is the version the agent and the orchestrator pin.
 
 ---
 

@@ -62,15 +62,6 @@ class JobKind(StrEnum):
     CONSOLE_OPEN = "console.open"
     CONSOLE_CLOSE = "console.close"
     CONSOLE_ALLOW_CHANGES = "console.allow_changes"
-    # Asked of a server that is being exposed, and of the relay that carries it.
-    # The first four go to the server, the last four to the relay.
-    TUNNEL_KEY = "tunnel.key"
-    TUNNEL_CONNECT = "tunnel.connect"
-    TUNNEL_DISCONNECT = "tunnel.disconnect"
-    RELAY_IDENTITY = "relay.identity"
-    TUNNEL_CONFIGURE = "tunnel.configure"
-    TUNNEL_FORGET = "tunnel.forget"
-    TUNNEL_STATUS = "tunnel.status"
     #: Asks the server's updater to install the current release now. The agent only
     #: passes it on: the updater runs as its own root service and survives the
     #: agent's restart.
@@ -543,18 +534,3 @@ class ConsoleAllowChangesArgs(msgspec.Struct):
 
     session_id: str
     until: float = 0
-
-
-class TunnelConnectArgs(msgspec.Struct):
-    """Told to a private server: which relay to dial, and as what.
-
-    The server made its own key pair and never sent the private half; what
-    comes back down is the relay's public key, where to reach it, and the
-    address this server answers on inside the tunnel. Nothing secret travels
-    in either direction — a WireGuard peering is two public keys and an
-    endpoint.
-    """
-
-    relay_public_key: str
-    endpoint: str
-    tunnel_ip: str

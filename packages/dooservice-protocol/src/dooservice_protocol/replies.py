@@ -1,4 +1,4 @@
-"""What an agent answers to the queries the orchestrator relays to the panel.
+"""What an agent answers to the queries the orchestrator passes on from the panel.
 
 Read tolerantly on purpose: fields an agent adds later are ignored, and fields an older
 agent never sent take their default, so every agent of the fleet decodes into the same

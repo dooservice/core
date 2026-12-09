@@ -32,7 +32,6 @@ from .handlers.odoo import QueryOdoo
 from .handlers.platform import AgentSettings, EnvRenewImage
 from .handlers.project import ProjectCreate, ProjectDelete, QueryBackups, QueryEnvironments
 from .handlers.proxy import ProxyCertificate, ProxyCertificateRequest, ProxyConfigure
-from .handlers.tunnel import QueryTunnel, TunnelConnect, TunnelDisconnect, TunnelKey
 from .handlers.workspace import (
     WorkspaceDiff,
     WorkspaceListFiles,
@@ -93,8 +92,4 @@ JOBS: dict[str, type] = {
     "console.open": ConsoleOpen,
     "console.close": ConsoleClose,
     "console.allow_changes": ConsoleAllowChanges,
-    "tunnel.key": TunnelKey,
-    "tunnel.connect": TunnelConnect,
-    "tunnel.disconnect": TunnelDisconnect,
-    "query.tunnel": QueryTunnel,
 }

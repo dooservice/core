@@ -48,7 +48,7 @@ For maintainers, and for contributors once contributions open and their CLA is s
 4. Open the pull request and say what the change does and why.
 
 A change to a type in `dooservice-models`, `dooservice-protocol` or `dooservice-transport`
-reaches the agent, the orchestrator and the relay: say in the pull request what it breaks,
+reaches the agent and the orchestrator: say in the pull request what it breaks,
 if anything.
 
 ## Commit messages

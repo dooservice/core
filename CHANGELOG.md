@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.61.0] — 2026-12-09
+
+### Removed
+
+- **The tunnel to a relay.** No server ever opened one. Gone from the protocol: the
+  `tunnel.*` and `relay.identity` jobs, `TunnelConnectArgs` and the `relay` capability;
+  from the SDK: `sdk.tunnel` and the `tunnel.key`, `tunnel.connect`, `tunnel.disconnect`
+  and `query.tunnel` handlers.
+
 ## [3.60.1] — 2026-12-09
 
 ### Fixed

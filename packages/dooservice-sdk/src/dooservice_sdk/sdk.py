@@ -20,7 +20,6 @@ from .platform.pins import ImagePins
 from .projects import ProjectService
 from .proxy import ProxyService
 from .status import StatusBoard
-from .tunnel import TunnelService
 from .usage import UsageCollector
 
 
@@ -68,15 +67,6 @@ class DooServiceSDK:
     @property
     def bootstrap(self) -> Bootstrap:
         return self.services.bootstrap
-
-    @property
-    def tunnel(self) -> TunnelService:
-        """The way out to a relay, for a server nobody can reach from outside.
-
-        Built per call like the other stateless services: it owns a file and a
-        network interface, and holding one would only mean holding a path.
-        """
-        return TunnelService(self.agent_config.data_dir)
 
     @property
     def projects(self) -> ProjectService:

@@ -48,9 +48,6 @@ class AgentCapability(StrEnum):
     WORKSPACES = "workspaces/1"
     #: Its connection to NATS is encrypted: it reached the bus over TLS, through the proxy.
     NATS_TLS = "nats/tls"
-    #: What a relay calls itself on every heartbeat, the one thing that tells it apart from a
-    #: server; said by the machine, so one reinstalled as something else stops claiming it.
-    RELAY = "relay"
 
 
 #: Before an Odoo version, `operator/19.0`: its operator image is on the server.
