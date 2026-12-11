@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.63.0] — 2026-12-11
+
+### Removed
+
+- The cleanup of retired features: environments taking a new image no longer look for their Odoo module, role, test copies or folders, and the collector no longer looks for their containers. Their constants go too.
+
 ## [3.62.0] — 2026-12-09
 
 ### Removed
