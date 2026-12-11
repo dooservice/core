@@ -55,7 +55,7 @@ class Collector:
             return CollectorReport(halted=HALT_BUSY)
         proxy = self.sdk.bootstrap.proxy_config
         own = [proxy.dashboard_host() or ""] if proxy.dashboard_enabled else []
-        owners = await Owners.gather(wanted, config.consoles_dir, own)
+        owners = await Owners.gather(wanted, own)
         removed: list[Removed] = []
         if whole:
             databases = DatabaseLeftovers(self.sdk.services.pg, self.sdk.pgdog)
