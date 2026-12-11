@@ -243,9 +243,6 @@ All packages are versioned together under a single `X.Y.Z` tag.
 - `PgDogConfig.reload` only signals a running pgdog (`DockerClient.container_running`); a stopped one reads its configuration when it starts.
 - The heartbeat reports the last **finished** backup (`BackupRepository.get_latest_finished`, instead of `get_latest`): a backup in progress no longer counts as failed.
 
-### Removed
-- The console AI mode (`ConsoleAiMode`, `ConsoleOpenArgs.ai_mode`, `DOOSERVICE_AI_MODE_CHOSEN`): there is a single session, with the repository mounted writable when the project has one. An older orchestrator that still sends `ai_mode` breaks nothing: the field is ignored.
-
 ## [3.37.0] — 2026-10-18
 
 ### Added
@@ -789,15 +786,7 @@ done on the server.
 
 ## [3.9.0] — 2026-10-09
 
-The console opens the AI for what was chosen: code or functional.
-
-### Added
-- **`ConsoleOpenArgs.ai_mode`** (`ConsoleAiMode.CODE` | `FUNCTIONAL`, `code` by default): the
-  console container receives it as `DOOSERVICE_AI_MODE_CHOSEN`.
-
 ### Changed
-- **In functional mode the repository is mounted read-only**: the AI does not write code
-  even if it tries; telling it not to is not enough.
 - The console's end-to-end test uses `ODOO_ADDONS_DIR` (`/mnt/addons`), where the
   repository is mounted, and not `/mnt/extra-addons`.
 
