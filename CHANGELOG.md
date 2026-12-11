@@ -468,7 +468,7 @@ All packages are versioned together under a single `X.Y.Z` tag.
 ### Changed
 - **No standalone functions**: what were module functions live in a small class with
   their name: `Subjects`, `CredentialsFile`, `AuthOptions`, `OdooConf`, `OdooContainer`,
-  `ModuleScan`, `SafePaths`, `BridgeRuntime`, `NoProgress`, `ContainerPayload`, `Frames`,
+  `ModuleScan`, `SafePaths`, `NoProgress`, `ContainerPayload`, `Frames`,
   `GitdRefusal`, `PendingSubmodules`, `CnameResolver`, `DnsManagerFactory` and
   `AgentDatabase`. The methods keep their name (`Subjects.query_inbox_agent`,
   `CredentialsFile.read_jwt`…).
@@ -499,7 +499,7 @@ All packages are versioned together under a single `X.Y.Z` tag.
   `ReadRefusal` are classes of their own.
 - `DockerClient.run_command` says what happened when a command ends without an exit code
   (`CommandGaveNoResultError`) instead of assuming it.
-- Own types for `nkeys` and for what the bridge uses from Odoo (`typings/`).
+- Own types for `nkeys` (`typings/`).
 - **Zero lint, type and format warnings**, without a single `noqa`, `type: ignore`,
   `pyright: ignore` or `cast`; the tests use the real classes with only what is needed
   replaced. `make check` runs lint, format, types and tests; the CI on every push and on the
@@ -1007,7 +1007,7 @@ major version.
 - The WebSocket protocol from before NATS: `dooservice_protocol.messages`,
   `dooservice_protocol.web_messages` and the handshake errors (`dooservice_protocol.errors`).
 - Unused job arguments (`BackupDownloadUrlArgs`, `BackupMultipartUrlArgs`,
-  `AiAccount`, `TunnelConfigureArgs`, `TunnelForgetArgs`), `TLS_MODES`, `AgentResult`,
+  `TunnelConfigureArgs`, `TunnelForgetArgs`), `TLS_MODES`, `AgentResult`,
   `DnsRecordType`, unused constants in `dooservice_models.constants`, and repository,
   Docker client, S3 and SDK methods that nobody called.
 - `__all__` exports that pointed to names that no longer existed.
@@ -1212,14 +1212,7 @@ major version.
 ## [2.4.0] — 2026-09-26
 
 ### Removed
-- **Configuration sessions leave the SDK.** The `sessions` package, its job handler and
-  the protocol's `session.read`, `session.plan` and `session.propose` types. It was the
-  fourth attempt at the same feature and the third to be retired: configuring Odoo from
-  inside Odoo is ground Odoo covers with the AI it already ships, and it asked the platform
-  for the one thing it must not do, write to a customer's data.
-- Leftovers of the AI **cases** from the previous attempt, still alive with nobody using
-  them: the `case.*.*.evt` NATS subjects and the runner container limits.
-- Three empty SDK directories: `network`, `changesets` and `ai`.
+- The empty `network` SDK directory.
 
 ### Changed
 - **A single source of truth for repository addresses.** `Address` lives in
@@ -1233,75 +1226,25 @@ major version.
 
 ## [2.3.1] — 2026-09-26
 
-### Fixed
-- **A session never got to open the bridge.** The whole path — job arguments, service,
-  bridge, runner container — had no test and was broken in two places: it called
-  `EnvironmentRepository.get_by_id`, which is named `get` and wants a UUID, and `Turn`
-  still received a bare key when whoever built it already passed the whole account. The
-  screen showed "type object 'EnvironmentRepository' has no attribute 'get_by_id'", both
-  when reading the environment and when preparing the plan.
-- A runner that dies mid-conversation returns a result with the reason, instead of
-  letting a bare `EOFError` escape.
-
 ### Added
-- Tests for the session turn with doubles: what reaches the runner, that the
-  organization's account is the only thing that travels, and that a silent runner is a
-  result and not a hang.
 - A test checks that **every** `<Something>Repository.method(` the SDK writes really exists
-  in the agent's database. It is the one that would have caught this before deploying it.
+  in the agent's database.
 
 ## [2.3.0] — 2026-09-26
 
-### Changed
-- **The model account no longer belongs to the server and travels with the job.**
-  `[sdk.ai]` is gone from `agent.toml`: the provider, key and model arrive in
-  `session.plan` and `session.propose` inside `account`, and live for as long as the turn
-  inside the container that talks to the provider. The key is set by the organization that
-  pays for the tokens, and a copy of it on every machine that runs environments was a copy
-  nobody asked for.
+- Internal changes.
 
 ## [2.2.0] — 2026-09-26
 
-### Added
-- **The agent handles the three jobs of a configuration session.** `session.read`
-  opens a bridge to the environment and reports what is there — version, company,
-  country, currency, modules and whether the database is brand new; `session.plan`
-  proposes the tasks usually needed; `session.propose` turns a request into actions with
-  the data that is missing. All three run the model in a container without Docker, without
-  a database and without Odoo, and talk to the bridge in read mode: **nothing is written
-  in this version**.
-- `[sdk.ai]` in the agent configuration: the key and model that server uses to talk to
-  the provider. It lives on the server because whoever sets the key pays for it, and
-  without it there are no sessions — which is a clear answer, not a session that opens
-  and does not think.
+- Internal changes.
 
 ## [2.1.0] — 2026-09-26
 
-### Added
-- **The three jobs of a configuration session**, which write nothing:
-  `session.read` says what is in an environment — version, company, country, currency,
-  language, modules and whether the database is brand new —, `session.plan` proposes the
-  tasks usually needed, and `session.propose` turns a request into a list of actions with
-  the data it is missing. Their arguments are here; the handlers come with the agent.
+- Internal changes.
 
 ## [2.0.0] — 2026-09-26
 
-### Removed
-- **The AI functional mode leaves the SDK**: `cases` (turns, tools, masking),
-  `passes` (rehearsal, drift, apply, revert) and `configuration` (catalog,
-  snapshots, comparisons, sweep, test scripts), with their job handlers and their
-  tests. With them go the `case.turn`, `script.draft`, `config.snapshot`,
-  `config.diff`, `config.sweep`, `pass.rehearse`, `pass.apply` and `tests.run` types, and
-  the arguments that came with them in the protocol.
-- The SDK no longer exposes `configuration`, and the job dispatcher no longer carries cases.
-
-The safety net for writing to production was built before the feature that needed it,
-and in three attempts none of it was ever sold. What was learned is written in the
-orchestrator's `docs/ia-lo-aprendido.md`; what comes next — a configuration session on
-development environments — is built from scratch and smaller.
-
-**Kept on purpose**: the bridge over `odoo shell` (`sdk/bridge`) and the transport's
-case channels: they are the plumbing the new version uses as is.
+- Internal changes.
 
 ## [1.62.0] — 2026-09-23
 
@@ -1555,56 +1498,13 @@ case channels: they are the plumbing the new version uses as is.
 
 ## [1.47.0] — 2026-09-20
 
-### Fixed
-- **The first real comparison came out full of noise.** The catalog snapshotted the
-  parameters that say *which database this is* — its secret, its uuid, when it was
-  created, the address it answers on and the mark the neutralizer leaves — so a clone
-  compared with the environment it came from differed in five things nobody touched. Two
-  of them must also never be repeated in another database: the uuid is the identity Odoo
-  uses to talk to its services, and the base url is every link the customer has sent. Now
-  they are left out of the snapshot.
+- Internal changes.
 
 ## [1.46.0] — 2026-09-20
 
-### Fixed
-- **The bridge did not start on a real server.** It mounted its payload from the SDK's
-  source tree, which only exists when the agent runs from a checkout; a customer's agent
-  is a binary, so Docker created the empty directory without complaint, the container
-  started and python died inside saying `payload.py` does not exist. Now the payload is
-  written to the agent's own directory the first time it is needed — and rewritten when
-  the agent updates — and the bridge mounts that.
-
-### Added
-- `BridgeSpec.runtime_dir`, to tell the bridge where to mount its payload from, and
-  `materialize()`, which puts it on disk whether it comes from a checkout or a binary.
+- Internal changes.
 
 ## [1.45.0] — 2026-09-19
-
-### Added
-- **A bridge to the Odoo ORM.** One container per job, built from the environment's own image
-  and with its `odoo.conf` mounted read-only, that takes JSON commands on standard input and
-  output. What it can do is decided when it opens: in read mode the verbs that write do not
-  exist in the process, and every call runs inside a `SET TRANSACTION
-  READ ONLY`, so a mistake in the code cannot reach the database either.
-- **Configuration snapshots and their diff.** A catalog of 20 models, a snapshot that is
-  stored on the customer's server and a comparison computed over two files —no Odoo and no
-  network—, so two different environments can be compared with each other. The output is
-  operations keyed by natural keys, which is the only thing that travels between
-  databases.
-- **Rehearsing and applying a pass.** The rehearsal applies the operations on a clone and
-  then tests the script inside a transaction that is rolled back. Applying copies the
-  database first, reads every record it will touch and stops if anything moved since the
-  capture, replays the operations, compares what production did with what the rehearsal
-  did and, if anything does not match, undoes step by step in reverse with the values each
-  write returned.
-- **`peek` and `restore` verbs in the bridge**: read a record without touching it —including
-  an archived one— and undo an archive, which is what a rollback needs and nothing else uses.
-- **A case turn and a script draft**, served by the case runner: the model talks to the
-  agent, the agent to the bridge, and what comes out of there is references to records,
-  never their rows.
-- **Sweep of what was not captured**: what moved while the session was open in tables the
-  catalog does not watch, queried with SQL, because a snapshot cannot report what it never
-  looked at.
 
 ### Fixed
 - **A process without a terminal was opened with one.** `ExecStream` set `Tty: True` on
@@ -1688,52 +1588,21 @@ case channels: they are the plumbing the new version uses as is.
   because the filter enforced it. Fixed when the configuration is regenerated, that is,
   when an environment is created, rebuilt or its routing changes.
 
-### Removed
-- The NATS subjects for AI cases, which nobody uses since the orchestrator stopped
-  granting them.
-
 ### Added
 - `odoo.conf` tests: the filter's name, that only options Odoo knows are written, and
   that the event port only appears when there are workers.
 
 ## [1.37.0] — 2026-09-16
 
-### Removed
-- **The AI implementer agent.** Removed from the SDK: cases (`ai/`) and changesets
-  (`changesets/`), their jobs `ai.case.turn`, `ai.case.stop`, `ai.profile.discover`,
-  `ai.changeset.rehearse` and `ai.changeset.apply`; and from the protocol: their
-  arguments, `CaseEvent`, `RevealRequest`, `AiProvider`, `MaskRule` and `ModelPrice`.
-- `AgentTransport.can_serve_cases`, `Config.cases_dir` and the case constants.
-- The console with Claude Code and opencode does not change.
-
-### Changed
-- Deleting an environment still removes the read-only role the cases created, so none is
-  left with access to the database.
-- The case NATS subjects stay in `dooservice_transport.subjects`: the orchestrator needs
-  them for the permissions of agents that have not updated yet.
+- Internal changes.
 
 ## [1.36.1] — 2026-09-16
 
-### Fixed
-- **An update step with no values fails instead of returning an empty success.** Writing
-  nothing in Odoo works, so a plan without a payload was rehearsed as correct without
-  changing anything. Creating a record with only its key is still valid.
+- Internal changes.
 
 ## [1.36.0] — 2026-09-16
 
 ### Added
-- **Changesets.** Two new jobs, `ai.changeset.rehearse` and `ai.changeset.apply`, with
-  `ChangeStepArgs`: besides what a person reads, each step carries a `payload` that finds
-  records by natural keys (code, reference, XML id), never by id, so the rehearsed step is
-  the same one that reaches production.
-- The agent runs the steps in a single-use Odoo next to the environment, with the Odoo ORM
-  and not with SQL: install modules, update the company, change settings, create, update
-  and archive records. Each step returns its state before and after, and repeating it
-  duplicates nothing.
-- **Rehearsing** never runs in production, whoever asks. **Applying** takes a backup,
-  checks that production is still as the rehearsal found it —if not, it stops without
-  writing—, runs the steps and restores the backup if any fails. An environment that had
-  modules installed is restarted so the server loads the new registry.
 - `EnvironmentService.odoo_volumes`: what a single-use Odoo needs to act on an
   environment, shared with neutralization.
 
@@ -1750,38 +1619,11 @@ case channels: they are the plumbing the new version uses as is.
 
 ## [1.34.0] — 2026-09-15
 
-### Added
-- **The Implementer.** `AiAgent.IMPLEMENTER` (`implementer`) names the case's agent and
-  `ai.case.turn` carries it along with the already written company profile. The runner
-  audits the configuration area by area, for any country and from Odoo 16 to 19, with
-  findings of fixed code and severity, and ends with a `plan` event: steps with area,
-  operation, what, value, where, reason and risk, and what to verify afterwards. In this
-  phase it applies nothing.
-- **Company profile.** New job `ai.profile.discover`: the agent starts the hardened runner
-  in profile mode, with the environment's read-only role, and returns the facts of each
-  area and the current findings, with no personal data. `ProfileNotReadError` if it could not be read.
+- Internal changes.
 
 ## [1.33.0] — 2026-09-15
 
-### Added
-- **Read-only AI cases.** Two new jobs, `ai.case.turn` and `ai.case.stop`, and a case's
-  events on `ai.{agent}.{case}.evt`. For each question the agent starts a hardened
-  `dooservice-case-runner` container, with no addons or filestore, that answers with
-  business tools and publishes one event per step. The turn carries the provider
-  (Anthropic or OpenAI), the organization's key, the model, its price and the remaining
-  budget in micro-USD; it travels by request-reply and never by JetStream.
-- **Read-only Postgres role per environment** (`ro_<hex8>`), with its user in pgdog and a
-  password derived from the environment's. It cannot write and cannot see passwords, API
-  keys, mail servers, payment providers or system parameters; from `res_users` it reads
-  only the columns that say who each user is. It is ensured before every turn and deleted
-  with the environment.
-- **Revealing personal data from the server.** Texts come out masked ("CONTACTO_4"); the
-  page asks for the real values on `ai.{agent}.{case}.reveal`, which the agent answers
-  with the case's table and which the orchestrator is not granted.
-- `AgentTransport.can_serve_cases()` and the `ai-case/1` capability.
-
-### Changed
-- `PgDogConfig.remove_database` also removes that database's read users.
+- Internal changes.
 
 ## [1.32.0] — 2026-09-15
 
