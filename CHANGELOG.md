@@ -3,6 +3,12 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.64.0] — 2026-12-11
+
+### Removed
+
+- The read-only `ro_` role of retired features: deleting an environment, undoing a failed one and the collector no longer look for it.
+
 ## [3.63.0] — 2026-12-11
 
 ### Removed
