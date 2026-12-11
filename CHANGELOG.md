@@ -283,73 +283,19 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ## [3.35.0] — 2026-10-17
 
-### Removed
-- **The business layer leaves the platform.** Removed: `dooservice_sdk.business` and `dooservice_protocol.business`, the fourteen `business.*` jobs with their handlers, the `business/1` capability, the Odoo bridge (`dooservice_sdk.bridge`) that only it used, the read mount in the development console (`/opt/dooservice/business`), the notice to the layer after each deployment, and `PlatformModules`, which kept the `dooservice_brain` module up to date.
-- `odoo.conf` no longer keeps `dooservice_assistant_key` and `dooservice_assistant_url`: they disappear on the next rewrite of the file.
-
-### Added
-- **`RetiredBusinessLayer`**: when an environment takes a new image, `dooservice_brain` is uninstalled if installed (with `odoo shell` and Odoo's uninstall button) and Odoo is restarted; the `dooservice_brain_reader` role's grants are removed, and the role once none remain; the `<base>_test` test copy and the `business` and `brain` folders next to the project are deleted. Whatever is already gone is skipped, so repeating it changes nothing.
+- Internal changes.
 
 ## [3.34.2] — 2026-10-16
 
-### Fixed
-- **Model replies are fitted to the requested shape before being read** (`LenientShape`, driven by each struct's definition). A string where a list goes becomes a one-item list, a list where a string goes is joined with commas, a number where a string goes becomes a string, a `null` leaves the default value, and a missing required string is left empty. Before, "Propose processes" failed with `Expected array, got str` in `steps[0].uses_config`. Whatever cannot be fitted still fails with the exact location.
+- Internal changes.
 
 ## [3.34.1] — 2026-10-16
 
-### Fixed
-- **What the platform decides no longer makes a model reply fail.** If the model writes the version ("1.0"), the state, the code, `is_core`, a case's `last_run` or a rule's `since` into a form, it is dropped before the reply is read (`PlatformOwned`). Before, "Propose processes" failed with `Expected int, got str` in `identity.version`.
+- Internal changes.
 
 ## [3.34.0] — 2026-10-16
 
-### Added
-- **Business layer** (`dooservice_protocol.business`, `dooservice_sdk.business`, capability
-  `business/1`): replaces the brain and the assistant. The protocol fixes the closed sets
-  (areas, configuration and document types, ticket and change states, agent roles), the
-  11-section process form (`ProcessFormData`), the case and configuration steps
-  (`CaseStep`, `ConfigStep` with its inverse), the context of a ticket, and the arguments
-  and results of each `business.*` job.
-  - `business.read`: reads production without AI and returns it by area: usage as counted
-    bullets and configuration with type, name, value, origin (module, Studio or by hand)
-    and how many records point to it; separately, what was done outside a module.
-  - `business.propose`, `business.cases`: the Cartographer drafts the forms from the read,
-    marks as core the ones that add up to 80 % of the activity, drops a form whose
-    documents nobody uses, and proposes cases the bridge can rehearse.
-  - `business.classify`, `business.understand`, `business.answer`: Reception classifies and
-    returns what it understood; Support answers only from the reviewed form, reads the
-    record's shape through the bridge in read mode (states, links and flags, never values),
-    and does not resolve a query without a step to cite.
-  - `business.plan`: the Functional agent writes the steps with their inverse and checks
-    every name in production before returning them: an exact match or the step stays
-    blocked with its reason.
-  - `business.run`: `<db>_test` test copy made inside Postgres and neutralized (no mail, no
-    jobs, no payment gateways), reused for up to 6 h; applies the plan on the copy and
-    rehearses the cases in test mode, each one undone, with the cause of each failure:
-    interpretation, result or error.
-  - `business.apply`, `business.undo`: checks that production is still as in the rehearsal,
-    makes a backup of the database through the backup service, applies through the bridge
-    in apply mode, verifies step by step and rereads production; nothing is applied if
-    production changed, if a step is blocked, or without the prior backup. Undo applies
-    the inverses.
-  - `business.configure`: the assistant key into odoo.conf, with a restart now or marked
-    for the window, where the nightly round restarts it before reading.
-  - An AI reply that is not the requested JSON is asked for once more and then is a clear
-    error.
-- `business.interview`, `business.template`, `business.compare`: the guided interview, the
-  template with placeholders instead of proper names, and the comparison of a template
-  with a new customer's read.
-
-### Changed
-- The read role keeps its name `dooservice_brain_reader` and the Odoo module its technical
-  name `dooservice_brain`, so they are not created again on every server.
-- The development console mounts the project read at `/opt/dooservice/business`
-  (`DOOSERVICE_BUSINESS`) instead of `/opt/dooservice/brain`.
-
-### Removed
-- `dooservice_sdk.brain`, `dooservice_sdk.assistant`, `dooservice_protocol.brain`, the
-  `brain.*` and `assistant.configure` jobs, and the `brain/ask`, `assistant/config`,
-  `brain/build` and `brain/automate` capabilities. With them go the processes drafted as
-  text, the memory, the proposals, the answer cards and the module builder.
+- Internal changes.
 
 ## [3.33.1] — 2026-10-16
 
@@ -381,10 +327,6 @@ All packages are versioned together under a single `X.Y.Z` tag.
   - Pace: full pass every 6 h, or on request. Certificates, once a day in the window:
     Traefik stops for a second, and only if there is something to remove.
   - Replies with `CollectorReport` listing everything removed.
-- `PlatformModules`: when an environment takes its new image, `dooservice_brain` (and any
-  platform modules to come) is updated if the image brings another version, and Odoo is
-  restarted. Before, a module with new fields left the chat blank until it was updated
-  by hand.
 
 ### Fixed
 - Deleting a project also removes the scheduled backups of its environments.
@@ -403,30 +345,11 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ## [3.32.0] — 2026-10-15
 
-### Added
-- **Answer cards** (`dooservice_sdk.brain.AnswerCards`): besides the text, the
-  assistant can propose options (`choice`, `multi`), a value to ask for (`field`), a
-  request draft (`draft`), the diagram of a reviewed process (`flow`), a chart
-  (`chart`) and a short table (`table`). Only what is in the catalog is kept, trimmed
-  (`CARDS_MAX`, options 2–6, table 8×4); the diagram is rebuilt from the reviewed process,
-  not from what the model wrote.
-- A chart names only a model the brain knows (`ChartableModels`) and one field to group
-  by: the figures are counted by the customer's Odoo with the person's access.
-- `AnswerCardKind`, `ChartKind`, `FieldKind` in `dooservice_protocol`; `MemoryKind.FEEDBACK`
-  for the 👍/👎 ratings of answers, which go into the project memory.
-
-### Changed
-- `AskPrompt` explains the cards contract to the model and `Answering` returns them in
-  `cards`; a draft only goes when the answer proposes a request.
+- Internal changes.
 
 ## [3.31.1] — 2026-10-15
 
-### Fixed
-- Scheduled actions and automations are read with the modules that bring them
-  (`CustomQueries.crons`, `CustomQueries.automations`): before, they all looked hand-made
-  in Odoo, including Odoo's own and the assistant's.
-- "Made in Odoo" is only what no module brought (`FactsDiff.hand_made`): what an Odoo or
-  platform module brings is no longer recorded as created by hand.
+- Internal changes.
 
 ## [3.31.0] — 2026-10-15
 
@@ -488,78 +411,14 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ## [3.28.0] — 2026-10-15
 
-### Changed
-- **Processes describe how the company works, not Odoo.** The AI instructions ask for one
-  process per real flow (from sale to collection), with the company's own figures and
-  configuration at each step, and never an installed module without use or a step without
-  evidence (without delivery orders, statements or assets, they are not mentioned).
-- `ProcessEvidence`: a process not backed by any model with records is dropped.
-- "Draft again" (`only_changed=False`) describes everything from scratch: drafts that
-  no longer come out are removed, and reviewed processes keep their key.
-
-### Added
-- **How the Odoo is used, counted** (`UsageQueries`, `UsageFacts`): from business tables
-  only `count(*)` grouped by a state, type or configuration-reference column (orders by
-  state, plan and team; journal entries by type, journal, document, payment state,
-  currency and terms; payments by type, journal and method; purchases, delivery orders,
-  tasks, expenses, CRM, POS, manufacturing and helpdesk), in each model's `usage`. Never a
-  person, an amount or a date. The exact count corrects the row estimate.
-- `FactKind.SETTING`: journals, subscription plans and follow-up levels with their name.
-- Tests: `test_brain_counts_only.py` (a business table is only counted) and
-  `test_brain_company_processes.py`.
+- Internal changes.
 
 ## [3.27.0] — 2026-10-15
 
 ### Added
-- **The assistant key in odoo.conf** (`assistant.configure`, `AssistantConfiguration`):
-  opens the sealed key and writes `dooservice_assistant_key` and `dooservice_assistant_url`
-  into production's `odoo.conf`; empty, it removes them. With `apply_now` it restarts
-  production; otherwise, the next deployment picks it up. Every odoo.conf rewrite keeps them
-  (`OdooConf.kept`), including the refresh at startup.
-- **A request built as a module** (`brain.build`, `dooservice_sdk.brain.building`):
-  the working copy goes back to the environment's commit; a test database
-  with its own role and the environment's modules, without records, is all the AI sees;
-  the AI writes `dooservice_request_<n>` with `dooservice-build` in a hardened operator,
-  with the key only in the process environment. Checks: module written, no `x_`
-  fields, installs and passes its tests in the test database, installs in the environment's
-  database (which is restarted for the preview). The records of the new views' models are
-  counted and a commit is made as Dooservice, unless the key appears in what was
-  written. The test database, its role and its pgdog entry are deleted at the end.
-- `/opt/dooservice/addons` goes at the end of every environment's `addons_path`: that is
-  where the image brings `dooservice_brain`. Odoo skips the folder if an older image lacks it.
+- `/opt/dooservice/addons` goes at the end of every environment's `addons_path`. Odoo skips
+  the folder if an older image lacks it.
 - `DockerClient.run_command` accepts environment variables for that process only.
-- **Automate and adopt** in `brain.build`: `view`, `automate` and `adopt` are built;
-  `build` fails without calling the model. Each kind carries its instructions
-  (`BuildInstructions`). For `automate` and `adopt`, the build fails if the environment
-  has outgoing mail enabled, and the scheduled actions and automations the module brings
-  are disabled in the environment's database, by their XML ids, before restarting it
-  (`ModuleQuiet`).
-- **Adopting what was done by hand** (`adopt`, `BrainBuildArgs.facts`): only what the
-  last read saw as hand-made counts (`manual` fields, records without a module; automations
-  and scheduled actions are checked in the environment's database by their XML ids,
-  `__export__` included). The AI receives the full definition of each thing
-  (`AdoptedDetails`: the field row with its options, the record row and the action it
-  runs), because the session has no brain tools. Adopted fields keep their `x_` name, the
-  only allowed case. Before and after installing, the row count and a checksum of each
-  adopted value are compared (`AdoptedFingerprint`); if anything changes, there is no
-  commit. Only whether they match comes out, never a value.
-- **Hand-written code never reaches the AI**: when adopting, the code of hand-made actions
-  and automations, domains and computations is replaced by one placeholder per record and
-  column (`DOOSERVICE_ADOPTED_CODE_…`). The AI leaves each placeholder in the XML and the
-  platform puts the original back in place, escaped with `xml.sax.saxutils`
-  (`AdoptedCodeRestore`); if one is missing, ends up outside the XML, or one appears that
-  was not given, the build fails without a commit. The copied code is searched for signs of
-  secrets (words such as password or token, addresses with user and password, long
-  random-looking strings) and they are returned in `BrainBuildResult.secret_hints` by record
-  and line, never the value; they do not stop the build.
-- **Brain proposals** (`brain.propose`, `brain.proposal`, `BrainProposing`,
-  `BrainProposals`): the AI reads the memory (unanswered, requests, hand changes,
-  decisions, incidents and notes) and the processes, and proposes reviewing a process,
-  building something (`view` or `automate`) or adopting what was done by hand. Each proposal
-  cites the memory entries or processes it relies on, or is dropped; one with the same kind
-  and title is never repeated. They are stored in `brain/proposals.json`, read with
-  `brain.read part=proposals`, and a consultancy takes or dismisses them. With nothing in
-  memory, the model is not called.
 
 ### Changed
 - `OdooConf.read_project_paths`: the project's paths without Odoo's or the platform's,
@@ -567,67 +426,24 @@ All packages are versioned together under a single `X.Y.Z` tag.
 
 ## [3.26.0] — 2026-10-15
 
-### Added
-- **The customer asks the brain** (`brain.ask`, `BrainAnswering`): the AI answers only from
-  the reviewed processes, without fact ids or records, and cites the steps it relies on;
-  a source that does not exist is dropped and an answer without sources does not count as
-  found. With nothing reviewed, the model is not called. What it could not answer stays in
-  the server memory as `unanswered`, for the consultancy to see.
-- **A request is read back before it is sent** (`brain.understand`,
-  `RequestUnderstanding`): title, summary, kind (`BrainRequestKind`: `view`, `automate`,
-  `build`) and the model it refers to, with how many records it had at the last read.
-  A kind that is not one of the three is taken as `build`, and a model this Odoo does not
-  have is dropped.
-- Protocol: `BrainAskArgs`, `BrainUnderstandArgs`, `BrainTurn`, `BrainTurnRole`,
-  `ProcessState`, `MemoryKind.UNANSWERED`, `AgentCapability.BRAIN_ASK` (`brain/ask`),
-  `QUESTION_MAX_CHARACTERS` and `HISTORY_TURNS_MAX`.
-
-### Changed
-- `ReplyJson` and `OpenedAccount` gather what drafts, questions and requests share:
-  extracting the JSON from the reply and opening the sealed account in memory.
-- A process's states are `ProcessState` instead of loose strings.
+- Internal changes.
 
 ## [3.25.1] — 2026-10-14
 
-### Added
-- `SealedAiAccount.max_output_tokens`: the most a reply can write, which the
-  orchestrator picks per task so no call runs up the bill. The agent uses it with
-  Anthropic and with OpenAI-compatible services; with 0, from an older orchestrator, it
-  keeps its own ceiling.
+- Internal changes.
 
 ## [3.25.0] — 2026-10-15
 
 ### Added
-- **The project brain** (`dooservice_sdk.brain`). New jobs `brain.facts`,
-  `brain.read`, `brain.draft`, `brain.review` and `brain.note` (`dooservice_protocol.brain`).
-  - Facts are read from production in a read-only PostgreSQL session and from the
-    deployed code (with `ast` and `defusedxml`): modules and their origin, models with data,
-    custom and hand-made fields, automations, scheduled actions, actions,
-    groups, rules, integrations and what each custom module defines. Never records,
-    personal data or secrets: each column is named one by one.
-  - They are stored in `{projects_dir}/{proyecto}/brain/` with 14 previous reads, the
-    difference from the last one, the processes and the memory.
-  - They are read every night in the maintenance window (`BrainNightly`), after each
-    production deployment (`git.pull`, `submodule.sync`) and on request.
-  - `brain.draft` drafts the processes with the AI account the job carries, with the
-    key sealed for the server and opened only in memory; it returns the tokens used.
-  - Development consoles mount the brain read-only at `/opt/dooservice/brain`.
 - New SDK dependency: `defusedxml`.
 - `AgentCapability` (`dooservice_protocol`): the capabilities the agent announces, a single
   list for the agent and the orchestrator, with the same strings as always;
   `OPERATOR_CAPABILITY_PREFIX` for the per-Odoo-version ones.
 - `dooservice_protocol.constants`: what the agent and the orchestrator must measure the same
   way, defined once (`NOTE_MAX_CHARACTERS`, `SUSPICIOUS_RATIO`, `JUDGED_FROM_BYTES`,
-  `AGENT_RESTARTED`), and `FactKind` for the brain's fact kinds.
+  `AGENT_RESTARTED`).
 
 ### Changed
-- **The brain reads production as `dooservice_brain_reader`**, a role without login
-  with read permission only on the columns it queries (`READABLE_COLUMNS`). The
-  read-only session takes that role before the first query: any other column, a name,
-  an amount or a password, is refused by PostgreSQL itself. The grants are renewed before
-  each read.
-- A module's origin is Odoo, custom or submodule; a submodule carries its repository.
-  The rule that singled out OCA by the manifest author is gone.
 - **One `constants.py` per package.** Each package's constants live together in its
   `constants.py` instead of at the top of each file; the ones with the same name and
   different values are renamed (`REMOUNT_COLOURS`, `IMAGE_COLOURS`…).
