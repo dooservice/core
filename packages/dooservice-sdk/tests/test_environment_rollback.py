@@ -9,7 +9,6 @@ import uuid
 import pytest
 
 from dooservice_models import Environment, EnvironmentConfig, EnvironmentMode
-from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX
 from dooservice_sdk.bootstrap import PgDogConfig, PostgresProvisioning
 from dooservice_sdk.environments import rollback as rollback_module
 from dooservice_sdk.environments.rollback import EnvironmentRollback
@@ -107,7 +106,6 @@ async def test_everything_named_after_the_environment_goes(
         "volume odoo_data_ee2977b85e5d452dbd3b189ef92fb81f",
         "pooler db_ee2977b8 usr_ee2977b8",
         "database db_ee2977b8 usr_ee2977b8",
-        f"role {CASE_READ_ONLY_ROLE_PREFIX}ee2977b8",
     ]
     assert not (tmp_path / "shop" / environment.name).exists()
     assert not leftover.exists()
@@ -120,7 +118,7 @@ async def test_one_step_failing_does_not_stop_the_rest(
     removals = Removals(failing="pooler")
     failed = await EnvironmentRollback(service(tmp_path, removals)).undo(environment)
     assert failed == ["pooler"]
-    assert len(removals.done) == 4
+    assert len(removals.done) == 3
     assert not (tmp_path / "shop" / environment.name).exists()
 
 

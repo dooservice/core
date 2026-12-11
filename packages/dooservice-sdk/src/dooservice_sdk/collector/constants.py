@@ -21,7 +21,6 @@ STATE_FILE = "collector/state.json"
 #: The names it reads as ours, each followed by the first eight hex of an environment id.
 DATABASE_PREFIX = "db_"
 ROLE_PREFIX = "usr_"
-FORMER_ROLE_PREFIX = "ro_"
 VERIFY_PREFIX = "verify_"
 VOLUME_PREFIX = "odoo_data_"
 SHORT_ID_LENGTH = 8

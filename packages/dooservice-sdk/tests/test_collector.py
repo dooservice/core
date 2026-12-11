@@ -116,7 +116,7 @@ class FakePostgres:
                 ["db_clientes", str(int(OLD)), "7"],
             ]
         if "pg_roles" in query and "datdba" not in query:
-            return [[f"usr_{LIVE[:8]}"], [f"ro_{GONE[:8]}"], ["usr_contable"]]
+            return [[f"usr_{LIVE[:8]}"], [f"usr_{GONE[:7]}a"], ["usr_contable"]]
         return []
 
     async def deprovision_environment(self, database: str, role: str) -> None:
@@ -146,7 +146,7 @@ class TestDatabases:
 
         removed = await DatabaseLeftovers(pg, pooler).collect(owners())
 
-        assert pg.dropped == [f"db_{GONE[:8]}", f"usr_{GONE[:8]}", "verify_abc", f"ro_{GONE[:8]}"]
+        assert pg.dropped == [f"db_{GONE[:8]}", f"usr_{GONE[:8]}", "verify_abc", f"usr_{GONE[:7]}a"]
         assert pooler.removed == [f"db_{GONE[:8]}"]
         assert {item.kind for item in removed} == {LeftoverKind.DATABASE, LeftoverKind.POOLER, LeftoverKind.ROLE}
 

@@ -1,6 +1,6 @@
 """Databases and roles of environments nobody owns, and their entries in the pooler.
 
-`db_`, `usr_` and the former `ro_` end with the first eight hex of an environment's id. A
+`db_` and `usr_` end with the first eight hex of an environment's id. A
 `verify_` database is a restore test cut off halfway. Each is old enough before it goes:
 the age is read from the files PostgreSQL made it with.
 """
@@ -14,7 +14,6 @@ from dooservice_protocol import LeftoverKind, Removed
 
 from .constants import (
     DATABASE_PREFIX,
-    FORMER_ROLE_PREFIX,
     HEX_DIGITS,
     MINIMUM_AGE_SECONDS,
     ROLE_PREFIX,
@@ -27,7 +26,7 @@ AGES = (
     "SELECT datname, extract(epoch FROM (pg_stat_file('base/' || oid || '/PG_VERSION')).modification)::bigint, "
     "pg_database_size(oid) FROM pg_database WHERE datname LIKE 'db\\_%' OR datname LIKE 'verify\\_%'"
 )
-ROLES = "SELECT rolname FROM pg_roles WHERE rolname LIKE 'usr\\_%' OR rolname LIKE 'ro\\_%'"
+ROLES = "SELECT rolname FROM pg_roles WHERE rolname LIKE 'usr\\_%'"
 
 
 class Postgres(Protocol):
@@ -77,7 +76,7 @@ class DatabaseLeftovers:
                 await self.pgdog.remove_database(name, ROLE_PREFIX + short)
                 removed.append(Removed(kind=LeftoverKind.POOLER, name=name))
         for (role,) in await self.pg.rows(ROLES):
-            short = role.removeprefix(ROLE_PREFIX).removeprefix(FORMER_ROLE_PREFIX)
+            short = role.removeprefix(ROLE_PREFIX)
             if self.is_short(short) and short not in shorts and not await self.owns_objects(role):
                 await self.pg.drop_role(role)
                 removed.append(Removed(kind=LeftoverKind.ROLE, name=role))

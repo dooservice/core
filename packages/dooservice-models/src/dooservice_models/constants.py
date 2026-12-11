@@ -172,5 +172,3 @@ HEALTH_POLL_SECONDS = 3
 POSTGRES_STOP_TIMEOUT_SECONDS = 60
 PREVIOUS_CONTAINER_SUFFIX = "-previous"
 INFRASTRUCTURE_ORDER = ("status", "pgdog", "docker-api", "traefik", "postgres")
-
-CASE_READ_ONLY_ROLE_PREFIX = "ro_"

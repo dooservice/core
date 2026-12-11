@@ -30,7 +30,7 @@ from dooservice_models import (
     Project,
     ProxyConfig,
 )
-from dooservice_models.constants import CASE_READ_ONLY_ROLE_PREFIX, PLATFORM_MIN_FREE_DISK_GB
+from dooservice_models.constants import PLATFORM_MIN_FREE_DISK_GB
 from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo import OdooContainer
 from dooservice_sdk.environments.odoo_conf import OdooConf
@@ -561,19 +561,8 @@ class EnvironmentService:
         await self.start_container(target)
         return await self.save_environment(target)
 
-    @staticmethod
-    def former_case_role(owner: str) -> str:
-        """The read-only role the AI cases created for an environment, if they ever did.
-
-        Cases are gone, but a role they left behind can still log in and read the
-        database, so an environment being removed takes it with it. Dropping a role
-        that never existed does nothing.
-        """
-        return CASE_READ_ONLY_ROLE_PREFIX + owner.split("_", 1)[-1]
-
     async def deprovision_postgres(self, environment: Environment) -> None:
         await self.pg.deprovision_environment(environment.config.pg_db_name, environment.config.pg_db_user)
-        await self.pg.drop_role(self.former_case_role(environment.config.pg_db_user))
 
     async def remove_pooler(self, environment: Environment) -> None:
         await self.pgdog.remove_database(environment.config.pg_db_name, environment.config.pg_db_user)
