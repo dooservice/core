@@ -11,7 +11,7 @@ Each step is tried on its own: one that fails is reported, and the others still 
 
 from __future__ import annotations
 
-import logging
+import asyncio
 from pathlib import Path
 import shutil
 
@@ -19,10 +19,8 @@ from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 from dooservice_models import Environment
 
 from ..paths import SafePaths
-from .odoo import OdooContainer
+from .removal_steps import RemovalSteps
 from .service import EnvironmentService
-
-log = logging.getLogger(__name__)
 
 
 class EnvironmentRollback:
@@ -31,25 +29,12 @@ class EnvironmentRollback:
 
     async def undo(self, environment: Environment, files: list[str] | None = None) -> list[str]:
         """Remove what was made for `environment`; returns the steps that could not be done."""
-        service = self.environments
-        config = environment.config
-        steps = {
-            "container": lambda: service.docker.remove_container(OdooContainer.container_name(environment), force=True),
-            "volume": lambda: service.docker.remove_volume(OdooContainer.data_volume(environment)),
-            "pooler": lambda: service.pgdog.remove_database(config.pg_db_name, config.pg_db_user),
-            "database": lambda: service.pg.deprovision_environment(config.pg_db_name, config.pg_db_user),
-            "folder": lambda: self.remove_folder(environment),
-        }
-        failed = []
-        for step, run in steps.items():
-            try:
-                await run()
-            except Exception:
-                log.warning("Could not remove the %s of %s", step, environment.name, exc_info=True)
-                failed.append(step)
+        steps = RemovalSteps(f"environment {environment.name}")
+        await self.environments.take_down(environment, steps.run)
+        await steps.run("remove its folder", self.remove_folder(environment))
         for leftover in files or []:
             Path(leftover).unlink(missing_ok=True)
-        return failed
+        return steps.failures
 
     async def remove_folder(self, environment: Environment) -> None:
         if await EnvironmentRepository.exists_with_name(environment.project_id, environment.name):
@@ -57,4 +42,4 @@ class EnvironmentRollback:
         project = await ProjectRepository.get_by_id(environment.project_id)
         folder = SafePaths.folder_within(self.environments.projects_dir, project.name, environment.name)
         if folder.exists():
-            shutil.rmtree(folder)
+            await asyncio.to_thread(shutil.rmtree, folder)

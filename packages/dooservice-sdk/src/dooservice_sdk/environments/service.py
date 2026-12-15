@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+from collections.abc import Awaitable, Callable
 import logging
 from pathlib import Path
 import shutil
@@ -497,6 +498,16 @@ class EnvironmentService:
         except Exception:
             await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.FAILED)
             raise
+
+    async def take_down(
+        self, environment: Environment, step: Callable[[str, Awaitable[object]], Awaitable[None]]
+    ) -> None:
+        """Its container, data volume, pooler entry, database and roles, each `step` run whatever came before."""
+        container = environment.container_id or OdooContainer.container_name(environment)
+        await step("remove its container", self.docker.remove_container(container, force=True))
+        await step("remove its data volume", self.docker.remove_volume(OdooContainer.data_volume(environment)))
+        await step("take it off the pooler", self.remove_pooler(environment))
+        await step("drop its database and roles", self.deprovision_postgres(environment))
 
     async def get(self, environment_id: UUID) -> Environment:
         return await EnvironmentRepository.get(environment_id)

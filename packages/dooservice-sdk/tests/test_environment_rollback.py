@@ -117,7 +117,7 @@ async def test_one_step_failing_does_not_stop_the_rest(
     names_taken(monkeypatch, False)
     removals = Removals(failing="pooler")
     failed = await EnvironmentRollback(service(tmp_path, removals)).undo(environment)
-    assert failed == ["pooler"]
+    assert failed == ["take it off the pooler (pooler)"]
     assert len(removals.done) == 3
     assert not (tmp_path / "shop" / environment.name).exists()
 
