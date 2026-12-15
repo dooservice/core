@@ -62,6 +62,7 @@ class FailureCode(StrEnum):
     REPOSITORY_NOT_FOUND = "repository_not_found"
     UNREADABLE_ADDRESS = "unreadable_address"
     GIT_FAILED = "git_failed"
+    GIT_CONFIG_REFUSED = "git_config_refused"
     GITD_UNAVAILABLE = "gitd_unavailable"
     IMAGE_PULL_FAILED = "image_pull_failed"
 

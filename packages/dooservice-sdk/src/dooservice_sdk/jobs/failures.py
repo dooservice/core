@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dooservice_protocol import Failure
+from dooservice_git.errors import GitdFailure
+
+from dooservice_protocol import Failure, FailureCode
 
 from .constants import FOREIGN_FAILURES
 
@@ -15,6 +17,10 @@ class JobFailures:
         failure = Failure.of(error)
         if failure.code:
             return failure
+        if isinstance(error, GitdFailure) and error.keys:
+            return Failure(
+                detail=failure.detail, code=FailureCode.GIT_CONFIG_REFUSED, params={"keys": ", ".join(error.keys)}
+            )
         for kind, code in FOREIGN_FAILURES:
             if isinstance(error, kind):
                 return Failure(detail=failure.detail, code=code)
