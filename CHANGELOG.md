@@ -3,6 +3,22 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.65.0] — 2026-12-15
+
+### Fixed
+- A refused Git setting fails as `git_config_refused` and names its keys, instead of a bare `git_failed`.
+- Two backups taken in the same second no longer share a file name.
+- Checking a large backup no longer stalls the agent; a file whose checksum already matched is not read again.
+
+### Changed
+- Restoring keeps Odoo running while the database and files are prepared; it stops only to swap them in.
+- Cloning copies the database and the files at the same time, and `pg_restore` uses up to 4 jobs whatever the Odoo workers.
+- Creating and cloning an environment fetch the code while the database is prepared, neutralize once and start Odoo once.
+- Uploads to several destinations and the health of the shared containers run side by side.
+
+### Removed
+- Unused code and the `results` and `nats/tls` capabilities.
+
 ## [3.64.0] — 2026-12-11
 
 ### Removed
