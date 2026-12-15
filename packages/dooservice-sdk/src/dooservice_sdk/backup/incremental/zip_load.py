@@ -8,6 +8,7 @@ filestore, and both take the real names only when both are whole.
 from __future__ import annotations
 
 import asyncio
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 import shutil
 import zipfile
@@ -26,9 +27,38 @@ class ZipLoad:
         self.postgres = postgres
         self.files = files
 
-    async def into(self, environment: Environment, archive: Path, *, keep_files: bool) -> None:
-        """`keep_files` is a backup of the database alone: the filestore stays as it is."""
+    async def into(
+        self,
+        environment: Environment,
+        archive: Path,
+        *,
+        keep_files: bool,
+        stopped: AbstractAsyncContextManager[object],
+    ) -> None:
+        """`keep_files` is a backup of the database alone: the filestore stays as it is.
+
+        The SQL and the files are loaded side by side while Odoo keeps running; only taking
+        the real names happens inside `stopped`.
+        """
         work = WorkFiles.of(archive.parent, archive.name)
+        staged, unpacked = await asyncio.gather(
+            self.stage(environment, archive, work),
+            self.unpack(environment, archive, keep_files),
+            return_exceptions=True,
+        )
+        for failure in (staged, unpacked):
+            if isinstance(failure, BaseException):
+                if not keep_files:
+                    await self.files.exchange(environment, "clear")
+                await self.postgres.discard(environment, archive.parent)
+                raise failure
+        async with stopped:
+            if keep_files:
+                await self.swapped(environment, archive.parent)
+                return
+            await self.exchanged(environment, archive.parent)
+
+    async def stage(self, environment: Environment, archive: Path, work: WorkFiles) -> None:
         try:
             await asyncio.to_thread(self.extract, archive, work.sql)
             staged = await self.postgres.stage_plain(environment, work.sql)
@@ -36,22 +66,23 @@ class ZipLoad:
                 raise RestoreFailedError(staged.output.strip())
         finally:
             work.sql.unlink(missing_ok=True)
+
+    async def unpack(self, environment: Environment, archive: Path, keep_files: bool) -> None:
         if keep_files:
-            await self.swapped(environment, archive.parent)
             return
         unpacked = await self.files.unpack(environment, archive)
         if unpacked.exit_code != 0:
-            await self.files.exchange(environment, "clear")
-            await self.postgres.discard(environment, archive.parent)
             raise RestoreFailedError(f"the filestore could not be unpacked: {ContainerOutput.tail(unpacked)}")
+
+    async def exchanged(self, environment: Environment, folder: Path) -> None:
         taken = await self.files.exchange(environment, "take")
         if taken.exit_code != 0:
             await self.files.exchange(environment, "untake")
             await self.files.exchange(environment, "clear")
-            await self.postgres.discard(environment, archive.parent)
+            await self.postgres.discard(environment, folder)
             raise RestoreFailedError(f"the filestore could not be replaced: {ContainerOutput.tail(taken)}")
         try:
-            await self.swapped(environment, archive.parent)
+            await self.swapped(environment, folder)
         except RestoreFailedError:
             await self.files.exchange(environment, "untake")
             await self.files.exchange(environment, "clear")

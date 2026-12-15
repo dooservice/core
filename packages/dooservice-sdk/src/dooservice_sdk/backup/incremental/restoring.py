@@ -10,6 +10,7 @@ as it was, so a backup of last week brings back last week's data or changes noth
 from __future__ import annotations
 
 import asyncio
+from contextlib import AbstractAsyncContextManager, nullcontext
 import logging
 from pathlib import Path
 import uuid
@@ -45,11 +46,33 @@ class ArchiveLoad:
         *,
         copy: bool = False,
         source: Environment | None = None,
+        stopped: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
-        """`owner` is the environment the backup is of: its files are under its prefix."""
+        """`owner` is the environment the backup is of: its files are under its prefix.
+
+        The dump and the files are put in place side by side while Odoo keeps running; only
+        the swap and the prune happen inside `stopped`.
+        """
         packed = BackupArchive(archive)
         work = WorkFiles.of(archive.parent, archive.name)
         manifest = await asyncio.to_thread(packed.manifest)
+        wanted = list(manifest.files) if manifest.with_filestore else []
+        staged, filled = await asyncio.gather(
+            self.stage(environment, packed, work, copy),
+            self.fill(environment, wanted, owner, project_name, work, source),
+            return_exceptions=True,
+        )
+        for failure in (staged, filled):
+            if isinstance(failure, BaseException):
+                await self.postgres.discard(environment, archive.parent)
+                raise failure
+        async with stopped or nullcontext():
+            swapped = await self.postgres.swap(environment, archive.parent)
+            if swapped.exit_code != 0:
+                raise RestoreFailedError(swapped.output.strip())
+            await self.prune(environment, wanted, work)
+
+    async def stage(self, environment: Environment, packed: BackupArchive, work: WorkFiles, copy: bool) -> None:
         try:
             await asyncio.to_thread(packed.extract_dump, work.dump)
             staged = await self.postgres.stage(environment, work.dump, copy=copy)
@@ -57,17 +80,6 @@ class ArchiveLoad:
                 raise RestoreFailedError(staged.output.strip())
         finally:
             work.dump.unlink(missing_ok=True)
-        wanted = list(manifest.files) if manifest.with_filestore else []
-        try:
-            if manifest.with_filestore:
-                await self.fill(environment, wanted, owner, project_name, work, source)
-        except Exception:
-            await self.postgres.discard(environment, archive.parent)
-            raise
-        swapped = await self.postgres.swap(environment, archive.parent)
-        if swapped.exit_code != 0:
-            raise RestoreFailedError(swapped.output.strip())
-        await self.prune(environment, wanted, work)
 
     async def prune(self, environment: Environment, wanted: list[str], work: WorkFiles) -> None:
         """Files left over only take room, so failing here does not fail what already worked.
@@ -87,6 +99,8 @@ class ArchiveLoad:
         work: WorkFiles,
         source: Environment | None,
     ) -> None:
+        if not wanted:
+            return
         missing, result = await self.files.fill(environment, wanted, work, source)
         if result.exit_code != 0:
             raise RestoreFailedError(f"the filestore could not be put back: {ContainerOutput.tail(result)}")

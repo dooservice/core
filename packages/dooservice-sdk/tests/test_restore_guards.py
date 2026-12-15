@@ -161,8 +161,8 @@ async def test_a_database_only_restore_puts_the_filestore_back(tmp_path: Path) -
 
     assert safety is not None
     assert restorer.safety_taken == 1
-    assert docker.calls[0] == "stop"
-    assert docker.calls[-1] == "start"
+    assert docker.calls[0] != "stop", "the copy is staged while Odoo runs"
+    assert docker.calls[-3:] == ["stop", "run", "start"], "Odoo stops only for the swap"
     scripts = [" ".join(command) for command in docker.commands]
     assert not any("load --force" in script for script in scripts), "nothing is dropped before the copy is in"
     assert any("RENAME TO" in script for script in scripts)

@@ -7,6 +7,8 @@ answer, and it arrives as a set of URLs that expire; this only ever moves bytes.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 import logging
 from pathlib import Path
@@ -364,21 +366,25 @@ class BackupService:
 
     async def load(self, backup: Backup, environment: Environment, host_dir: Path, filename: str) -> None:
         if BackupArchive.holds(filename):
-            await self.docker.stop_container(environment.container())
-            try:
-                same = backup.environment_id == environment.id
-                owner = environment if same else await EnvironmentRepository.get(backup.environment_id)
-                await ArchiveLoad(self.postgres_tools, self.filestore_tools(host_dir), self.storage).into(
-                    environment, host_dir / filename, owner, backup.project_name
-                )
-            finally:
-                await self.docker.start_container(environment.container())
+            same = backup.environment_id == environment.id
+            owner = environment if same else await EnvironmentRepository.get(backup.environment_id)
+            await ArchiveLoad(self.postgres_tools, self.filestore_tools(host_dir), self.storage).into(
+                environment, host_dir / filename, owner, backup.project_name, stopped=self.stopped(environment)
+            )
             return
+        await ZipLoad(self.postgres_tools, self.filestore_tools(host_dir)).into(
+            environment,
+            host_dir / filename,
+            keep_files=backup.backup_type == BackupType.DATABASE,
+            stopped=self.stopped(environment),
+        )
+
+    @asynccontextmanager
+    async def stopped(self, environment: Environment) -> AsyncIterator[None]:
+        """Odoo stopped for as long as the restored data takes the real names."""
         await self.docker.stop_container(environment.container())
         try:
-            await ZipLoad(self.postgres_tools, self.filestore_tools(host_dir)).into(
-                environment, host_dir / filename, keep_files=backup.backup_type == BackupType.DATABASE
-            )
+            yield
         finally:
             await self.docker.start_container(environment.container())
 
