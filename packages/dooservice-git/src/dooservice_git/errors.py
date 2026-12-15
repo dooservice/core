@@ -62,14 +62,15 @@ class GitdFailure(GitError):
     """gitd could not do what it was asked, and says why.
 
     `reason` is the contract's (`REASON_AUTH_REQUIRED`, `REASON_NOT_FOUND`…), `said` the
-    line git wrote, and `repository` the one it was about — a submodule's, when that is
-    what failed.
+    line git wrote, `repository` the one it was about — a submodule's, when that is
+    what failed — and `keys` the configuration keys gitd refused to run git under.
     """
 
-    def __init__(self, reason: str, said: str, repository: str = "") -> None:
+    def __init__(self, reason: str, said: str, repository: str = "", keys: tuple[str, ...] = ()) -> None:
         self.reason = reason
         self.said = said
         self.repository = repository
+        self.keys = keys
         super().__init__(f"{repository}: {said}" if repository else said)
 
 

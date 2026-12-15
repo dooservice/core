@@ -103,4 +103,5 @@ class GitdRefusal:
             return value[0] if isinstance(value, list) and value else str(value)
 
         said = first("Gitd-Said") or str(error.get("message", ""))
-        return GitdFailure(first("Gitd-Reason") or "REASON_GIT_FAILED", said, first("Gitd-Repository"))
+        keys = tuple(key for key in first("Gitd-Keys").split(",") if key)
+        return GitdFailure(first("Gitd-Reason") or "REASON_GIT_FAILED", said, first("Gitd-Repository"), keys)
