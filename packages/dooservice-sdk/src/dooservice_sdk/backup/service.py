@@ -286,7 +286,7 @@ class BackupService:
                     backup_type=BackupType.FULL,
                     description=f"Before restoring the backup of {backup.created_at[:16]}",
                 )
-            await self.load(backup, environment, host_dir, local_path.name)
+            await self.load(backup, environment, host_dir, local_path.name, origin)
         finally:
             if fetched:
                 local_path.unlink(missing_ok=True)
@@ -364,12 +364,19 @@ class BackupService:
             if "dump.sql" not in archive.namelist():
                 raise RestoreFailedError("the backup file holds no database dump")
 
-    async def load(self, backup: Backup, environment: Environment, host_dir: Path, filename: str) -> None:
+    async def load(
+        self, backup: Backup, environment: Environment, host_dir: Path, filename: str, origin: str = BackupOrigin.ANY
+    ) -> None:
         if BackupArchive.holds(filename):
             same = backup.environment_id == environment.id
             owner = environment if same else await EnvironmentRepository.get(backup.environment_id)
             await ArchiveLoad(self.postgres_tools, self.filestore_tools(host_dir), self.storage).into(
-                environment, host_dir / filename, owner, backup.project_name, stopped=self.stopped(environment)
+                environment,
+                host_dir / filename,
+                owner,
+                backup.project_name,
+                stopped=self.stopped(environment),
+                origin=origin,
             )
             return
         await ZipLoad(self.postgres_tools, self.filestore_tools(host_dir)).into(

@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from dooservice_models import ODOO_ADDONS_MOUNT, Environment
+from dooservice_protocol import BackupOrigin
 
 from ...environments.odoo import OdooContainer
 from ...errors import CloneFailedError
 from .output import ContainerOutput
-from .restoring import ArchiveLoad
+from .restoring import ArchiveLoad, FileSources
 from .work_files import WorkFiles
 
 if TYPE_CHECKING:
@@ -35,9 +36,16 @@ class DirectClone:
         self.host_dir = host_dir
 
     async def from_archive(
-        self, target: Environment, source: Environment, archive: Path, project_name: str, *, neutralize: bool
+        self,
+        target: Environment,
+        source: Environment,
+        archive: Path,
+        project_name: str,
+        *,
+        neutralize: bool,
+        origin: str = BackupOrigin.ANY,
     ) -> None:
-        await self.load.into(target, archive, source, project_name, copy=True, source=source)
+        await self.load.into(target, archive, source, project_name, copy=True, source=source, origin=origin)
         if neutralize:
             await self.neutralize(target)
 
@@ -57,7 +65,7 @@ class DirectClone:
             wanted = list(listing)
             loaded, filled = await asyncio.gather(
                 postgres.load(target, work.dump, copy=True),
-                self.load.fill(target, wanted, source, project_name, work, source),
+                self.load.fill(target, wanted, FileSources(source, project_name), work, source),
                 return_exceptions=True,
             )
         finally:

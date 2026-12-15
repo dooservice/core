@@ -19,7 +19,7 @@ from .archive import BackupArchive
 from .packing import OdooZipPack
 from .place import BackupPlace
 from .remote import FilestoreRemote
-from .restoring import ArchiveLoad
+from .restoring import FileSources
 from .work_files import WorkFiles
 
 if TYPE_CHECKING:
@@ -54,7 +54,9 @@ class BackupExport:
             missing = [digest for digest in manifest.files if digest not in live]
             work.spare.mkdir(exist_ok=True)
             if missing:
-                await self.bring(environment, backup, missing, work)
+                await self.bring(
+                    environment, backup, missing, work, FileSources(environment, backup.project_name, manifest.vault)
+                )
             await OdooZipPack(files).pack(environment, work, list(manifest.files))
             remote = FilestoreRemote(storage, BackupPlace.of_backup(backup))
             plan = await remote.ask("/exports", {"backup_id": str(backup.id), "file_size": work.export.stat().st_size})
@@ -69,12 +71,14 @@ class BackupExport:
             if fetched:
                 path.unlink(missing_ok=True)
 
-    async def bring(self, environment: Environment, backup: Backup, missing: list[str], work: WorkFiles) -> None:
+    async def bring(
+        self, environment: Environment, backup: Backup, missing: list[str], work: WorkFiles, sources: FileSources
+    ) -> None:
         """Bring from the bucket, into the spare folder, the files the filestore lost."""
         remote = FilestoreRemote(self.storage(), BackupPlace.of_backup(backup))
         files = self.backups.filestore_tools(work.folder)
-        for destination in await ArchiveLoad.places(backup.environment_id, remote):
-            links = await remote.download_links(destination, missing)
+        for place in await sources.places(remote):
+            links = await remote.download_links(place, missing)
             missing, _ = await files.transfer(environment, "get", links, work, files.tools.inside(work.spare))
             if not missing:
                 return

@@ -9,7 +9,7 @@ from dooservice_models import ODOO_BACKUPS_DIR, ODOO_DATA_DIR
 ARCHIVE_MANIFEST = "manifest.json"
 ARCHIVE_DUMP = "base.dump"
 #: Bumped when the manifest changes shape, so a restore knows what it reads.
-MANIFEST_FORMAT = 1
+MANIFEST_FORMAT = 2
 
 SCRIPTS_PACKAGE = "dooservice_sdk.backup.incremental.scripts"
 FILESTORE_SCRIPT = "filestore.py"

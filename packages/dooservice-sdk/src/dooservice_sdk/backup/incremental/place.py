@@ -25,3 +25,11 @@ class BackupPlace(msgspec.Struct, frozen=True):
     @classmethod
     def of_backup(cls, backup: Backup) -> BackupPlace:
         return cls(backup.environment_id, backup.environment_name, backup.project_name)
+
+
+class FilesPlace(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A destination holding filestore files. A vault keeps them in a generation's folder,
+    named by the date it began, apart from every other generation's."""
+
+    destination: str
+    generation: str = ""

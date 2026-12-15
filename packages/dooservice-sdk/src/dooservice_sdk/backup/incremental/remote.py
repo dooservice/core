@@ -13,7 +13,7 @@ from dooservice_protocol import FILES_PER_REQUEST, VaultCopy
 
 from ..constants import PLAN_TIMEOUT_SECONDS
 from ..orchestrated import OrchestratorStorage
-from .place import BackupPlace
+from .place import BackupPlace, FilesPlace
 
 
 class UploadPlan(msgspec.Struct):
@@ -21,11 +21,13 @@ class UploadPlan(msgspec.Struct):
 
 
 class FilestorePlan(msgspec.Struct):
-    """Where the files go, and whether the vault wants this backup's zip this week."""
+    """Where the files go, and whether the vault wants this backup this week: its files in
+    `vault_files` when the vault takes them, else its zip."""
 
     incremental: bool = False
     destinations: list[dict] = msgspec.field(default_factory=list)
     vault_due: bool = False
+    vault_files: FilesPlace | None = None
 
     @property
     def names(self) -> list[str]:
@@ -53,27 +55,29 @@ class FilestoreRemote:
         reply = await self.ask("/filestore/uploads", {"digests": [], "filename": filename})
         return msgspec.convert(reply, FilestorePlan)
 
-    async def upload_links(self, digests: list[str]) -> dict[str, dict[str, str]]:
-        """A link per destination and file, signed a batch at a time."""
+    async def upload_links(self, digests: list[str], vault: FilesPlace | None = None) -> dict[str, dict[str, str]]:
+        """A link per destination and file, signed a batch at a time: in every destination
+        written to, or only in `vault`'s generation."""
         links: dict[str, dict[str, str]] = {}
+        where = msgspec.to_builtins(vault) if vault else {}
         for start in range(0, len(digests), FILES_PER_REQUEST):
             batch = digests[start : start + FILES_PER_REQUEST]
-            reply = await self.ask("/filestore/uploads", {"digests": batch})
+            reply = await self.ask("/filestore/uploads", {"digests": batch, **where})
             for entry in reply.get("destinations", []):
                 links.setdefault(entry["destination"], {}).update(dict(zip(batch, entry["urls"], strict=True)))
         return links
 
-    async def download_links(self, destination: str, digests: list[str]) -> dict[str, str]:
+    async def download_links(self, place: FilesPlace, digests: list[str]) -> dict[str, str]:
         links: dict[str, str] = {}
         for start in range(0, len(digests), FILES_PER_REQUEST):
             batch = digests[start : start + FILES_PER_REQUEST]
-            reply = await self.ask("/filestore/downloads", {"destination": destination, "digests": batch})
+            reply = await self.ask("/filestore/downloads", {**msgspec.to_builtins(place), "digests": batch})
             links.update(dict(zip(batch, reply["urls"], strict=True)))
         return links
 
-    async def held(self, destination: str) -> dict[str, int]:
-        """Every file of this environment the destination holds, with its size."""
-        reply = await self.ask("/filestore/listing", {"destination": destination})
+    async def held(self, place: FilesPlace) -> dict[str, int]:
+        """Every file of this environment the place holds, with its size."""
+        reply = await self.ask("/filestore/listing", msgspec.to_builtins(place))
         return {str(digest): int(size) for digest, size in reply.get("files", {}).items()}
 
     async def forget(self, destination: str, digests: list[str]) -> list[str]:

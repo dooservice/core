@@ -13,10 +13,10 @@ import asyncio
 from contextlib import AbstractAsyncContextManager, nullcontext
 import logging
 from pathlib import Path
-import uuid
 
 from dooservice_db_agent import FilestoreBlobRepository
 from dooservice_models import Environment
+from dooservice_protocol import BackupOrigin
 
 from ...errors import RestoreFailedError
 from ..orchestrated import OrchestratorStorage
@@ -24,7 +24,7 @@ from .archive import BackupArchive
 from .database import PostgresTools
 from .filestore import FilestoreTools
 from .output import ContainerOutput
-from .place import BackupPlace
+from .place import BackupPlace, FilesPlace
 from .remote import FilestoreRemote
 from .work_files import WorkFiles
 
@@ -47,19 +47,22 @@ class ArchiveLoad:
         copy: bool = False,
         source: Environment | None = None,
         stopped: AbstractAsyncContextManager[object] | None = None,
+        origin: str = BackupOrigin.ANY,
     ) -> None:
         """`owner` is the environment the backup is of: its files are under its prefix.
 
         The dump and the files are put in place side by side while Odoo keeps running; only
-        the swap and the prune happen inside `stopped`.
+        the swap and the prune happen inside `stopped`. `origin` is where the archive came
+        from: from the vault, its files are asked of the vault first.
         """
         packed = BackupArchive(archive)
         work = WorkFiles.of(archive.parent, archive.name)
         manifest = await asyncio.to_thread(packed.manifest)
         wanted = list(manifest.files) if manifest.with_filestore else []
+        sources = FileSources(owner, project_name, manifest.vault, origin)
         staged, filled = await asyncio.gather(
             self.stage(environment, packed, work, copy),
-            self.fill(environment, wanted, owner, project_name, work, source),
+            self.fill(environment, wanted, sources, work, source),
             return_exceptions=True,
         )
         for failure in (staged, filled):
@@ -94,8 +97,7 @@ class ArchiveLoad:
         self,
         environment: Environment,
         wanted: list[str],
-        owner: Environment,
-        project_name: str,
+        sources: FileSources,
         work: WorkFiles,
         source: Environment | None,
     ) -> None:
@@ -108,16 +110,32 @@ class ArchiveLoad:
             return
         if self.storage is None:
             raise RestoreFailedError(f"{len(missing)} filestore files are not on this server")
-        remote = FilestoreRemote(self.storage, BackupPlace.of(owner, project_name))
-        for destination in await self.places(owner.id, remote):
-            links = await remote.download_links(destination, missing)
+        remote = FilestoreRemote(self.storage, BackupPlace.of(sources.owner, sources.project_name))
+        for place in await sources.places(remote):
+            links = await remote.download_links(place, missing)
             missing, _ = await self.files.transfer(environment, "get", links, work)
             if not missing:
                 return
         raise RestoreFailedError(f"{len(missing)} filestore files could not be brought back from storage")
 
-    @staticmethod
-    async def places(environment_id: uuid.UUID, remote: FilestoreRemote) -> list[str]:
-        """Where its files were sent from this server, or where they would go now."""
-        known = await FilestoreBlobRepository.destinations(environment_id)
-        return known or (await remote.destinations("")).names
+
+class FileSources:
+    """Where the files of a backup can be brought back from."""
+
+    def __init__(
+        self, owner: Environment, project_name: str, vault: FilesPlace | None = None, origin: str = BackupOrigin.ANY
+    ) -> None:
+        self.owner = owner
+        self.project_name = project_name
+        self.vault = vault
+        self.origin = origin
+
+    async def places(self, remote: FilestoreRemote) -> list[FilesPlace]:
+        """Where its files were sent from this server, or where they would go now, and the
+        vault's generation last; first when the backup came from the vault, whose reason to
+        be is that the others may be gone."""
+        known = await FilestoreBlobRepository.destinations(self.owner.id) or (await remote.destinations("")).names
+        places = [FilesPlace(name) for name in known]
+        if self.vault is None:
+            return places
+        return [self.vault, *places] if self.origin == BackupOrigin.VAULT else [*places, self.vault]

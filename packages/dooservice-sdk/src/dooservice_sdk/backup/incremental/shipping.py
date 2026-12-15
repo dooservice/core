@@ -22,6 +22,7 @@ from .constants import SHIP_ROUND
 from .errors import IncrementalUnavailableError
 from .filestore import FilestoreTools
 from .output import ContainerOutput
+from .place import FilesPlace
 from .remote import FilestoreRemote
 from .work_files import WorkFiles
 
@@ -48,7 +49,7 @@ class BlobShipping:
         held = await FilestoreBlobRepository.held(self.environment.id, destination)
         if held:
             return held
-        found = await self.remote.held(destination)
+        found = await self.remote.held(FilesPlace(destination))
         await FilestoreBlobRepository.record(self.environment.id, destination, found, at)
         return set(found)
 

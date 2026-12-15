@@ -46,7 +46,14 @@ class EnvCloneData:
             path, fetched = await ClonedBackup(sdk.backups).file(self.args.backup_id, self.source, self.args.origin)
             try:
                 if BackupArchive.holds(path.name):
-                    await direct.from_archive(self.target, self.source, path, project.name, neutralize=self.neutralize)
+                    await direct.from_archive(
+                        self.target,
+                        self.source,
+                        path,
+                        project.name,
+                        neutralize=self.neutralize,
+                        origin=self.args.origin,
+                    )
                 else:
                     await sdk.environments.load_environment_data(
                         self.target, path.parent, path.name, neutralize=self.neutralize
