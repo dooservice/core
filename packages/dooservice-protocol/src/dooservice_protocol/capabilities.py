@@ -44,6 +44,8 @@ class AgentCapability(StrEnum):
     ODOO_QUERY = "odoo/query"
     #: AI agents work on a project's code in a workspace of their own, through `workspace.*`.
     WORKSPACES = "workspaces/1"
+    #: An environment's container restarts as it is through `env.restart`.
+    ENV_RESTART = "env/restart"
 
 
 #: Before an Odoo version, `operator/19.0`: its operator image is on the server.

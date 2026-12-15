@@ -12,6 +12,7 @@ class JobKind(StrEnum):
     ENV_PROVISION = "env.provision"
     ENV_START = "env.start"
     ENV_STOP = "env.stop"
+    ENV_RESTART = "env.restart"
     ENV_DELETE = "env.delete"
     ENV_CLONE = "env.clone"
     BACKUP_CREATE = "backup.create"
@@ -106,6 +107,10 @@ class EnvStartArgs(msgspec.Struct):
 
 
 class EnvStopArgs(msgspec.Struct):
+    environment_id: str
+
+
+class EnvRestartArgs(msgspec.Struct):
     environment_id: str
 
 
