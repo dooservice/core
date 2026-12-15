@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-READ_BYTES = 8 * 1024 * 1024
-
 STEP = "backup"
 
 FREE_FRACTION_TO_KEEP = 1 / 3

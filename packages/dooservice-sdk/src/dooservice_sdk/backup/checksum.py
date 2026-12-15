@@ -11,17 +11,12 @@ import asyncio
 import hashlib
 from pathlib import Path
 
-from .constants import READ_BYTES
-
 
 class Fingerprint:
     @staticmethod
     def of(path: Path) -> str:
-        digest = hashlib.sha256()
         with path.open("rb") as handle:
-            while chunk := handle.read(READ_BYTES):
-                digest.update(chunk)
-        return digest.hexdigest()
+            return hashlib.file_digest(handle, "sha256").hexdigest()
 
     @classmethod
     async def taken(cls, path: Path) -> str:
