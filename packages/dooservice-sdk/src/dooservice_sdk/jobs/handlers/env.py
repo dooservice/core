@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable
 import logging
 from uuid import UUID
 
@@ -13,6 +15,7 @@ from dooservice_models import (
     Environment,
     EnvironmentMode,
     EnvironmentState,
+    ProxyConfig,
 )
 from dooservice_protocol import (
     EnvCloneArgs,
@@ -44,22 +47,38 @@ class ProvisionSupport:
             log.warning("Rollback of %s left its %s behind", env.name, ", ".join(failed))
 
     @staticmethod
-    async def run_infrastructure_steps(ctx: JobContext, env: Environment, primary_domain: str = "") -> Environment:
-        await ctx.progress("Recording hostname", 15)
+    async def set_up_database_access(ctx: JobContext, env: Environment, primary_domain: str) -> ProxyConfig:
+        await ctx.progress("Recording hostname", 10)
         env, proxy = await ctx.sdk.environments.configure_dns(env, primary_domain)
-        await ctx.progress("Provisioning PostgreSQL", 25)
+        await ctx.progress("Provisioning PostgreSQL", 20)
         await ctx.sdk.environments.provision_postgres(env)
-        await ctx.progress("Configuring connection pooler", 40)
+        await ctx.progress("Configuring connection pooler", 30)
         await ctx.sdk.environments.configure_pooler(env)
-        await ctx.progress("Initializing Odoo database", 55)
-        await ctx.sdk.environments.initialize_database(env, proxy)
-        await ctx.progress("Creating container", 68)
+        return proxy
+
+    @staticmethod
+    async def side_by_side[First, Second](first: Awaitable[First], second: Awaitable[Second]) -> tuple[First, Second]:
+        """Both steps run to their end before a failure is raised, so a rollback never
+        removes what the other one is still writing."""
+        one, other = await asyncio.gather(first, second, return_exceptions=True)
+        if isinstance(one, BaseException):
+            raise one
+        if isinstance(other, BaseException):
+            raise other
+        return one, other
+
+    @staticmethod
+    async def finish(ctx: JobContext, env: Environment, proxy: ProxyConfig, neutralize: bool) -> Environment:
+        """One container, created with its final odoo.conf, neutralized before it ever runs."""
+        await ctx.progress("Creating container", 70)
         env = await ctx.sdk.environments.create_container(env, proxy)
-        await ctx.progress("Starting container", 78)
+        if neutralize:
+            await ctx.progress("Neutralizing database", 78)
+            await ctx.sdk.environments.neutralize_database(env)
+        await ctx.progress("Starting container", 85)
         await ctx.sdk.environments.start_container(env)
-        await ctx.progress("Waiting for SSL certificate", 82)
-        await ctx.sdk.environments.wait_for_ssl(env, proxy)
-        return env
+        await ctx.progress("Saving environment", 90)
+        return await ctx.sdk.environments.save_environment(env)
 
     @staticmethod
     async def clone_repo(ctx: JobContext, env: Environment, repo_full_name: str | None, branch: str | None) -> dict:
@@ -73,24 +92,19 @@ class ProvisionSupport:
         project = await ProjectRepository.get_by_id(env.project_id)
         if not repo_full_name:
             raise RepositoryNotLinkedError(project.name)
-        env_root = ctx.sdk.config.projects_dir / project.name / env.name
         repo_url = f"git@github.com:{repo_full_name}.git"
         backend = await ctx.sdk.git.backend()
         result = await backend.fetch.clone(project.name, env.name, repo_url, branch or "", ctx.reading())
         env.branch = branch
         env.commit = result.commit
-        OdooConf.write(
-            env_root / "config" / "odoo.conf",
-            env,
-            ModuleScan.scan_environment(env_root),
-            ctx.sdk.config.pgdog.default_pool_size,
-        )
-        if env.container_id:
-            await ctx.sdk.docker.restart_container(env.container_id)
         return {
             "pending_submodules": result.pending_submodules,
             "submodules": await backend.submodules.describe(project.name, env.name),
         }
+
+    @staticmethod
+    async def no_code() -> dict:
+        return {}
 
 
 class EnvProvision:
@@ -111,20 +125,21 @@ class EnvProvision:
         )
         env.config.auto_backup_enabled = args.auto_backup_enabled
         ctx.creating(env)
-        code: dict = {}
         try:
-            env = await ProvisionSupport.run_infrastructure_steps(ctx, env, args.primary_domain)
-            if args.neutralize:
-                await ctx.progress("Neutralizing database", 62)
-                await ctx.sdk.environments.neutralize_database(env)
-            if args.has_repository:
-                await ctx.progress("Cloning repository", 85)
-                code = await ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
-            await ctx.progress("Saving environment", 95)
-            env = await ctx.sdk.environments.save_environment(env)
+            proxy = await ProvisionSupport.set_up_database_access(ctx, env, args.primary_domain)
+            await ctx.progress("Initializing Odoo database and cloning repository", 45)
+            _, code = await ProvisionSupport.side_by_side(
+                ctx.sdk.environments.initialize_database(env, proxy),
+                ProvisionSupport.clone_repo(ctx, env, args.repo_full_name, args.branch)
+                if args.has_repository
+                else ProvisionSupport.no_code(),
+            )
+            env = await ProvisionSupport.finish(ctx, env, proxy, args.neutralize)
         except Exception:
             await ProvisionSupport.cleanup_failed_provision(ctx, env)
             raise
+        await ctx.progress("Waiting for SSL certificate", 95)
+        await ctx.sdk.environments.wait_for_ssl(env, proxy)
         if ctx.scheduler is not None:
             ctx.scheduler.register(env.id, env.project_id, env.config.timezone)
         return {"environment_id": str(env.id), "name": env.name, "pending_submodules": [], **code}
@@ -141,35 +156,24 @@ class EnvClone:
             base_workers=args.base_workers,
         )
         ctx.creating(target_env)
-        code: dict = {}
+        with_code = target_env.has_repository
         try:
-            await ctx.progress("Recording hostname", 10)
-            target_env, proxy = await ctx.sdk.environments.configure_dns(target_env, args.primary_domain)
-            await ctx.progress("Provisioning PostgreSQL", 20)
-            await ctx.sdk.environments.provision_postgres(target_env)
-            await ctx.progress("Configuring connection pooler", 30)
-            await ctx.sdk.environments.configure_pooler(target_env)
-            await ctx.progress("Importing data", 40)
-            await EnvCloneData(ctx, args, source_env, target_env).copy()
-            await ctx.progress("Creating container", 68)
-            target_env = await ctx.sdk.environments.create_container(target_env, proxy)
-            await ctx.progress("Starting container", 78)
-            await ctx.sdk.environments.start_container(target_env)
-            await ctx.progress("Waiting for SSL certificate", 82)
-            await ctx.sdk.environments.wait_for_ssl(target_env, proxy)
-            if target_env.has_repository:
-                branch = args.branch or source_env.branch
-                project = await ProjectRepository.get_by_id(source_env.project_id)
-                await ctx.progress("Cloning repository", 88)
-                code = await ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, branch)
-                if args.neutralize:
-                    await ctx.progress("Neutralizing custom modules", 92)
-                    await ctx.sdk.environments.neutralize_database(target_env)
-            await ctx.progress("Saving environment", 95)
-            target_env = await ctx.sdk.environments.save_environment(target_env)
+            proxy = await ProvisionSupport.set_up_database_access(ctx, target_env, args.primary_domain)
+            await ctx.progress("Importing data and cloning repository", 40)
+            project = await ProjectRepository.get_by_id(source_env.project_id)
+            data = EnvCloneData(ctx, args, source_env, target_env, neutralize=args.neutralize and not with_code)
+            _, code = await ProvisionSupport.side_by_side(
+                data.copy(),
+                ProvisionSupport.clone_repo(ctx, target_env, project.repo_full_name, args.branch or source_env.branch)
+                if with_code
+                else ProvisionSupport.no_code(),
+            )
+            target_env = await ProvisionSupport.finish(ctx, target_env, proxy, args.neutralize and with_code)
         except Exception:
             await ProvisionSupport.cleanup_failed_provision(ctx, target_env)
             raise
+        await ctx.progress("Waiting for SSL certificate", 95)
+        await ctx.sdk.environments.wait_for_ssl(target_env, proxy)
         if ctx.scheduler is not None:
             ctx.scheduler.register(target_env.id, target_env.project_id, target_env.config.timezone)
         return {"environment_id": str(target_env.id), "name": target_env.name, "pending_submodules": [], **code}
