@@ -9,6 +9,7 @@ environment's own are neutralized once its code is in place, as before.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -46,19 +47,28 @@ class DirectClone:
         work = WorkFiles(self.host_dir, f"clone-{target.id.hex}")
         postgres = self.backups.postgres_tools
         try:
-            dumped = await postgres.dump(source, work.dump)
+            dumped, (listing, listed) = await asyncio.gather(
+                postgres.dump(source, work.dump), self.files.listing(source, work)
+            )
             if dumped.exit_code != 0:
                 raise CloneFailedError("dump", dumped.output.strip())
-            listing, listed = await self.files.listing(source, work)
             if listed.exit_code != 0:
                 raise CloneFailedError("filestore", ContainerOutput.tail(listed))
-            loaded = await postgres.load(target, work.dump, copy=True)
-            if loaded.exit_code != 0:
-                raise CloneFailedError("load", loaded.output.strip())
+            wanted = list(listing)
+            loaded, filled = await asyncio.gather(
+                postgres.load(target, work.dump, copy=True),
+                self.load.fill(target, wanted, source, project_name, work, source),
+                return_exceptions=True,
+            )
         finally:
             work.dump.unlink(missing_ok=True)
-        await self.load.fill(target, list(listing), source, project_name, work, source)
-        await self.load.prune(target, list(listing), work)
+        if isinstance(loaded, BaseException):
+            raise loaded
+        if loaded.exit_code != 0:
+            raise CloneFailedError("load", loaded.output.strip())
+        if isinstance(filled, BaseException):
+            raise filled
+        await self.load.prune(target, wanted, work)
         if neutralize:
             await self.neutralize(target)
 
