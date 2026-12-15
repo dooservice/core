@@ -54,7 +54,7 @@ class OperatorImages:
         """What is already here counts at once; what is missing is pulled after."""
         wanted = await self.versions()
         for version in sorted(wanted):
-            if await self.docker.image_present(self.image(version)):
+            if await self.docker.image_id(self.image(version)):
                 self.present.add(version)
         for version in sorted(wanted):
             try:

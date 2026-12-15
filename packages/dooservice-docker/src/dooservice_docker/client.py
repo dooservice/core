@@ -8,7 +8,7 @@ import contextlib
 import os
 
 import docker
-from docker.errors import APIError, ImageNotFound, NotFound
+from docker.errors import APIError, NotFound
 from docker.models.containers import Container
 from docker.types import IPAMConfig, IPAMPool
 from docker.utils import parse_host
@@ -251,13 +251,6 @@ class DockerClient(ContainerImages):
 
     async def open_log_stream(self, container_id: str, tail: int, follow: bool) -> LogStream:
         return await LogStream.open(self.socket_path(), self.docker.api.api_version, container_id, tail, follow)
-
-    async def image_present(self, image: str) -> bool:
-        try:
-            await asyncio.to_thread(self.docker.images.get, image)
-        except ImageNotFound:
-            return False
-        return True
 
     async def create_network(self, name: str, labels: dict[str, str]) -> None:
         """A bridge of its own. Not internal: whatever joins it can still reach the internet."""
