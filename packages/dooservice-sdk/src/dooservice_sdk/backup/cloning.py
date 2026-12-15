@@ -34,7 +34,7 @@ class ClonedBackup:
             raise CloneFailedError(STEP, "a backup of the database only has no attachments; clone a full one")
         path, fetched = await self.backups.fetch(backup, origin)
         try:
-            self.backups.ensure_whole(path)
+            await self.backups.ensure_whole(path, bool(backup.sha256))
         except Exception:
             if fetched:
                 path.unlink(missing_ok=True)

@@ -42,7 +42,7 @@ class BackupVerification:
         path, fetched = await self.backups.fetch(backup)
         work = path.parent / f"verify-{backup.id.hex[:12]}"
         try:
-            self.backups.ensure_whole(path)
+            await self.backups.ensure_whole(path, bool(backup.sha256))
             script, skipped = await RestoreTestDump.taken(path, work)
             if skipped:
                 verdict.skipped = skipped

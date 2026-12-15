@@ -43,7 +43,7 @@ class BackupExport:
         work = WorkFiles.of(path.parent, backup.filename)
         files = self.backups.filestore_tools(path.parent)
         try:
-            self.backups.ensure_whole(path)
+            await self.backups.ensure_whole(path, bool(backup.sha256))
             archive = BackupArchive(path)
             manifest = await asyncio.to_thread(archive.manifest)
             await asyncio.to_thread(archive.extract_dump, work.dump)

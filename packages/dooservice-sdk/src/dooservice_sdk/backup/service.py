@@ -6,6 +6,7 @@ answer, and it arrives as a set of URLs that expire; this only ever moves bytes.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 import logging
 from pathlib import Path
@@ -274,7 +275,7 @@ class BackupService:
         local_path, fetched = await self.fetch(backup, origin)
 
         try:
-            self.ensure_whole(local_path)
+            await self.ensure_whole(local_path, bool(backup.sha256))
             safety = None
             if safety_copy:
                 safety = await self.create(
@@ -333,9 +334,16 @@ class BackupService:
         renamed = path.with_name(f"fetched-{name}" if path.name.startswith("fetched-") else name)
         return path.rename(renamed) if renamed != path else path
 
+    @classmethod
+    async def ensure_whole(cls, path: Path, fingerprinted: bool) -> None:
+        """The file is there, reads back whole, and holds a dump; off the event loop.
+
+        A file that matched its fingerprint is whole already, so only its index is read.
+        """
+        await asyncio.to_thread(cls.check_whole, path, fingerprinted)
+
     @staticmethod
-    def ensure_whole(path: Path) -> None:
-        """The file is there, reads back whole, and holds a dump."""
+    def check_whole(path: Path, fingerprinted: bool) -> None:
         if not path.is_file():
             raise RestoreFailedError("the backup file is not on this server")
         if BackupArchive.holds(path.name):
@@ -349,7 +357,7 @@ class BackupService:
         if not zipfile.is_zipfile(path):
             raise RestoreFailedError("the backup file is not a zip")
         with zipfile.ZipFile(path) as archive:
-            if archive.testzip() is not None:
+            if not fingerprinted and archive.testzip() is not None:
                 raise RestoreFailedError("the backup file is damaged")
             if "dump.sql" not in archive.namelist():
                 raise RestoreFailedError("the backup file holds no database dump")
