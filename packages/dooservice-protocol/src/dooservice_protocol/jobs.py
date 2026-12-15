@@ -20,9 +20,6 @@ class JobKind(StrEnum):
     PROJECT_CREATE = "project.create"
     PROJECT_DELETE = "project.delete"
     QUERY_ENVIRONMENTS = "query.environments"
-
-    #: A configuration session: read the environment, plan what usually makes sense here,
-    #: and turn one request into actions. None of the three writes anything.
     QUERY_BACKUPS = "query.backups"
     BACKUP_MULTIPART_COMPLETE = "backup.multipart.complete"
     PROJECT_KEY_SETUP = "project_key.setup"
