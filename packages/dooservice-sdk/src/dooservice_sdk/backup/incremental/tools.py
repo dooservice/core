@@ -11,6 +11,7 @@ from pathlib import Path
 
 from dooservice_models import DOOSERVICE_NETWORK_NAME, ODOO_BACKUPS_DIR, ODOO_DATA_DIR, Environment
 
+from ...environments.odoo import OdooContainer
 from .constants import (
     FILESTORE_ROOT,
     FILESTORE_SCRIPT,
@@ -63,9 +64,9 @@ class ContainerTools:
         return f"{SOURCE_DATA_DIR}/filestore/{environment.config.pg_db_name}"
 
     def mounts(self, environment: Environment, source: Environment | None = None) -> dict[str, str]:
-        volumes = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR, str(self.host_dir): ODOO_BACKUPS_DIR}
+        volumes = {OdooContainer.data_volume(environment): ODOO_DATA_DIR, str(self.host_dir): ODOO_BACKUPS_DIR}
         if source is not None:
-            volumes[f"odoo_data_{source.id.hex}"] = SOURCE_DATA_DIR
+            volumes[OdooContainer.data_volume(source)] = SOURCE_DATA_DIR
         return volumes
 
     @staticmethod

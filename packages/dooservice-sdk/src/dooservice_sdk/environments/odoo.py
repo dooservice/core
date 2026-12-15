@@ -16,6 +16,7 @@ from dooservice_models import (
     ODOO_CPU_SHARES_PER_WORKER,
     ODOO_CPUS_PER_WORKER,
     ODOO_DATA_DIR,
+    ODOO_DATA_VOLUME_PREFIX,
     ODOO_DEVELOPMENT_MB,
     ODOO_IMAGE,
     ODOO_PIDS_LIMIT,
@@ -80,6 +81,10 @@ class OdooContainer:
     """An Odoo environment's container and the commands it runs."""
 
     @staticmethod
+    def data_volume(environment: Environment) -> str:
+        return f"{ODOO_DATA_VOLUME_PREFIX}{environment.id.hex}"
+
+    @staticmethod
     def container_name(environment: Environment) -> str:
         """What this environment's container is called.
 
@@ -118,7 +123,7 @@ class OdooContainer:
             ).build()
         )
 
-        volumes: dict[str, str] = {f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR}
+        volumes: dict[str, str] = {OdooContainer.data_volume(environment): ODOO_DATA_DIR}
         if addons_dir is not None:
             volumes[str(addons_dir)] = ODOO_ADDONS_MOUNT
         if config_dir is not None:

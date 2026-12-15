@@ -24,6 +24,7 @@ from ...console.history import ConversationHistory
 from ...console.pool_mounts import PoolMounts
 from ...console.production_access import ProductionAccess
 from ...console.read_role import ConsoleReadRole
+from ...environments.odoo import OdooContainer
 from ...environments.odoo_conf import OdooConf
 from ...errors import (
     ConsoleNotAllowedError,
@@ -142,7 +143,7 @@ class ConsoleOpen:
             database_port=environment.config.pg_db_port,
             addons_path=OdooConf.read_addons_path(ctx.sdk.git.where.conf_path(project.name, environment.name)),
             addons_dir=str(addons_dir) if has_repository else None,
-            filestore_volume=f"odoo_data_{environment.id.hex}",
+            filestore_volume=OdooContainer.data_volume(environment),
             environment_container=environment.container(),
             image=ctx.sdk.pins.operator(environment.odoo_version),
             pools=pools,

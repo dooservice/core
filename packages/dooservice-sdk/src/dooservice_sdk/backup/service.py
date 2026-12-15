@@ -188,7 +188,7 @@ class BackupService:
                 environment, f"{ODOO_BACKUPS_DIR}/{filename}", with_filestore=with_filestore
             ),
             network=DOOSERVICE_NETWORK_NAME,
-            volumes={f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR, str(host_dir): ODOO_BACKUPS_DIR},
+            volumes={OdooContainer.data_volume(environment): ODOO_DATA_DIR, str(host_dir): ODOO_BACKUPS_DIR},
         )
         if result.exit_code != 0:
             raise BackupFailedError(result.output.strip())

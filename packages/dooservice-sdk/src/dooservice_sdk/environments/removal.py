@@ -11,6 +11,7 @@ from dooservice_models import Environment, LifecycleState
 
 from ..console.history import ConversationHistory
 from ..paths import SafePaths
+from .odoo import OdooContainer
 from .removal_steps import RemovalSteps
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ class EnvironmentRemoval:
         )
         if environment.container_id:
             await self.step("remove its container", docker.remove_container(environment.container(), force=True))
-        await self.step("remove its data volume", docker.remove_volume(f"odoo_data_{environment.id.hex}"))
+        await self.step("remove its data volume", docker.remove_volume(OdooContainer.data_volume(environment)))
         await self.step("take it off the pooler", self.service.remove_pooler(environment))
         await self.step("drop its database and roles", self.service.deprovision_postgres(environment))
         await self.step("delete its record", EnvironmentRepository.delete(environment.id))

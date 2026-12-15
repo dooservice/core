@@ -22,7 +22,6 @@ STATE_FILE = "collector/state.json"
 DATABASE_PREFIX = "db_"
 ROLE_PREFIX = "usr_"
 VERIFY_PREFIX = "verify_"
-VOLUME_PREFIX = "odoo_data_"
 SHORT_ID_LENGTH = 8
 #: The characters an environment id's short is written with.
 HEX_DIGITS = frozenset("0123456789abcdef")

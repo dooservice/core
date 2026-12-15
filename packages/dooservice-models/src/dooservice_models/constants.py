@@ -63,6 +63,8 @@ SPEC_LABEL = "dooservice.spec"
 
 ODOO_IMAGE = "ghcr.io/dooservice/dooservice-odoo"
 ODOO_DATA_DIR = "/var/lib/odoo"
+#: Each environment's data volume is this followed by its id in hex.
+ODOO_DATA_VOLUME_PREFIX = "odoo_data_"
 ODOO_BACKUPS_DIR = "/mnt/backups"
 # `/mnt/addons` is the customer's own repository, with its submodules laid out the way
 # their repository lays them out.

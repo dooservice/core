@@ -385,7 +385,7 @@ class EnvironmentService:
         addons_dir, addons_paths = await self.addons_mount(target)
 
         volumes: dict[str, str] = {
-            f"odoo_data_{target.id.hex}": ODOO_DATA_DIR,
+            OdooContainer.data_volume(target): ODOO_DATA_DIR,
             str(temp_dir): ODOO_BACKUPS_DIR,
         }
         if neutralize and addons_dir is not None:
@@ -431,7 +431,7 @@ class EnvironmentService:
         project = await ProjectRepository.get_by_id(environment.project_id)
         addons_dir, addons_paths = await self.addons_mount(environment)
         volumes: dict[str, str] = {
-            f"odoo_data_{environment.id.hex}": ODOO_DATA_DIR,
+            OdooContainer.data_volume(environment): ODOO_DATA_DIR,
             str(self.layout.config_dir(project.name, environment.name)): odoo.ODOO_CONFIG_MOUNT,
         }
         if addons_dir is not None:

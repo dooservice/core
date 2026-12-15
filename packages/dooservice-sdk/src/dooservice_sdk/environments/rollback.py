@@ -35,7 +35,7 @@ class EnvironmentRollback:
         config = environment.config
         steps = {
             "container": lambda: service.docker.remove_container(OdooContainer.container_name(environment), force=True),
-            "volume": lambda: service.docker.remove_volume(f"odoo_data_{environment.id.hex}"),
+            "volume": lambda: service.docker.remove_volume(OdooContainer.data_volume(environment)),
             "pooler": lambda: service.pgdog.remove_database(config.pg_db_name, config.pg_db_user),
             "database": lambda: service.pg.deprovision_environment(config.pg_db_name, config.pg_db_user),
             "folder": lambda: self.remove_folder(environment),

@@ -28,6 +28,7 @@ from dooservice_protocol import (
 )
 
 from ...environments import RemovalSteps
+from ...environments.odoo import OdooContainer
 from ...environments.rollback import EnvironmentRollback
 from ...errors import RepositoryNotLinkedError
 from ..context import JobContext
@@ -219,7 +220,7 @@ class EnvRebuild:
             await ctx.sdk.docker.remove_container(env.container(), force=True)
 
         await ctx.progress("Dropping database", 20)
-        await ctx.sdk.docker.remove_volume(f"odoo_data_{env.id.hex}")
+        await ctx.sdk.docker.remove_volume(OdooContainer.data_volume(env))
         await ctx.sdk.environments.remove_pooler(env)
         await ctx.sdk.environments.deprovision_postgres(env)
 
