@@ -62,16 +62,6 @@ class Subjects:
         return f"_INBOX_agent_{agent_id}"
 
     @staticmethod
-    def console_session(agent_id: str, session_id: str) -> str:
-        """Every subject of one terminal session, as a single wildcard.
-
-        Scoped under the agent first so that one grant in an agent's JWT covers all of its
-        own sessions and none of anybody else's, and under the session second so that a
-        browser can be handed exactly one.
-        """
-        return f"console.{agent_id}.{session_id}.*"
-
-    @staticmethod
     def console_in(agent_id: str, session_id: str) -> str:
         """Keystrokes, browser to agent. Raw bytes, exactly as typed."""
         return f"console.{agent_id}.{session_id}.in"

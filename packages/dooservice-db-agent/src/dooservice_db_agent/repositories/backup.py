@@ -79,10 +79,6 @@ class BackupRepository:
         ).delete()
 
     @staticmethod
-    async def mark_dropped(backup_id: UUID) -> None:
-        await BackupModel.filter(id=backup_id).update(status=BackupState.DROPPED.value)
-
-    @staticmethod
     async def get_latest_finished() -> Backup | None:
         """The newest backup that ended, well or not: one still running has not failed."""
         finished = (BackupState.COMPLETED.value, BackupState.FAILED.value)

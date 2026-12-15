@@ -80,9 +80,6 @@ class EnvRollback:
                 backup = await BackupRepository.get(backup_id)
                 if backup is None:
                     continue
-                # Through the service, not straight to mark_dropped: marking the row
-                # without removing the file leaves bytes that stay on the disk and stop
-                # being counted, because usage only adds up what is still completed.
                 await ctx.sdk.backups.drop(backup, project.name)
 
             await EnvironmentRepository.update_runtime_state(env_id, EnvironmentState.RUNNING)
