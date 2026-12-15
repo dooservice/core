@@ -232,13 +232,11 @@ class BackupService:
             return filename, StorageType.LOCAL
 
         local_path = host_dir / filename
-        stored = 0
         for plan in plans:
             plan["backup_id"] = str(backup.id)
-            if await self.storage.upload(local_path, plan):
-                stored += 1
+        landed = await asyncio.gather(*(self.storage.upload(local_path, plan) for plan in plans))
 
-        if stored == 0:
+        if not any(landed):
             return filename, StorageType.LOCAL
 
         if LocalCopies.worth_keeping(backup, host_dir):
