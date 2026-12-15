@@ -8,11 +8,11 @@ import msgspec
 
 
 class VaultCopy(StrEnum):
-    """How an upload stands with the vault, which only ever takes a whole Odoo zip.
+    """How an upload stands with the vault.
 
-    `WITH` is what every agent asked before backups were split: the vault joins the
-    destinations when its week wants one. `APART` leaves it out and says whether it
-    wants one; `ONLY` is the zip made for it, and goes nowhere else.
+    `WITH` lets the vault join the destinations when its week wants one: a zip, or a dump
+    and file list whose filestore files are already in the vault. `APART` leaves it out and
+    says whether it wants one; `ONLY` is the zip made for it, and goes nowhere else.
     """
 
     WITH = ""

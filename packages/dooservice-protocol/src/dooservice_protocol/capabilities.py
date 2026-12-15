@@ -46,6 +46,9 @@ class AgentCapability(StrEnum):
     WORKSPACES = "workspaces/1"
     #: An environment's container restarts as it is through `env.restart`.
     ENV_RESTART = "env/restart"
+    #: The vault takes the nightly dump and file list, its filestore files sent to the vault's
+    #: generation folder, instead of a weekly zip of everything.
+    VAULT_FILES = "backup/vault-files"
 
 
 #: Before an Odoo version, `operator/19.0`: its operator image is on the server.
