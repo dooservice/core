@@ -4,10 +4,14 @@
 is the filestore, and FAILED gets the digests that did not make it after every attempt.
 A file brought back is written beside its place and renamed into it, so a broken
 transfer never leaves half a file under a name Odoo trusts.
+
+A link signed with the file's SHA-1 gets it as a header, and the bucket refuses content
+that does not match the name.
 """
 
 from __future__ import annotations
 
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
@@ -15,6 +19,7 @@ import shutil
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 WORKERS = 16
@@ -22,6 +27,8 @@ ATTEMPTS = 4
 TIMEOUT_SECONDS = 300
 FAILURES = (urllib.error.URLError, OSError)
 SCHEMES = ("https://",)
+SIGNED_HEADERS = "X-Amz-SignedHeaders"
+CHECKSUM_HEADER = "x-amz-checksum-sha1"
 
 
 class Transfer:
@@ -37,7 +44,14 @@ class Transfer:
         with path.open("rb") as handle:
             request = urllib.request.Request(url, data=handle, method="PUT")  # noqa: S310
             request.add_header("Content-Length", str(path.stat().st_size))
+            if self.checked(url):
+                request.add_header(CHECKSUM_HEADER, base64.b64encode(bytes.fromhex(digest)).decode())
             urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS).close()  # noqa: S310
+
+    @staticmethod
+    def checked(url: str) -> bool:
+        signed = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get(SIGNED_HEADERS, [""])[0]
+        return CHECKSUM_HEADER in signed.split(";")
 
     def get(self, digest: str, url: str) -> None:
         path = self.path(digest)
