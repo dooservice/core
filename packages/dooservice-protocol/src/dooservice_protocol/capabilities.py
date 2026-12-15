@@ -11,8 +11,6 @@ from enum import StrEnum
 
 
 class AgentCapability(StrEnum):
-    #: The results of its jobs go to a stream of their own, which its credential may use.
-    RESULTS = "results/agent"
     #: The platform jobs: its owner's update settings, and an environment taking its new image.
     PLATFORM = "platform/1"
     #: The update hours set from the panel: it keeps them and updates by them.
@@ -46,8 +44,6 @@ class AgentCapability(StrEnum):
     ODOO_QUERY = "odoo/query"
     #: AI agents work on a project's code in a workspace of their own, through `workspace.*`.
     WORKSPACES = "workspaces/1"
-    #: Its connection to NATS is encrypted: it reached the bus over TLS, through the proxy.
-    NATS_TLS = "nats/tls"
 
 
 #: Before an Odoo version, `operator/19.0`: its operator image is on the server.
