@@ -10,6 +10,7 @@ of the backups folder the container mounts.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import secrets
 import shlex
@@ -95,8 +96,7 @@ class PostgresTools:
         if prepared.exit_code != 0:
             return prepared
         name = shlex.quote(f"{RESTORING_PREFIX}{environment.id.hex}")
-        workers = environment.config.base_workers + environment.config.extra_workers
-        jobs = max(1, min(RESTORE_JOBS, workers))
+        jobs = max(1, min(RESTORE_JOBS, (os.cpu_count() or 1) // 2))
         foreign = "|".join(PRIVILEGED_EXTENSIONS)
         script = (
             f"set -e; pg_restore -l {inside} | grep -vE 'COMMENT - EXTENSION ({foreign})' > /tmp/wanted.list; "

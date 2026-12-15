@@ -21,7 +21,8 @@ SOURCE_DATA_DIR = "/mnt/source"
 
 #: zstd at level 3 packs a database as tightly as gzip does, several times faster.
 DUMP_COMPRESSION = "zstd:3"
-#: `pg_restore` connections at most; never more than the pooler gives the environment.
+#: `pg_restore` connections at most, and never more than half the server's CPUs. A restore
+#: talks to PostgreSQL directly, so the pooler's limit for the environment does not apply.
 RESTORE_JOBS = 4
 #: An empty database as Odoo creates one.
 PLAIN_DATABASE = "--template=template0 --encoding=UTF8 --lc-collate=C"
