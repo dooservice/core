@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.66.0] — 2026-12-15
+
+### Added
+- `env.restart`: restarts an environment's Odoo container without rebuilding it, announced as the `env/restart` capability.
+
 ## [3.65.0] — 2026-12-15
 
 ### Fixed
