@@ -95,7 +95,7 @@ class BackupService:
         host_dir = self.backups_dir(project_name, environment.name)
         host_dir.mkdir(parents=True, exist_ok=True)
 
-        ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         filename = f"{ts}-{source.value}-{backup_type.value}{ODOO_ZIP_SUFFIX}"
         backup = Backup(
             id=uuid.uuid4(),
