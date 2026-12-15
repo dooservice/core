@@ -32,7 +32,6 @@ from ..environments.constants import ODOO_CONFIG_DIR
 from .constants import SECONDS_PER_DAY
 from .health import ContainerHealth
 from .pins import ImagePins
-from .recreate import ContainerRecreation
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +44,6 @@ class EnvironmentImages:
         self.environments = environments
         self.backups = backups
         self.pins = pins
-        self.containers = ContainerRecreation(docker, environments)
         self.exposed: set[str] = set()
 
     async def pending(self) -> list[Environment]:
@@ -109,7 +107,7 @@ class EnvironmentImages:
                 description="Before the new Odoo image",
                 source=BackupSource.PRE_DEPLOY,
             )
-        await self.containers.recreate(environment, container, "", was_running)
+        await self.environments.recreate_container(environment, container, start=was_running)
         if not was_running:
             return True
         health = ContainerHealth(self.docker)
@@ -119,7 +117,9 @@ class EnvironmentImages:
         log.warning("%s did not come up on its new image; putting back the one it had", environment.name)
         self.pins.reject(str(environment.id), self.pinned_digest(environment))
         back_on = "" if apart else DOOSERVICE_NETWORK_NAME
-        await self.containers.recreate(environment, environment.container(), previous, start=True, network=back_on)
+        await self.environments.recreate_container(
+            environment, environment.container(), start=True, image=previous, network=back_on
+        )
         return False
 
     def pinned_digest(self, environment: Environment) -> str:

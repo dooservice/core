@@ -307,13 +307,30 @@ class EnvironmentService:
         return wanted - mounts
 
     async def remount(self, environment: Environment, container: str, proxy_config: ProxyConfig) -> None:
-        was_running = await self.is_running(container)
+        await self.recreate_container(
+            environment, container, start=await self.is_running(container), proxy=proxy_config
+        )
+
+    async def recreate_container(
+        self,
+        environment: Environment,
+        container: str,
+        *,
+        start: bool,
+        image: str = "",
+        network: str = "",
+        proxy: ProxyConfig | None = None,
+    ) -> Environment:
+        """Its container made again, on the pinned image or on `image`. Its data is in a named
+        volume and outlives the container; nothing else is touched."""
         await self.docker.stop_container(container, timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
         await self.docker.remove_container(container, volumes=False)
-        environment = await self.create_container(environment, proxy_config)
+        proxy = proxy or await ProxyConfigRepository.get_or_default()
+        environment = await self.create_container(environment, proxy, image, network)
         await EnvironmentRepository.update_container_id(environment.id, environment.container())
-        if was_running:
+        if start:
             await self.start_container(environment)
+        return environment
 
     async def is_running(self, container: str) -> bool:
         """Whether to start the replacement: a stopped environment stays stopped."""
@@ -472,14 +489,9 @@ class EnvironmentService:
 
     async def update_routing(self, environment_id: UUID) -> Environment:
         environment = await EnvironmentRepository.get(environment_id)
-        proxy_config = await ProxyConfigRepository.get_or_default()
         await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.PROVISIONING)
         try:
-            await self.docker.stop_container(environment.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
-            await self.docker.remove_container(environment.container())
-            environment = await self.create_container(environment, proxy_config)
-            await self.start_container(environment)
-            await EnvironmentRepository.update_container_id(environment.id, environment.container())
+            environment = await self.recreate_container(environment, environment.container(), start=True)
             await EnvironmentRepository.update_runtime_state(environment_id, EnvironmentState.RUNNING)
             return environment
         except Exception:
