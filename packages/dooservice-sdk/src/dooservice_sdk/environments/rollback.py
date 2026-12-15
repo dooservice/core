@@ -52,8 +52,6 @@ class EnvironmentRollback:
         return failed
 
     async def remove_folder(self, environment: Environment) -> None:
-        if self.environments.projects_dir is None:
-            return
         if await EnvironmentRepository.exists_with_name(environment.project_id, environment.name):
             return
         project = await ProjectRepository.get_by_id(environment.project_id)

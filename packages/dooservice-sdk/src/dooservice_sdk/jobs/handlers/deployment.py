@@ -15,8 +15,6 @@ from dooservice_models import (
     EnvironmentState,
 )
 from dooservice_protocol import DeploymentsReply, EnvRollbackArgs, ListedDeployment, QueryDeploymentsArgs
-from dooservice_sdk.environments.modules import ModuleScan
-from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...errors import RollbackRefusedError
 from ..context import JobContext
@@ -59,18 +57,12 @@ class EnvRollback:
 
             if deployment.commit_before is not None and env.has_repository:
                 await ctx.progress("Reverting code", 60)
-                env_root = ctx.sdk.config.projects_dir / project.name / env.name
                 restored_config = msgspec.convert(deployment.config_snapshot, EnvironmentConfig)
                 backend = await ctx.sdk.git.backend()
                 await backend.fetch.checkout(project.name, env.name, deployment.commit_before, ctx.reading())
                 env.config = restored_config
                 env.commit = deployment.commit_before
-                OdooConf.write(
-                    env_root / "config" / "odoo.conf",
-                    env,
-                    ModuleScan.scan_environment(env_root),
-                    ctx.sdk.config.pgdog.default_pool_size,
-                )
+                ctx.sdk.environments.write_conf(env, project.name)
                 await EnvironmentRepository.update_git(
                     env_id,
                     branch=deployment.branch,

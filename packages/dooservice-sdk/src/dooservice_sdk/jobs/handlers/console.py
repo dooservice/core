@@ -118,7 +118,6 @@ class ConsoleOpen:
 
     async def workspace(self, ctx: JobContext, environment: Environment) -> tuple[OperatorWorkspace, str | None]:
         project = await ctx.sdk.projects.get_by_id(environment.project_id)
-        env_root = ctx.sdk.config.projects_dir / project.name / environment.name
         addons_dir = ctx.sdk.git.where.addons_dir(project.name, environment.name)
         has_repository = (
             environment.mode != EnvironmentMode.PRODUCTION
@@ -141,7 +140,7 @@ class ConsoleOpen:
             database_password=environment.config.pg_db_password,
             database_host=environment.config.pg_db_host,
             database_port=environment.config.pg_db_port,
-            addons_path=OdooConf.read_addons_path(env_root / "config" / "odoo.conf"),
+            addons_path=OdooConf.read_addons_path(ctx.sdk.git.where.conf_path(project.name, environment.name)),
             addons_dir=str(addons_dir) if has_repository else None,
             filestore_volume=f"odoo_data_{environment.id.hex}",
             environment_container=environment.container(),

@@ -20,7 +20,6 @@ from dooservice_protocol import (
     SubmoduleKeySetupArgs,
     SubmoduleSyncArgs,
 )
-from dooservice_sdk.environments.modules import ModuleScan
 from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...backup.pre_deploy import PreDeployBackup
@@ -80,13 +79,7 @@ class SubmoduleSync:
         pending = await backend.submodules.sync(project.name, env.name, Repo.of(args.only_url), reading)
 
         await ctx.progress("Updating Odoo config", 70)
-        env_root = ctx.sdk.config.projects_dir / project.name / env.name
-        OdooConf.write(
-            env_root / "config" / "odoo.conf",
-            env,
-            ModuleScan.scan_environment(env_root),
-            ctx.sdk.config.pgdog.default_pool_size,
-        )
+        ctx.sdk.environments.write_conf(env, project.name)
 
         await ctx.progress("Restarting container", 85)
         if env.container_id:
@@ -163,10 +156,8 @@ class GitPull:
             new_commit = result.commit
 
             await ctx.progress("Updating Odoo config", 65)
-            env_root = ctx.sdk.config.projects_dir / project.name / env.name
-            new_paths = ModuleScan.scan_environment(env_root)
-            old_paths = OdooConf.read_project_paths(env_root / "config" / "odoo.conf")
-            OdooConf.write(env_root / "config" / "odoo.conf", env, new_paths, ctx.sdk.config.pgdog.default_pool_size)
+            old_paths = OdooConf.read_project_paths(ctx.sdk.git.where.conf_path(project.name, env.name))
+            new_paths = ctx.sdk.environments.write_conf(env, project.name)
 
             await ctx.progress("Restarting container", 85)
             await ctx.sdk.environment_images.restart(env)
@@ -211,12 +202,6 @@ class GitPull:
         await ctx.progress("Odoo did not answer: going back", 92)
         backend = await ctx.sdk.git.backend()
         await backend.fetch.checkout(project_name, env.name, previous, ctx.reading())
-        env_root = ctx.sdk.config.projects_dir / project_name / env.name
-        OdooConf.write(
-            env_root / "config" / "odoo.conf",
-            env,
-            ModuleScan.scan_environment(env_root),
-            ctx.sdk.config.pgdog.default_pool_size,
-        )
+        ctx.sdk.environments.write_conf(env, project_name)
         await ctx.sdk.environment_images.restart(running)
         raise DeployRolledBackError(new_commit, previous)

@@ -17,6 +17,8 @@ import uuid
 from uuid import UUID
 import zipfile
 
+from dooservice_git.checkout import Layout
+
 from dooservice_db_agent import BackupRepository, DeploymentRepository, EnvironmentRepository
 from dooservice_docker import DockerClient
 from dooservice_models import (
@@ -77,7 +79,7 @@ class BackupService:
         self.pins = pins or ImagePins()
 
     def backups_dir(self, project_name: str, env_name: str) -> Path:
-        return self.projects_dir / project_name / env_name / "backups"
+        return Layout(self.projects_dir).backups_dir(project_name, env_name)
 
     async def create(
         self,

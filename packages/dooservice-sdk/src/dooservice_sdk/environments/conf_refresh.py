@@ -33,8 +33,6 @@ class ConfRefresh:
 
     async def run(self) -> list[str]:
         """The environments whose configuration was written again."""
-        if self.environments.projects_dir is None:
-            return []
         refreshed = []
         for environment in await EnvironmentRepository.list_all():
             if environment.lifecycle_state != LifecycleState.ACTIVE:
@@ -48,19 +46,17 @@ class ConfRefresh:
         return refreshed
 
     async def refresh(self, environment: Environment) -> bool:
-        projects_dir = self.environments.projects_dir
-        if projects_dir is None:
-            return False
         project = await ProjectRepository.get_by_id(environment.project_id)
-        root = projects_dir / project.name / environment.name
-        path = root / "config" / "odoo.conf"
+        layout = self.environments.layout
+        path = layout.conf_path(project.name, environment.name)
         if not path.is_symlink() and not path.exists():
             return False
         await self.pool(environment)
-        wanted = OdooConf.render(environment, ModuleScan.scan_environment(root), self.pool_size, OdooConf.kept(path))
+        addons_paths = ModuleScan.scan_environment(layout.env_dir(project.name, environment.name))
+        wanted = OdooConf.render(environment, addons_paths, self.pool_size, OdooConf.kept(path))
         if self.unchanged(path, wanted):
             return False
-        OdooConf.write(path, environment, ModuleScan.scan_environment(root), self.pool_size)
+        OdooConf.write(path, environment, addons_paths, self.pool_size)
         if environment.mode == EnvironmentMode.DEVELOPMENT:
             container = await self.environments.live_container(environment)
             if container:

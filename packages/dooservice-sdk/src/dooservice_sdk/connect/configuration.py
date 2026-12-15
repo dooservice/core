@@ -11,6 +11,8 @@ import configparser
 from io import StringIO
 from pathlib import Path
 
+from dooservice_git.checkout import Layout
+
 from dooservice_db_agent import EnvironmentRepository, ProjectRepository
 
 from ..environments.conf_file import ConfFile
@@ -56,7 +58,7 @@ class ConnectConfiguration:
         written = 0
         for environment in await EnvironmentRepository.list_all():
             project = await ProjectRepository.get_by_id(environment.project_id)
-            path = self.projects_dir / project.name / environment.name / "config" / "odoo.conf"
+            path = Layout(self.projects_dir).conf_path(project.name, environment.name)
             if not ConfFile.present(path):
                 continue
             text = ConfFile.text(path)

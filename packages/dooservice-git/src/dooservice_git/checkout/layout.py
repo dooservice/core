@@ -24,6 +24,15 @@ class Layout:
     def env_dir(self, project_name: str, env_name: str) -> Path:
         return self.projects_dir / project_name / env_name
 
+    def config_dir(self, project_name: str, env_name: str) -> Path:
+        return self.env_dir(project_name, env_name) / "config"
+
+    def conf_path(self, project_name: str, env_name: str) -> Path:
+        return self.config_dir(project_name, env_name) / "odoo.conf"
+
+    def backups_dir(self, project_name: str, env_name: str) -> Path:
+        return self.env_dir(project_name, env_name) / "backups"
+
     def addons_dir(self, project_name: str, env_name: str) -> Path:
         """The customer's own repository, where it has always been.
 

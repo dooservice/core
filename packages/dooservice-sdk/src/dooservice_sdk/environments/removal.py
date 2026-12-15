@@ -48,8 +48,6 @@ class EnvironmentRemoval:
 
     async def remove_files(self) -> None:
         projects_dir = self.service.projects_dir
-        if projects_dir is None:
-            return
         project = await ProjectRepository.get_by_id(self.environment.project_id)
         environment_dir = SafePaths.folder_within(projects_dir, project.name, self.environment.name)
         if environment_dir.exists():

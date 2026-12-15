@@ -26,8 +26,6 @@ from dooservice_protocol import (
     EnvStopArgs,
     WorkersUpdateArgs,
 )
-from dooservice_sdk.environments.modules import ModuleScan
-from dooservice_sdk.environments.odoo_conf import OdooConf
 
 from ...environments import RemovalSteps
 from ...environments.rollback import EnvironmentRollback
@@ -241,16 +239,10 @@ class EnvRebuild:
         code: dict = {}
         if env.has_repository and project.repo_full_name:
             await ctx.progress("Updating repository", 88)
-            env_root = ctx.sdk.config.projects_dir / project.name / env.name
             backend = await ctx.sdk.git.backend()
             result = await backend.fetch.pull(project.name, env.name, env.branch or "", ctx.reading())
             env.commit = result.commit
-            OdooConf.write(
-                env_root / "config" / "odoo.conf",
-                env,
-                ModuleScan.scan_environment(env_root),
-                ctx.sdk.config.pgdog.default_pool_size,
-            )
+            ctx.sdk.environments.write_conf(env, project.name)
             await EnvironmentRepository.update_git(env.id, branch=env.branch, commit=result.commit)
             code = {
                 "pending_submodules": result.pending_submodules,
