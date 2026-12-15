@@ -16,7 +16,6 @@ from dooservice_db_agent import EnvironmentRepository, ProjectRepository, ProxyC
 from dooservice_docker import DockerClient
 from dooservice_models import (
     CONTAINER_STOP_TIMEOUT_SECONDS,
-    DOOSERVICE_NETWORK_NAME,
     ODOO_ADDONS_DIR,
     ODOO_ADDONS_MOUNT,
     ODOO_BACKUPS_DIR,
@@ -124,34 +123,6 @@ class EnvironmentService:
             odoo_version=odoo_version or project.odoo_version,
             has_repository=has_repository,
             config=EnvironmentConfig(**config_kwargs),
-        )
-
-    async def prepare_environment(
-        self,
-        project_name: str,
-        mode: EnvironmentMode,
-        *,
-        environment_id: uuid.UUID | None = None,
-        odoo_version: str | None = None,
-        admin_email: str = "",
-        admin_password: str = "",
-        timezone: str | None = None,
-        language: str | None = None,
-        has_repository: bool | None = None,
-        base_workers: int = 1,
-    ) -> Environment:
-        project = await ProjectRepository.get_by_name(project_name)
-        return self.build_environment(
-            project,
-            mode,
-            environment_id=environment_id,
-            odoo_version=odoo_version,
-            admin_email=admin_email,
-            admin_password=admin_password,
-            timezone=timezone,
-            language=language,
-            has_repository=has_repository if has_repository is not None else project.has_repository,
-            base_workers=base_workers,
         )
 
     async def configure_dns(
@@ -402,29 +373,6 @@ class EnvironmentService:
         )
         return target, source
 
-    async def dump_environment_data(
-        self,
-        source: Environment,
-        projects_dir: Path,
-    ) -> tuple[Path, str]:
-        project = await ProjectRepository.get_by_id(source.project_id)
-        temp_dir = projects_dir / project.name / source.name / "backups"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-        temp_filename = f"clone_{uuid.uuid4().hex[:8]}.zip"
-        container_path = f"{ODOO_BACKUPS_DIR}/{temp_filename}"
-        dump_result = await self.docker.run_ephemeral(
-            image=self.pins.odoo(source.odoo_version),
-            command=OdooContainer.build_dump_cmd(source, container_path),
-            network=DOOSERVICE_NETWORK_NAME,
-            volumes={
-                f"odoo_data_{source.id.hex}": ODOO_DATA_DIR,
-                str(temp_dir): ODOO_BACKUPS_DIR,
-            },
-        )
-        if dump_result.exit_code != 0:
-            raise CloneFailedError("dump", dump_result.output.strip())
-        return temp_dir, temp_filename
-
     async def load_environment_data(
         self,
         target: Environment,
@@ -502,34 +450,6 @@ class EnvironmentService:
         if result.exit_code != 0:
             raise NeutralizeFailedError("neutralize", result.output.strip())
 
-    async def provision(
-        self,
-        project_name: str,
-        mode: EnvironmentMode,
-        *,
-        odoo_version: str | None = None,
-        admin_email: str = "",
-        admin_password: str = "",
-        timezone: str | None = None,
-        language: str | None = None,
-    ) -> Environment:
-        env = await self.prepare_environment(
-            project_name,
-            mode,
-            odoo_version=odoo_version,
-            admin_email=admin_email,
-            admin_password=admin_password,
-            timezone=timezone,
-            language=language,
-        )
-        env, proxy = await self.configure_dns(env)
-        await self.provision_postgres(env)
-        await self.configure_pooler(env)
-        await self.initialize_database(env, proxy)
-        env = await self.create_container(env, proxy)
-        await self.start_container(env)
-        return await self.save_environment(env)
-
     async def start(self, environment_id: UUID) -> Environment:
         env = await self.get(environment_id)
         await self.docker.start_container(env.container())
@@ -543,23 +463,6 @@ class EnvironmentService:
         env.stop()
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
         return env
-
-    async def clone(
-        self,
-        source_id: UUID,
-        *,
-        mode: EnvironmentMode = EnvironmentMode.DEVELOPMENT,
-        projects_dir: Path,
-    ) -> Environment:
-        target, source = await self.prepare_clone(source_id, mode)
-        target, proxy = await self.configure_dns(target)
-        await self.provision_postgres(target)
-        await self.configure_pooler(target)
-        temp_dir, temp_filename = await self.dump_environment_data(source, projects_dir)
-        await self.load_environment_data(target, temp_dir, temp_filename)
-        target = await self.create_container(target, proxy)
-        await self.start_container(target)
-        return await self.save_environment(target)
 
     async def deprovision_postgres(self, environment: Environment) -> None:
         await self.pg.deprovision_environment(environment.config.pg_db_name, environment.config.pg_db_user)

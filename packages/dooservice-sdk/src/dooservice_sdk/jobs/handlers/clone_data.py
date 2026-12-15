@@ -9,6 +9,8 @@ zip of the source, so a clone never fails for the faster path alone.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
+import uuid
 
 from dooservice_models import Environment
 from dooservice_protocol import EnvCloneArgs
@@ -16,6 +18,7 @@ from dooservice_protocol import EnvCloneArgs
 from ...backup.cloning import ClonedBackup
 from ...backup.incremental.archive import BackupArchive
 from ...backup.incremental.cloning import DirectClone
+from ...errors import BackupFailedError, CloneFailedError
 from ..context import JobContext
 
 log = logging.getLogger(__name__)
@@ -56,11 +59,14 @@ class EnvCloneData:
             await direct.from_source(self.target, self.source, project.name, neutralize=self.neutralize)
         except Exception:
             log.exception("The direct copy of %s failed; copying it through a zip", self.source.name)
-            await self.through_zip()
+            await self.through_zip(host_dir)
 
-    async def through_zip(self) -> None:
+    async def through_zip(self, host_dir: Path) -> None:
         sdk = self.ctx.sdk
-        temp_dir, temp_filename = await sdk.environments.dump_environment_data(self.source, sdk.config.projects_dir)
-        path = temp_dir / temp_filename
-        self.ctx.leaving(path)
-        await sdk.environments.load_environment_data(self.target, temp_dir, temp_filename, neutralize=self.neutralize)
+        filename = f"clone_{uuid.uuid4().hex[:8]}.zip"
+        self.ctx.leaving(host_dir / filename)
+        try:
+            await sdk.backups.dump_zip(self.source, host_dir, filename, with_filestore=True)
+        except BackupFailedError as error:
+            raise CloneFailedError("dump", str(error)) from error
+        await sdk.environments.load_environment_data(self.target, host_dir, filename, neutralize=self.neutralize)

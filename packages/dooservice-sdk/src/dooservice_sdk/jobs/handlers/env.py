@@ -109,8 +109,9 @@ class EnvProvision:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvProvisionArgs)
         await ctx.progress("Preparing configuration", 0)
-        env = await ctx.sdk.environments.prepare_environment(
-            args.project_name,
+        project = await ProjectRepository.get_by_name(args.project_name)
+        env = ctx.sdk.environments.build_environment(
+            project,
             EnvironmentMode(args.mode),
             environment_id=args.environment_id,
             odoo_version=args.odoo_version,
