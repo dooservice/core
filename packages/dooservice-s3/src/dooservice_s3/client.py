@@ -14,6 +14,7 @@ from botocore.exceptions import ClientError
 
 from dooservice_models import DOWNLOAD_CHUNK_SIZE
 
+from .constants import ENABLED, NO_LIFECYCLE
 from .error import S3DeleteError, S3DownloadError, S3InspectError, S3MultipartError, S3UploadError
 
 
@@ -183,6 +184,28 @@ class StorageClient:
             return found
 
         return await asyncio.to_thread(list_pending)
+
+    async def expirations(self) -> dict[str, int]:
+        """The days after which each prefix's objects expire, by the bucket's enabled lifecycle
+        rules; empty when it has none."""
+
+        def read() -> dict[str, int]:
+            try:
+                rules = self.client.get_bucket_lifecycle_configuration(Bucket=self.bucket)["Rules"]
+            except ClientError as e:
+                if e.response.get("Error", {}).get("Code") == NO_LIFECYCLE:
+                    return {}
+                raise
+            return {
+                str(rule.get("Filter", {}).get("Prefix", rule.get("Prefix", ""))): int(rule["Expiration"]["Days"])
+                for rule in rules
+                if rule.get("Status") == ENABLED and "Days" in rule.get("Expiration", {})
+            }
+
+        try:
+            return await asyncio.to_thread(read)
+        except ClientError as e:
+            raise S3InspectError(self.bucket) from e
 
     async def objects(self, prefix: str = "") -> list[StoredObject]:
         """Every object under `prefix`, for comparing a bucket against what is on file."""

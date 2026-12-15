@@ -8,6 +8,7 @@ batch is signed in one hop. Deleting goes through `DeleteObjects`, a thousand at
 from __future__ import annotations
 
 import asyncio
+import base64
 
 from botocore.exceptions import ClientError
 
@@ -24,6 +25,11 @@ class ObjectBatch:
         """A URL to write each key, in the same order."""
         return await asyncio.to_thread(self.sign, "put_object", keys, expires_in)
 
+    async def signed_checked_puts(self, keys: list[str], sha1_digests: list[str], expires_in: int) -> list[str]:
+        """A URL to write each key that only takes content whose SHA-1 is the hex digest given
+        for it: the header is signed, and the bucket checks the body against it."""
+        return await asyncio.to_thread(self.sign_checked, keys, sha1_digests, expires_in)
+
     async def signed_gets(self, keys: list[str], expires_in: int) -> list[str]:
         """A URL to read each key, in the same order."""
         return await asyncio.to_thread(self.sign, "get_object", keys, expires_in)
@@ -34,6 +40,20 @@ class ObjectBatch:
                 operation, Params={"Bucket": self.storage.bucket, "Key": key}, ExpiresIn=expires_in
             )
             for key in keys
+        ]
+
+    def sign_checked(self, keys: list[str], sha1_digests: list[str], expires_in: int) -> list[str]:
+        return [
+            self.storage.client.generate_presigned_url(
+                "put_object",
+                Params={
+                    "Bucket": self.storage.bucket,
+                    "Key": key,
+                    "ChecksumSHA1": base64.b64encode(bytes.fromhex(digest)).decode(),
+                },
+                ExpiresIn=expires_in,
+            )
+            for key, digest in zip(keys, sha1_digests, strict=True)
         ]
 
     async def removed(self, keys: list[str]) -> list[str]:
