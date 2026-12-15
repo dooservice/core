@@ -61,4 +61,5 @@ JOB_CASES: dict[str, StatusCase] = {
     JobKind.BACKUP_RESTORE: StatusCase.RESTORING,
     JobKind.ENV_ROLLBACK: StatusCase.RESTORING,
     JobKind.ENV_START: StatusCase.STARTING,
+    JobKind.ENV_RESTART: StatusCase.STARTING,
 }

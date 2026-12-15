@@ -22,6 +22,7 @@ from dooservice_protocol import (
     EnvDeleteArgs,
     EnvProvisionArgs,
     EnvRebuildArgs,
+    EnvRestartArgs,
     EnvStartArgs,
     EnvStopArgs,
     WorkersUpdateArgs,
@@ -271,6 +272,13 @@ class EnvStop:
     async def run(self, ctx: JobContext) -> dict:
         args = msgspec.convert(ctx.args, EnvStopArgs)
         env = await ctx.sdk.environments.stop(UUID(args.environment_id))
+        return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}
+
+
+class EnvRestart:
+    async def run(self, ctx: JobContext) -> dict:
+        args = msgspec.convert(ctx.args, EnvRestartArgs)
+        env = await ctx.sdk.environments.restart(UUID(args.environment_id))
         return {"environment_id": str(env.id), "runtime_state": env.runtime_state.value}
 
 

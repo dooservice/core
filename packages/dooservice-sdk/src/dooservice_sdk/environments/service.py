@@ -481,6 +481,13 @@ class EnvironmentService:
         await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
         return env
 
+    async def restart(self, environment_id: UUID) -> Environment:
+        env = await self.get(environment_id)
+        await self.docker.restart_container(env.container(), timeout=CONTAINER_STOP_TIMEOUT_SECONDS)
+        env.start()
+        await EnvironmentRepository.update_runtime_state(env.id, env.runtime_state)
+        return env
+
     async def deprovision_postgres(self, environment: Environment) -> None:
         await self.pg.deprovision_environment(environment.config.pg_db_name, environment.config.pg_db_user)
 
