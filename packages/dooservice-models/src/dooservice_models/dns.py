@@ -20,60 +20,7 @@ class CloudflareGlobalKey(DnsProvider, tag="cloudflare_global_key"):
     api_key: str
 
 
-class Route53(DnsProvider, tag="route53"):
-    access_key_id: str
-    secret_access_key: str
-    region: str | None = None
-    hosted_zone_id: str | None = None
-
-
-class DigitalOcean(DnsProvider, tag="digitalocean"):
-    api_token: str
-
-
-class Gandi(DnsProvider, tag="gandi"):
-    """Gandi v5 personal access token (GANDIV5_PERSONAL_ACCESS_TOKEN)."""
-
-    personal_access_token: str
-
-
-class OVH(DnsProvider, tag="ovh"):
-    endpoint: str
-    application_key: str
-    application_secret: str
-    consumer_key: str
-
-
-class Hetzner(DnsProvider, tag="hetzner"):
-    api_key: str
-
-
-class Linode(DnsProvider, tag="linode"):
-    token: str
-
-
-class GoDaddy(DnsProvider, tag="godaddy"):
-    api_key: str
-    api_secret: str
-
-
-class Namecheap(DnsProvider, tag="namecheap"):
-    api_user: str
-    api_key: str
-
-
-AnyDnsProvider = (
-    CloudflareToken
-    | CloudflareGlobalKey
-    | Route53
-    | DigitalOcean
-    | Gandi
-    | OVH
-    | Hetzner
-    | Linode
-    | GoDaddy
-    | Namecheap
-)
+AnyDnsProvider = CloudflareToken | CloudflareGlobalKey
 
 
 class DomainVerificationResult(msgspec.Struct):
