@@ -14,6 +14,7 @@ taken, so the far end can tell a fresh number from a repeated one.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 import logging
 import time
@@ -125,7 +126,8 @@ class UsageCollector:
         """Each shared container's health, or its state when it has no healthcheck; empty
         when it is not there. pgdog's own healthcheck only opens its port, so a pooler that
         cannot reach PostgreSQL passed it: it is asked for a query, as an instance asks."""
-        states = {name: await self.docker.health_of(container) for name, container in SHARED_CONTAINERS.items()}
+        healths = await asyncio.gather(*(self.docker.health_of(container) for container in SHARED_CONTAINERS.values()))
+        states = dict(zip(SHARED_CONTAINERS, healths, strict=True))
         if states.get("pgdog") in INFRASTRUCTURE_UP and not await self.pooler_answers():
             states["pgdog"] = POOLER_UNREACHABLE
         return states
