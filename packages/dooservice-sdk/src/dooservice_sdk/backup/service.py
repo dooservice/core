@@ -55,6 +55,7 @@ from .incremental.filestore import FilestoreTools
 from .incremental.place import BackupPlace
 from .incremental.restoring import ArchiveLoad
 from .incremental.tools import ContainerTools
+from .incremental.vault_files import VaultStep
 from .incremental.vault_zip import VaultZip
 from .incremental.work_files import WorkFiles
 from .incremental.zip_load import ZipLoad
@@ -120,14 +121,16 @@ class BackupService:
         clock = StepClock()
         try:
             await DiskRoom.ensure(host_dir, environment.id)
-            path, vault_due = await self.made(backup, environment, host_dir, clock, offsite)
+            path, vault = await self.made(backup, environment, host_dir, clock, offsite)
             size = path.stat().st_size
             backup.size_bytes = size
             stored_filename, storage_type = path.name, StorageType.LOCAL
             if offsite:
                 with clock.step("upload"):
-                    stored_filename, storage_type = await self.store(backup, environment, host_dir, path.name, size)
-            if vault_due and storage_type == StorageType.S3:
+                    stored_filename, storage_type = await self.store(
+                        backup, environment, host_dir, path.name, size, vault
+                    )
+            if vault == VaultStep.ZIP and storage_type == StorageType.S3:
                 with clock.step("vault"):
                     await VaultZip(self).send(backup, environment, host_dir)
 
@@ -159,8 +162,8 @@ class BackupService:
 
     async def made(
         self, backup: Backup, environment: Environment, host_dir: Path, clock: StepClock, offsite: bool
-    ) -> tuple[Path, bool]:
-        """The file of the backup, and whether the vault wants its zip.
+    ) -> tuple[Path, VaultStep]:
+        """The file of the backup, and what the vault gets of it.
 
         A dump and a file list when it leaves the server and the destinations take
         filestore files; the zip Odoo makes otherwise, and whenever the other way fails.
@@ -178,7 +181,7 @@ class BackupService:
             )
         with clock.step("checksum"):
             backup.sha256 = await Fingerprint.taken(host_dir / backup.filename)
-        return host_dir / backup.filename, False
+        return host_dir / backup.filename, VaultStep.NONE
 
     async def dump_zip(self, environment: Environment, host_dir: Path, filename: str, *, with_filestore: bool) -> None:
         """The zip Odoo makes of the environment, in the backups folder."""
@@ -201,7 +204,13 @@ class BackupService:
         return FilestoreTools(self.docker, self.pins, ContainerTools(host_dir))
 
     async def store(
-        self, backup: Backup, environment: Environment, host_dir: Path, filename: str, size: int
+        self,
+        backup: Backup,
+        environment: Environment,
+        host_dir: Path,
+        filename: str,
+        size: int,
+        vault: VaultStep = VaultStep.NONE,
     ) -> tuple[str, StorageType]:
         """Copy the finished backup to wherever the orchestrator says, if anywhere.
 
@@ -213,11 +222,14 @@ class BackupService:
         backup because the third bucket was unreachable would be worse than the
         alternative. If none answer the file stays here, which is where every backup
         lived before there was anywhere else to put one.
+
+        A zip may go to the vault with the rest; a dump and file list only once `vault` says
+        its files are there.
         """
         if self.storage is None:
             return filename, StorageType.LOCAL
 
-        vault = VaultCopy.APART if BackupArchive.holds(filename) else VaultCopy.WITH
+        apart = BackupArchive.holds(filename) and vault != VaultStep.WITH_FILES
         plans = await self.storage.plan_upload(
             str(backup.id),
             str(environment.id),
@@ -226,7 +238,7 @@ class BackupService:
             filename,
             size,
             backup.sha256,
-            vault,
+            VaultCopy.APART if apart else VaultCopy.WITH,
         )
         if not plans:
             return filename, StorageType.LOCAL

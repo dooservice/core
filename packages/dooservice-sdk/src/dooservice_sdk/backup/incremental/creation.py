@@ -27,6 +27,7 @@ from .output import ContainerOutput
 from .place import BackupPlace
 from .remote import FilestorePlan, FilestoreRemote
 from .shipping import BlobShipping
+from .vault_files import VaultShipping, VaultStep
 from .work_files import WorkFiles
 
 
@@ -38,9 +39,9 @@ class IncrementalBackup:
 
     async def make(
         self, backup: Backup, environment: Environment, host_dir: Path, clock: StepClock
-    ) -> tuple[Path, bool]:
+    ) -> tuple[Path, VaultStep]:
         """Dump, send the new files and pack the archive. Says where the archive is, and
-        whether the vault wants this backup's zip."""
+        what the vault gets of this backup."""
         remote = FilestoreRemote(self.storage, BackupPlace.of_backup(backup))
         with clock.step("plan"):
             plan = await self.plan(remote, backup.filename)
@@ -52,12 +53,14 @@ class IncrementalBackup:
                 listing = await self.capture(environment, work, full)
             with clock.step("files"):
                 await BlobShipping(self.files, remote, environment, work).ship(listing, plan.names, at)
+            vault = await self.vault(plan, listing, VaultShipping(self.files, remote, environment, work), clock)
             manifest = Manifest(
                 format=MANIFEST_FORMAT,
                 odoo_version=environment.odoo_version,
                 database=environment.config.pg_db_name,
                 with_filestore=full,
                 files=listing,
+                vault=plan.vault_files if vault == VaultStep.WITH_FILES else None,
             )
             with clock.step("pack"):
                 backup.sha256 = await asyncio.to_thread(BackupArchive(work.archive).write, manifest, work.dump)
@@ -66,7 +69,18 @@ class IncrementalBackup:
             raise
         finally:
             work.dump.unlink(missing_ok=True)
-        return work.archive, plan.vault_due
+        return work.archive, vault
+
+    @staticmethod
+    async def vault(
+        plan: FilestorePlan, listing: dict[str, int], shipping: VaultShipping, clock: StepClock
+    ) -> VaultStep:
+        """The zip when the vault does not take files, or when its files could not all go."""
+        if plan.vault_files is None:
+            return VaultStep.ZIP if plan.vault_due else VaultStep.NONE
+        with clock.step("vault"):
+            sent = await shipping.ship(listing, plan.vault_files)
+        return VaultStep.WITH_FILES if sent else VaultStep.ZIP
 
     @staticmethod
     async def plan(remote: FilestoreRemote, filename: str) -> FilestorePlan:

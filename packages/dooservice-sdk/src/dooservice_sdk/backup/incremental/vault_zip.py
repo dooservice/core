@@ -1,9 +1,9 @@
-"""The zip the vault keeps of the first nightly backup of each week.
+"""The zip the vault keeps of the first nightly backup of a week, when it cannot keep the
+backup itself with its files in a generation's folder.
 
-The vault expires what it holds by age and nobody may delete from it, so it cannot
-share filestore files with anything: it gets the whole zip Odoo makes, as before.
-This copy is extra. If it cannot be made, the backup is still stored, and the vault
-asks again with the next nightly backup.
+That is a vault that takes no files (one that seals what it keeps), or a week whose files
+could not all reach it. This copy is extra. If it cannot be made, the backup is still
+stored, and the vault asks again with the next nightly backup.
 """
 
 from __future__ import annotations
