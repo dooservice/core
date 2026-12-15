@@ -3,6 +3,11 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.67.0] — 2026-12-15
+
+### Added
+- Vault generations: a server announcing `backup/vault-files` sends the vault its nightly backup with only the files the vault's current generation lacks, under upload links bound to each file's SHA-1. Manifest v2 names the vault generation; restore, clone and export fetch files from it.
+
 ## [3.66.0] — 2026-12-15
 
 ### Added
