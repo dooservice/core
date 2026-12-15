@@ -9,8 +9,6 @@ counts, only a run of good answers clears it: restarting it proves nothing.
 
 from __future__ import annotations
 
-import asyncio
-import time
 from typing import TYPE_CHECKING
 
 from docker.errors import DockerException
@@ -18,6 +16,7 @@ from docker.errors import DockerException
 from dooservice_docker.errors import DockerError
 from dooservice_models import EnvironmentMode, EnvironmentState
 
+from ..polling import Polling
 from .constants import (
     ANSWER_POLL_SECONDS,
     FAILED_FROM_STATUS,
@@ -107,12 +106,7 @@ class OdooAnswers:
 
     async def wait(self, container_id: str, seconds: int) -> bool:
         """Whether it answered within that long, asked every few seconds."""
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            if await self.answering(container_id):
-                return True
-            await asyncio.sleep(ANSWER_POLL_SECONDS)
-        return False
+        return await Polling.until(lambda: self.answering(container_id), seconds, ANSWER_POLL_SECONDS)
 
     def forget(self, keys: set[str]) -> None:
         for key in set(self.streaks) - keys:

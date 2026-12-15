@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable
 import logging
@@ -41,6 +40,7 @@ from ..bootstrap.postgres import PostgresProvisioning
 from ..errors import CloneFailedError, DatabaseInitializationFailedError, NeutralizeFailedError, NotEnoughDiskError
 from ..platform.constants import BYTES_PER_GB
 from ..platform.pins import ImagePins
+from ..polling import Polling
 from ..status.routing import StatusRouting
 from . import odoo
 from .admin_password import AdminPassword
@@ -351,12 +351,11 @@ class EnvironmentService:
         if not proxy_config.tls.enabled or not environment.config.primary_domain:
             return
         domain = environment.config.primary_domain
-        deadline = asyncio.get_running_loop().time() + SSL_READINESS_TIMEOUT_SECONDS
-        while asyncio.get_running_loop().time() < deadline:
-            if await self.health_check_passes(domain):
-                return
-            await asyncio.sleep(SSL_READINESS_POLL_INTERVAL_SECONDS)
-        log.warning("Instance at %s not ready after %ds; continuing", domain, SSL_READINESS_TIMEOUT_SECONDS)
+        ready = await Polling.until(
+            lambda: self.health_check_passes(domain), SSL_READINESS_TIMEOUT_SECONDS, SSL_READINESS_POLL_INTERVAL_SECONDS
+        )
+        if not ready:
+            log.warning("Instance at %s not ready after %ds; continuing", domain, SSL_READINESS_TIMEOUT_SECONDS)
 
     @staticmethod
     async def health_check_passes(domain: str) -> bool:
