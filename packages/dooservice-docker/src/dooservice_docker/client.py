@@ -383,11 +383,8 @@ class DockerClient(ContainerImages):
 
     async def networks_of(self, container_id: str) -> set[str]:
         """The networks a container is on; none when there is no such container."""
-        try:
-            container = await asyncio.to_thread(self.docker.containers.get, container_id)
-        except NotFound:
-            return set()
-        return set((container.attrs.get("NetworkSettings") or {}).get("Networks") or {})
+        facts = await self.facts_of(container_id)
+        return set(facts.networks) if facts else set()
 
     async def members_of(self, network_name: str) -> set[str]:
         network = await asyncio.to_thread(self.docker.networks.get, network_name)

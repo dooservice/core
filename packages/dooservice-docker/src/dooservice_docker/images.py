@@ -6,9 +6,20 @@ import asyncio
 
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
+import msgspec
 
 from .leftovers import LeftoverListing
 from .listing import ImageListing
+
+
+class ContainerFacts(msgspec.Struct, frozen=True):
+    """What one look at a container says: its image, whether it is confined, the folders it
+    has mounted for writing and the networks it is on."""
+
+    image: str
+    confined: bool
+    writable: frozenset[str]
+    networks: frozenset[str]
 
 
 class ContainerImages(ImageListing, LeftoverListing):
@@ -24,36 +35,31 @@ class ContainerImages(ImageListing, LeftoverListing):
             return ""
         return found.id or ""
 
-    async def running_image(self, container_id: str) -> str:
-        """The id of the image a container was created from, or nothing when there is no container."""
+    async def facts_of(self, container_id: str) -> ContainerFacts | None:
+        """None when there is no such container."""
         try:
             container = await asyncio.to_thread(self.docker.containers.get, container_id)
         except NotFound:
-            return ""
-        return container.attrs.get("Image", "")
+            return None
+        attrs = container.attrs
+        host = attrs.get("HostConfig") or {}
+        mounts = attrs.get("Mounts") or []
+        return ContainerFacts(
+            image=attrs.get("Image", ""),
+            confined="ALL" in (host.get("CapDrop") or []) and "no-new-privileges" in (host.get("SecurityOpt") or []),
+            writable=frozenset(mount.get("Destination", "") for mount in mounts if mount.get("RW")),
+            networks=frozenset((attrs.get("NetworkSettings") or {}).get("Networks") or {}),
+        )
+
+    async def running_image(self, container_id: str) -> str:
+        """The id of the image a container was created from, or nothing when there is no container."""
+        facts = await self.facts_of(container_id)
+        return facts.image if facts else ""
 
     async def root_dir(self) -> str:
         """Where Docker keeps images, volumes and so PostgreSQL's data; it may be its own disk."""
         info = await asyncio.to_thread(self.docker.info)
         return str(info.get("DockerRootDir") or "")
-
-    async def confined(self, container_id: str) -> bool:
-        """Whether it runs without capabilities and cannot gain privileges."""
-        try:
-            container = await asyncio.to_thread(self.docker.containers.get, container_id)
-        except NotFound:
-            return False
-        host = container.attrs.get("HostConfig") or {}
-        return "ALL" in (host.get("CapDrop") or []) and "no-new-privileges" in (host.get("SecurityOpt") or [])
-
-    async def writes_to(self, container_id: str, destination: str) -> bool:
-        """Whether this container has the folder at `destination` mounted for writing."""
-        try:
-            container = await asyncio.to_thread(self.docker.containers.get, container_id)
-        except NotFound:
-            return False
-        mounts = container.attrs.get("Mounts") or []
-        return any(mount.get("Destination") == destination and mount.get("RW") for mount in mounts)
 
     async def health_of(self, container_id: str) -> str:
         """`healthy`, `unhealthy` or `starting` from its healthcheck; `running` or

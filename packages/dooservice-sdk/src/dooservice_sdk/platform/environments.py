@@ -58,17 +58,18 @@ class EnvironmentImages:
     async def is_pending(self, environment: Environment) -> bool:
         container = await self.environments.live_container(environment)
         wanted = await self.docker.image_id(self.pins.odoo(environment.odoo_version))
-        if not container or not wanted:
+        facts = await self.docker.facts_of(container) if container and wanted else None
+        if facts is None:
             return False
         if (
-            await self.docker.writes_to(container, ODOO_CONFIG_DIR)
-            or not await self.docker.confined(container)
-            or not await self.environments.networks.is_on_its_own(environment, container)
+            ODOO_CONFIG_DIR in facts.writable
+            or not facts.confined
+            or self.environments.networks.name_of(environment) not in facts.networks
         ):
             self.exposed.add(str(environment.id))
             return True
         self.exposed.discard(str(environment.id))
-        return await self.docker.running_image(container) != wanted
+        return facts.image != wanted
 
     async def restart(self, environment: Environment) -> None:
         """What a deploy does at its end: a restart, or the new image when one is waiting —
