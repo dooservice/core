@@ -3,6 +3,15 @@
 All notable changes to the dooservice core packages are documented here.
 All packages are versioned together under a single `X.Y.Z` tag.
 
+## [3.68.0] — 2026-12-16
+
+### Changed
+- `odoo.query` carries a token signed by the platform to the `dooservice_connect` module inside Odoo, which runs it as the Odoo user the person authorized, with that user's rights. The agent announces `odoo/as-user` instead of `odoo/query`.
+- An Odoo without the module fails as `odoo_module_missing`.
+
+### Removed
+- Running queries through `odoo shell`, and the `production_read_only` failure that came with it.
+
 ## [3.67.0] — 2026-12-15
 
 ### Added
