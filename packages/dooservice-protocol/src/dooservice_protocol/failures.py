@@ -37,7 +37,7 @@ class FailureCode(StrEnum):
     ENVIRONMENT_NOT_RUNNING = "environment_not_running"
     ODOO_QUERY_FAILED = "odoo_query_failed"
     ODOO_ANSWER_TOO_LARGE = "odoo_answer_too_large"
-    PRODUCTION_READ_ONLY = "production_read_only"
+    ODOO_MODULE_MISSING = "odoo_module_missing"
     WORKSPACE_NOT_FOUND = "workspace_not_found"
     DEPLOY_ROLLED_BACK = "deploy_rolled_back"
     WORKSPACE_PATH_REFUSED = "workspace_path_refused"

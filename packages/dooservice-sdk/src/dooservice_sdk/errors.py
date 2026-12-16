@@ -257,11 +257,11 @@ class OdooAnswerTooLargeError(CoreError):
         super().__init__(f"Odoo answered {size} bytes; ask for fewer records or fields")
 
 
-class ProductionReadOnlyError(CoreError):
-    code = FailureCode.PRODUCTION_READ_ONLY
+class OdooModuleMissingError(CoreError):
+    code = FailureCode.ODOO_MODULE_MISSING
 
     def __init__(self) -> None:
-        super().__init__("production is only read here; change it from the panel")
+        super().__init__("this environment's image has no dooservice_connect that answers queries; renew its image")
 
 
 class WorkspaceNotFoundError(CoreError):

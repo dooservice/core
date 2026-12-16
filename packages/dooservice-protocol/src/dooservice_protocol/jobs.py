@@ -266,36 +266,25 @@ class WorkspaceArgs(msgspec.Struct, kw_only=True):
 
 
 class OdooOperation(StrEnum):
-    """What an agent of AI may ask of an environment's Odoo through the ORM. Every operation
-    but `call` only reads, and is rolled back whatever it did."""
+    """What may be asked of an environment's Odoo, as the Odoo user who authorized it.
 
+    `authorization` reads which user accepted an authorization request. Every other
+    operation but a committed `call` is rolled back.
+    """
+
+    AUTHORIZATION = "authorization"
     MODELS = "models"
     FIELDS = "fields"
     SEARCH_READ = "search_read"
     CALL = "call"
 
 
-class OdooQueryArgs(msgspec.Struct, kw_only=True):
-    """One ORM operation in an environment's Odoo, as its admin user.
-
-    `call` runs `method` on `ids` of `model` (the model itself when `ids` is empty) and is
-    committed only with `commit`, which a production environment always refuses.
-    """
+class OdooQueryArgs(msgspec.Struct):
+    """One operation the orchestrator signed for an environment's Odoo. The agent only carries
+    `token` to `dooservice_connect`, which checks it and runs it as the user it names."""
 
     environment_id: str
-    operation: OdooOperation
-    model: str = ""
-    search: str = ""
-    domain: list = msgspec.field(default_factory=list)
-    fields: list[str] = msgspec.field(default_factory=list)
-    limit: int = 80
-    offset: int = 0
-    order: str = ""
-    ids: list[int] = msgspec.field(default_factory=list)
-    method: str = ""
-    args: list = msgspec.field(default_factory=list)
-    kwargs: dict = msgspec.field(default_factory=dict)
-    commit: bool = False
+    token: str
 
 
 class NatsCredentialsSetArgs(msgspec.Struct):

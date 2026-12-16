@@ -138,9 +138,13 @@ class WorkspaceReply(msgspec.Struct):
 
 
 class OdooReply(msgspec.Struct):
-    """`query.odoo`: what the operation answered, as JSON."""
+    """`query.odoo`: what Odoo answered. A refusal of Odoo's own (`pending`, `not_authorized`,
+    `blocked`, `refused`, `failed`) comes back with `ok` false, its `code` and `error`."""
 
+    ok: bool = True
     answer: dict = msgspec.field(default_factory=dict)
+    code: str = ""
+    error: str = ""
 
 
 class LogsReply(msgspec.Struct):

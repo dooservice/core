@@ -40,8 +40,9 @@ class AgentCapability(StrEnum):
     APPLY_SHARED = "platform/apply-shared"
     #: It takes away what no environment owns any more when the orchestrator asks it to.
     COLLECTOR = "collector/1"
-    #: An environment's Odoo answers ORM operations asked through `query.odoo`.
-    ODOO_QUERY = "odoo/query"
+    #: `query.odoo` carries an operation the orchestrator signed to the environment's Odoo, which
+    #: runs it as the Odoo user who authorized it.
+    ODOO_AS_USER = "odoo/as-user"
     #: AI agents work on a project's code in a workspace of their own, through `workspace.*`.
     WORKSPACES = "workspaces/1"
     #: An environment's container restarts as it is through `env.restart`.
